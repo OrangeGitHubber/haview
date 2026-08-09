@@ -29,10 +29,30 @@ export function calendarColor(calendarId: string): string {
   return `hsl(${((hash % 360) + 360) % 360} 60% 62%)`;
 }
 
+/**
+ * All-day events carry a *floating* calendar date ("2026-09-24") with no
+ * timezone — a birthday is on the 24th everywhere. `new Date("2026-09-24")`
+ * parses that as UTC midnight (the spec's rule for date-only ISO forms), so
+ * every display west of UTC renders it as the 23rd, and the week board files
+ * it under the wrong column (day boundaries there are local midnight).
+ *
+ * Build the Date from the components instead, giving local midnight, so the
+ * date shown always equals the date in the calendar on any display.
+ */
+function parseDateOnly(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number);
+  if (!y || !m || !d) return new Date(NaN);
+  return new Date(y, m - 1, d);
+}
+
 function parseEvent(raw: RawCalendarEvent, cal: CalendarInfo): CalendarEvent | null {
   const allDay = !!raw.start.date;
-  const start = new Date(raw.start.dateTime ?? raw.start.date ?? '');
-  const end = new Date(raw.end.dateTime ?? raw.end.date ?? '');
+  // a dateTime is absolute and already carries its offset — only the
+  // date-only (all-day) form needs the local-midnight treatment
+  const start = raw.start.dateTime
+    ? new Date(raw.start.dateTime)
+    : parseDateOnly(raw.start.date ?? '');
+  const end = raw.end.dateTime ? new Date(raw.end.dateTime) : parseDateOnly(raw.end.date ?? '');
   if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
   return {
     start,
