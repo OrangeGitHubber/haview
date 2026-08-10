@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useCalendarEvents, calendarColor } from './useCalendarEvents';
 import { settings } from '../../lib/settings';
+import { addDays, fmtDate, fmtTime as fmtTimeInZone, startOfDay } from '../../lib/datetime';
 import { pageIcons } from '../../lib/icons';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useElementSize } from '../../lib/useElementSize';
@@ -135,13 +136,10 @@ interface Day {
 
 function buildDays(events: CalendarEvent[], count: number): Day[] {
   const days: Day[] = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = startOfDay();
   for (let i = 0; i < count; i++) {
-    const start = new Date(today.getTime());
-    start.setDate(start.getDate() + i);
-    const end = new Date(start.getTime());
-    end.setDate(end.getDate() + 1);
+    const start = addDays(today, i);
+    const end = addDays(today, i + 1);
     const dayEvents = events
       .filter((ev) => ev.start < end && ev.end > start)
       .sort((a, b) =>
@@ -156,8 +154,8 @@ function buildDays(events: CalendarEvent[], count: number): Day[] {
           ? 'Today'
           : i === 1
             ? 'Tomorrow'
-            : start.toLocaleDateString(undefined, { weekday: 'long' }),
-      dateLabel: start.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+            : fmtDate(start, { weekday: 'long' }),
+      dateLabel: fmtDate(start, { day: 'numeric', month: 'short' }),
       events: dayEvents,
     });
   }
@@ -165,7 +163,7 @@ function buildDays(events: CalendarEvent[], count: number): Day[] {
 }
 
 function fmtTime(d: Date): string {
-  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return fmtTimeInZone(d, { hour: '2-digit', minute: '2-digit' });
 }
 
 function timeLabel(ev: CalendarEvent, day: Day): string {
@@ -176,12 +174,14 @@ function timeLabel(ev: CalendarEvent, day: Day): string {
 }
 
 function agendaDateLabel(ev: CalendarEvent): string {
-  const label = ev.start.toLocaleDateString(undefined, {
+  // all-day events are pinned to midnight in the dashboard zone (see
+  // parseDateOnly), so formatting them in that same zone gives back the
+  // calendar date they were written on
+  const label = fmtDate(ev.start, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
   });
-  if (ev.allDay) return label;
   return `${label} · ${fmtTime(ev.start)} – ${fmtTime(ev.end)}`;
 }
 

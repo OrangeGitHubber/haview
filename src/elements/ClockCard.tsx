@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { fmtDate, fmtTime } from '../lib/datetime';
 import { fontScaleOf } from '../lib/fontSizePresets';
 import type { ElementProps } from '../grid/elements';
 import type { ClockOptions } from './ClockOptionsEditor';
@@ -64,10 +65,10 @@ export default function ClockCard({ element }: ElementProps) {
       style={{ '--clock-scale': String(scale) } as Record<string, string>}
     >
       <span class={styles.clockTime} style={timeStyle}>
-        {now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+        {fmtTime(now, { hour: '2-digit', minute: '2-digit' })}
       </span>
       <span class={styles.clockDate}>
-        {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+        {fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })}
       </span>
     </div>
   );

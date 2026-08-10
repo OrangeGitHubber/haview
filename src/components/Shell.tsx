@@ -41,6 +41,9 @@ export function Shell() {
 
   const s = settings.value;
   const d = new Date(minuteTick.value);
+  // deliberately the VIEWING device's clock, not the dashboard timezone: this
+  // dims the screen in front of you because the room is dark, which has
+  // nothing to do with what time it is at the house
   const cur = d.getHours() * 60 + d.getMinutes();
   const toMin = (t: string) => {
     const [h, m] = t.split(':').map(Number);

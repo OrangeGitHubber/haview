@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { haFetch, HaRestError } from '../../lib/ha/rest';
 import { connectionStatus } from '../../lib/ha/connection';
+import { addDays, dateAtMidnight, startOfDay } from '../../lib/datetime';
+import { settings } from '../../lib/settings';
 import type { CalendarEvent, CalendarInfo } from '../../lib/types';
 
 interface RawCalendarEvent {
@@ -33,16 +35,17 @@ export function calendarColor(calendarId: string): string {
  * All-day events carry a *floating* calendar date ("2026-09-24") with no
  * timezone — a birthday is on the 24th everywhere. `new Date("2026-09-24")`
  * parses that as UTC midnight (the spec's rule for date-only ISO forms), so
- * every display west of UTC renders it as the 23rd, and the week board files
- * it under the wrong column (day boundaries there are local midnight).
+ * every display west of UTC rendered it as the 23rd, and the week board filed
+ * it under the wrong column.
  *
- * Build the Date from the components instead, giving local midnight, so the
- * date shown always equals the date in the calendar on any display.
+ * Pin it to midnight in the dashboard's own zone instead — the same zone the
+ * day columns and date labels use — so the date shown always equals the date
+ * written in the calendar.
  */
 function parseDateOnly(s: string): Date {
   const [y, m, d] = s.split('-').map(Number);
   if (!y || !m || !d) return new Date(NaN);
-  return new Date(y, m - 1, d);
+  return dateAtMidnight(y, m, d);
 }
 
 function parseEvent(raw: RawCalendarEvent, cal: CalendarInfo): CalendarEvent | null {
@@ -87,6 +90,9 @@ export function useCalendarEvents(
   const onlyKey = only === null ? '*' : only.join(',');
   const onlyRef = useRef(only);
   onlyRef.current = only;
+  // the fetch window is anchored to midnight in the dashboard's zone, so a
+  // change of zone has to refetch (and subscribes this hook to the setting)
+  const zoneKey = settings.value.timeZone;
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
@@ -95,9 +101,8 @@ export function useCalendarEvents(
       const calendars = await haFetch<CalendarInfo[]>('/api/calendars');
       const sel = onlyRef.current;
       const active = sel === null ? calendars : calendars.filter((c) => sel.includes(c.entity_id));
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(start.getTime() + days * 86_400_000);
+      const start = startOfDay();
+      const end = addDays(start, days);
       const q = `?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
 
       const perCalendar = await Promise.all(
@@ -131,7 +136,7 @@ export function useCalendarEvents(
     } finally {
       inFlight.current = false;
     }
-  }, [days, onlyKey]);
+  }, [days, onlyKey, zoneKey]);
 
   useEffect(() => {
     refresh();

@@ -5,6 +5,7 @@ import { useHistory, type HistoryPoint } from './useHistory';
 import { friendlyName } from './EntityCard';
 import { MdiIcon } from '../components/MdiIcon';
 import { domainIconNames } from '../lib/entityIcons';
+import { fmtDateTime } from '../lib/datetime';
 import { fontScaleOf } from '../lib/fontSizePresets';
 import type { ElementProps } from '../grid/elements';
 import styles from './elements.module.css';
@@ -147,7 +148,7 @@ export default function GraphCard({ element }: ElementProps) {
         {hover && (
           <span class={styles.graphTime}>
             {' · '}
-            {new Date(hover.t).toLocaleString(undefined, {
+            {fmtDateTime(new Date(hover.t), {
               weekday: 'short',
               hour: '2-digit',
               minute: '2-digit',

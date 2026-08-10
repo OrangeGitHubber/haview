@@ -71,6 +71,16 @@ export interface AppSettings {
   navWidth: number;
   /** manual text/UI scale multiplier in percent (70–200); 100 = auto default */
   uiScale: number;
+  /**
+   * IANA zone the dashboard renders times in ('' = follow the viewing device).
+   *
+   * The wall display sits in the house, so the device's own zone is right
+   * there and '' is the default. Set it when you check the board from another
+   * timezone and want the house's day (clock, calendar times, which day is
+   * "today") rather than your own. All-day calendar events ignore this
+   * entirely — they're floating dates and read the same everywhere.
+   */
+  timeZone: string;
   /** show the lower-left refresh button */
   showRefresh: boolean;
   /** poll for new deploys and show a "please refresh" banner */
@@ -164,6 +174,7 @@ function defaults(): AppSettings {
     titleColor: '',
     navWidth: 92,
     uiScale: 100,
+    timeZone: '',
     showRefresh: true,
     checkUpdates: true,
     nightDim: false,
@@ -188,6 +199,22 @@ function isStringArray(v: unknown): v is string[] {
 
 function isTimeString(v: unknown): v is string {
   return typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v);
+}
+
+/**
+ * '' (follow the device) or an IANA zone this browser actually knows. Checked
+ * by trying it — an imported profile from another machine, or a zone dropped
+ * in a later tzdata, must not throw inside every date format on the board.
+ */
+function isTimeZone(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  if (v === '') return true;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: v });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function toInt(v: unknown): number | null {
@@ -352,6 +379,7 @@ function normalize(raw: unknown): AppSettings {
       typeof r.uiScale === 'number' && Number.isFinite(r.uiScale)
         ? Math.min(Math.max(Math.round(r.uiScale), 70), 200)
         : base.uiScale,
+    timeZone: isTimeZone(r.timeZone) ? (r.timeZone as string) : base.timeZone,
     showRefresh: r.showRefresh !== false,
     checkUpdates: r.checkUpdates !== false,
     nightDim: r.nightDim === true,

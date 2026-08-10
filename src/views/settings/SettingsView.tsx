@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { settings, updateSettings } from '../../lib/settings';
+import { fmtTime } from '../../lib/datetime';
 import { themes } from '../../lib/themes';
 import { serverConfig, setupRequested } from '../../lib/config';
 import { PagesEditor } from './PagesEditor';
@@ -9,6 +10,31 @@ import { ExportImport } from './ExportImport';
 import styles from './settings.module.css';
 
 type CatId = 'appearance' | 'general' | 'night' | 'pages' | 'profiles' | 'connection' | 'backup';
+
+const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Every IANA zone the browser knows, or a short fallback on older engines. */
+const zoneOptions: string[] = (() => {
+  const supported = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] })
+    .supportedValuesOf;
+  try {
+    const all = supported?.('timeZone');
+    if (all?.length) return all;
+  } catch {
+    /* not implemented — fall through */
+  }
+  return [
+    'Africa/Johannesburg',
+    'America/New_York',
+    'America/Los_Angeles',
+    'Europe/London',
+    'Europe/Amsterdam',
+    'Asia/Dubai',
+    'Australia/Sydney',
+    'UTC',
+    deviceZone,
+  ].filter((z, i, a) => a.indexOf(z) === i);
+})();
 
 // left-nav category icons (24×24 Material path data)
 const ICON: Record<CatId, string> = {
@@ -274,6 +300,26 @@ export default function SettingsView() {
                 onInput={(e) => updateSettings({ subtitle: (e.target as HTMLInputElement).value })}
               />
             </label>
+            <Row
+              label="Timezone"
+              hint={
+                s.timeZone
+                  ? `Clock, event times and "today" follow ${s.timeZone} — now ${fmtTime(new Date(), { hour: '2-digit', minute: '2-digit' })} there`
+                  : `Follows this device (${deviceZone}). Set a zone to see the house's day when you're away.`
+              }
+            >
+              <select
+                value={s.timeZone}
+                onChange={(e) => updateSettings({ timeZone: (e.target as HTMLSelectElement).value })}
+              >
+                <option value="">Auto — this device ({deviceZone})</option>
+                {zoneOptions.map((z) => (
+                  <option key={z} value={z}>
+                    {z.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
+            </Row>
             <Row label="Refresh button" hint="Lower-left corner of the dashboard">
               <Toggle
                 label="Show refresh button"

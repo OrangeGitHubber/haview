@@ -3,6 +3,7 @@ import { settings } from '../../../lib/settings';
 import { useForecast } from './useForecast';
 import { conditionIcon, conditionLabel } from './weatherIcons';
 import { useElementSize } from '../../../lib/useElementSize';
+import { fmtDate, fmtTime } from '../../../lib/datetime';
 import { fontScaleOf } from '../../../lib/fontSizePresets';
 import type { ForecastItem } from '../../../lib/ha/forecast';
 import type { ElementProps } from '../../../grid/elements';
@@ -58,13 +59,13 @@ function fmt(n: number | undefined, digits = 0): string {
 
 function hourLabel(item: ForecastItem): string {
   const d = new Date(item.datetime);
-  return isNaN(d.getTime()) ? '' : d.toLocaleTimeString(undefined, { hour: 'numeric' });
+  return isNaN(d.getTime()) ? '' : fmtTime(d, { hour: 'numeric' });
 }
 
 function dayLabel(item: ForecastItem, index: number): string {
   if (index === 0) return 'Today';
   const d = new Date(item.datetime);
-  return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { weekday: 'short' });
+  return isNaN(d.getTime()) ? '' : fmtDate(d, { weekday: 'short' });
 }
 
 export default function WeatherWidget({ element }: ElementProps) {
