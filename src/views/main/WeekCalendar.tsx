@@ -182,6 +182,8 @@ function agendaDateLabel(ev: CalendarEvent): string {
     day: 'numeric',
     month: 'short',
   });
+  // an all-day event has no clock time — appending one renders "00:00 – 00:00"
+  if (ev.allDay) return label;
   return `${label} · ${fmtTime(ev.start)} – ${fmtTime(ev.end)}`;
 }
 
