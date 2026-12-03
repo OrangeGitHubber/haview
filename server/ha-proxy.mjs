@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { WebSocketServer, WebSocket } from 'ws';
 import { getConnection } from './config-store.mjs';
 import { isAuthed } from './auth.mjs';
@@ -68,10 +69,17 @@ export async function proxyRest(req, res) {
     if (!HOP_BY_HOP.has(key.toLowerCase())) outHeaders[key] = value;
   });
   res.writeHead(upstream.status, outHeaders);
-  if (upstream.body) {
-    Readable.fromWeb(upstream.body).pipe(res);
-  } else {
+  if (!upstream.body) {
     res.end();
+    return;
+  }
+  // pipeline (not .pipe) so an upstream error — e.g. HA restarting and
+  // dropping the connection mid-response — destroys both streams instead of
+  // surfacing as an unhandled 'error' event, which kills the whole process.
+  try {
+    await pipeline(Readable.fromWeb(upstream.body), res);
+  } catch (err) {
+    console.error(`HA proxy stream aborted for ${path}: ${err.message}`);
   }
 }
 
