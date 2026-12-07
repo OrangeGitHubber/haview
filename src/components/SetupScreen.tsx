@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { serverConfig, saveConnection } from '../lib/config';
+import { KeyboardHost, useKeyboardSurface } from './OnScreenKeyboard';
 
 export function SetupScreen({
   authFailed,
@@ -11,6 +12,7 @@ export function SetupScreen({
   const [url, setUrl] = useState(serverConfig.value.hassUrl ?? '');
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
+  useKeyboardSurface();
   const [error, setError] = useState<string | null>(
     authFailed
       ? 'Home Assistant rejected the saved access token (it may have been revoked). Enter a new one.'
@@ -33,6 +35,7 @@ export function SetupScreen({
 
   return (
     <div class="setup">
+      <KeyboardHost />
       <form class="setup-card" onSubmit={submit}>
         <h1>
           <svg viewBox="0 0 32 32" aria-hidden="true">

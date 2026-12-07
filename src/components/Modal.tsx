@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { ComponentChildren } from 'preact';
+import { useKeyboardSurface } from './OnScreenKeyboard';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -36,6 +37,7 @@ export function Modal({
   children: ComponentChildren;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  useKeyboardSurface();
   // Callers pass a fresh onClose on every render. Keep the latest one in a ref
   // so the focus effect below runs once per open, not on every parent render:
   // re-running it moved focus back to the first control (scrolling the dialog

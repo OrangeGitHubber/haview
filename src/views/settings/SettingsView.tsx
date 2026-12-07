@@ -8,6 +8,7 @@ import { PagesEditor } from './PagesEditor';
 import { ProfilesEditor } from './ProfilesEditor';
 import { ExportImport } from './ExportImport';
 import styles from './settings.module.css';
+import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
 
 type CatId = 'appearance' | 'general' | 'night' | 'pages' | 'profiles' | 'connection' | 'backup';
 
@@ -107,6 +108,7 @@ function Row({
 
 export default function SettingsView() {
   const [cat, setCat] = useState<CatId>('appearance');
+  useKeyboardSurface();
   const s = settings.value;
   const cfg = serverConfig.value;
 

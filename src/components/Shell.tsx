@@ -10,6 +10,7 @@ import { AsyncView } from './AsyncView';
 import { Screensaver } from './Screensaver';
 import { IdleDebugOverlay } from './IdleDebugOverlay';
 import { ToastHost } from './Toast';
+import { KeyboardHost } from './OnScreenKeyboard';
 
 const gridPageLoader = () => import('../grid/GridPage');
 
@@ -93,6 +94,7 @@ export function Shell() {
       )}
       {s.idleDebug && <IdleDebugOverlay nightActive={nightDim || showSaver} />}
       <ToastHost />
+      <KeyboardHost />
     </div>
   );
 }
