@@ -3,7 +3,8 @@
  *
  *   GET  /unifi/status          → { configured, canBlock, namesFromApiKey }
  *   GET  /unifi/traffic?window=&names=mac,mac → per-device × per-app usage for the window
- *                                  (+ UniFi names for the listed MACs, even with no traffic)
+ *                                  (+ UniFi names and first/last seen for the listed MACs and
+ *                                  every client in the window, even with no traffic)
  *   GET  /unifi/live            → current down/up rate per online device
  *   POST /unifi/block           → { mac, appId, block } turn a per-device app block on/off
  *   POST /unifi/block-device    → { mac, block } turn "block all internet" for a device on/off
@@ -374,17 +375,21 @@ function onlineClients() {
   });
 }
 
-/** every client UniFi knows (online or not): mac → name, cached 10 min.
-    The traffic report only names clients with traffic in the window, so a
-    chosen device that was quiet would otherwise show as its MAC. */
-function knownClientNames() {
+/** every client UniFi knows (online or not): mac → { name, first, last },
+    cached 10 min. The traffic report only names clients with traffic in the
+    window, so a chosen device that was quiet would otherwise show as its MAC.
+    first / last = UniFi's first_seen / last_seen (unix seconds). */
+function knownClients() {
   return cached('users', 10 * 60000, async () => {
     const r = await api('GET', v1('/rest/user'));
     const out = {};
     for (const u of (r && r.data) || []) {
       if (!u || !u.mac) continue;
-      const name = u.name || u.hostname;
-      if (name) out[String(u.mac).toLowerCase()] = String(name);
+      out[String(u.mac).toLowerCase()] = {
+        name: String(u.name || u.hostname || ''),
+        first: Number(u.first_seen) || 0,
+        last: Number(u.last_seen) || 0,
+      };
     }
     return out;
   });
@@ -491,7 +496,7 @@ async function buildTraffic(seconds) {
     names(),
     policies(),
     onlineClients().catch(() => ({})),
-    knownClientNames().catch(() => ({})),
+    knownClients().catch(() => ({})),
   ]);
 
   const appTotals = new Map();
@@ -580,15 +585,23 @@ async function buildTraffic(seconds) {
     otherRules,
     otherDeviceRules,
     namesFromApiKey: nm.fromApiKey,
-    deviceNames: allDeviceNames(known, online),
+    known,
+    online,
   };
 }
 
-/** known names, with the live (online) name winning */
-function allDeviceNames(known, online) {
-  const out = { ...known };
-  for (const [mac, c] of Object.entries(online)) if (c && c.name) out[mac] = c.name;
-  return out;
+/** name + first / last seen for one MAC; online clients are "seen" now */
+function deviceInfo(mac, known, online) {
+  const k = known[mac];
+  const o = online[mac];
+  const name = (o && o.name) || (k && k.name) || '';
+  if (!k && !o) return null;
+  return {
+    name,
+    first: (k && k.first) || 0,
+    last: o ? Math.floor(Date.now() / 1000) : (k && k.last) || 0,
+    online: !!o,
+  };
 }
 
 /* ---------- block / unblock ---------- */
@@ -814,11 +827,18 @@ export async function handleUnifi(req, res) {
         json(res, 400, { ok: false, error: 'Unsupported window.' });
         return;
       }
-      const { deviceNames: allNames, ...traffic } = await buildTraffic(seconds);
-      // only the names the tile asked for: UniFi can know thousands of clients
+      const { known, online, ...traffic } = await buildTraffic(seconds);
+      // names / last seen only for the devices in view and the ones the tile
+      // asked for: UniFi can know thousands of clients
       const deviceNames = {};
-      for (const m of (url.searchParams.get('names') || '').toLowerCase().split(',').slice(0, 200)) {
-        if (MAC_RE.test(m) && allNames[m]) deviceNames[m] = allNames[m];
+      const seen = {};
+      const asked = (url.searchParams.get('names') || '').toLowerCase().split(',').slice(0, 200);
+      for (const m of [...asked, ...traffic.clients.map((c) => c.mac)]) {
+        if (!MAC_RE.test(m) || seen[m]) continue;
+        const info = deviceInfo(m, known, online);
+        if (!info) continue;
+        if (info.name) deviceNames[m] = info.name;
+        seen[m] = { first: info.first, last: info.last, online: info.online };
       }
       json(res, 200, {
         ok: true,
@@ -826,6 +846,7 @@ export async function handleUnifi(req, res) {
         pinRequired: pinRequired(),
         ...traffic,
         deviceNames,
+        seen,
       });
       return;
     }

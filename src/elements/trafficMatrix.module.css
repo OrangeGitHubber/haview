@@ -517,3 +517,33 @@
 .rowLower .cell.blocked {
   background: color-mix(in srgb, var(--red) 28%, var(--surface-2-card, var(--surface-2)));
 }
+
+/* "Seen" column: when UniFi last saw the device */
+.seen {
+  text-align: right;
+  white-space: nowrap;
+  padding: 0 6px;
+  color: var(--text-3);
+  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.seenOnline {
+  color: var(--green);
+}
+
+.seenOnline::before {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--green);
+  vertical-align: 0.1em;
+}
+
+/* over a week: likely an old private (rotating) MAC */
+.seenStale {
+  color: var(--yellow);
+}

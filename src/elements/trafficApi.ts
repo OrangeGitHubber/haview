@@ -42,6 +42,12 @@ export interface DeviceBlock {
   enabled: boolean;
 }
 
+export interface DeviceSeen {
+  first: number;
+  last: number;
+  online: boolean;
+}
+
 export interface TrafficData {
   ok: true;
   canBlock: boolean;
@@ -61,6 +67,8 @@ export interface TrafficData {
   namesFromApiKey: boolean;
   /** names of every client UniFi knows (mac → name), also the ones with no traffic in the window */
   deviceNames?: Record<string, string>;
+  /** UniFi first / last seen (unix seconds) and whether it is connected now */
+  seen?: Record<string, DeviceSeen>;
 }
 
 export const WINDOWS: { seconds: number; label: string }[] = [
@@ -213,4 +221,37 @@ export async function setDeviceBlock(mac: string, block: boolean): Promise<{ blo
   const r = await postChange('/unifi/block-device', { mac, block });
   if (!r.ok) throw new Error(await readError(r));
   return (await r.json()) as { blocked: boolean };
+}
+
+/** "online", "4 min ago", "3 h ago", "2 d ago" */
+export function fmtAgo(seen: DeviceSeen | undefined, now = Date.now()): string {
+  if (!seen || !seen.last) return '–';
+  if (seen.online) return 'online';
+  const s = Math.max(0, Math.round(now / 1000 - seen.last));
+  if (s < 90) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400 * 2) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} d ago`;
+}
+
+/** "online", "today 14:05", "yesterday 22:36", "Dec 2 09:10" (this device's clock) */
+export function fmtSeenAt(seen: DeviceSeen | undefined, now = new Date()): string {
+  if (!seen || !seen.last) return '–';
+  if (seen.online) return 'online';
+  return fmtStamp(seen.last, now);
+}
+
+export function fmtStamp(unix: number, now = new Date()): string {
+  const d = new Date(unix * 1000);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return `today ${time}`;
+  if (diff === 1) return `yesterday ${time}`;
+  const date = d.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
+  return `${date} ${time}`;
 }

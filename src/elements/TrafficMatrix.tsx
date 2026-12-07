@@ -11,7 +11,10 @@ import {
   fetchLive,
   fetchNames,
   fetchTraffic,
+  fmtAgo,
   fmtBytes,
+  fmtSeenAt,
+  fmtStamp,
   fmtRate,
   setBlock,
   setDeviceBlock,
@@ -21,6 +24,7 @@ import {
   PinNeededError,
   type NameList,
   type OtherRule,
+  type DeviceSeen,
   type TrafficData,
 } from './trafficApi';
 import styles from './trafficMatrix.module.css';
@@ -69,6 +73,9 @@ export interface TrafficMatrixOptions {
   showLive?: boolean;
   /** show the "24 h ↓" column: total download per device, all apps (default on) */
   showDay?: boolean;
+  /** "Seen" column: off (default), "3 h ago", or a clock time. Helps tell a
+      phone's current private MAC from its old ones */
+  lastSeen?: 'off' | 'ago' | 'time';
   /** leave out the "Unidentified" (encrypted) column (default on) */
   hideUnidentified?: boolean;
   title?: string;
@@ -126,6 +133,8 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
   const [dayData, setDayData] = useState<TrafficData | null>(null);
   const showLive = o.showLive !== false;
   const showDay = o.showDay !== false;
+  const seenMode = o.lastSeen === 'ago' || o.lastSeen === 'time' ? o.lastSeen : null;
+  const fmtSeen = (s: DeviceSeen | undefined) => (seenMode === 'time' ? fmtSeenAt(s) : fmtAgo(s));
 
   useEffect(() => {
     fetchNames()
@@ -366,7 +375,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
 
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
   const title = o.title?.trim() || 'Network traffic';
-  const span = 1 + (showLive ? 1 : 0) + (showDay ? 1 : 0) + (view?.colInfo.length ?? 0);
+  const span = 1 + (seenMode ? 1 : 0) + (showLive ? 1 : 0) + (showDay ? 1 : 0) + (view?.colInfo.length ?? 0);
 
   return (
     <div class={styles.card} style={cardScale}>
@@ -403,6 +412,11 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
             <thead>
               <tr>
                 <th class={styles.corner}>Device</th>
+                {seenMode && (
+                  <th class={styles.liveHead} title="When UniFi last saw this device (MAC) on the network">
+                    Seen
+                  </th>
+                )}
                 {showLive && <th class={styles.liveHead}>Now ↓</th>}
                 {showDay && (
                   <th class={styles.liveHead} title="Total downloaded in the last 24 hours, all apps">
@@ -463,6 +477,16 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                       {r.name}
                     </button>
                   </th>
+                  {seenMode && (
+                    <td
+                      class={`${styles.seen}${data?.seen?.[r.mac]?.online ? ` ${styles.seenOnline}` : ''}${
+                        isStale(data?.seen?.[r.mac]) ? ` ${styles.seenStale}` : ''
+                      }`}
+                      title={seenTitle(data?.seen?.[r.mac])}
+                    >
+                      {fmtSeen(data?.seen?.[r.mac])}
+                    </td>
+                  )}
                   {showLive && (
                     <td class={styles.live}>{live[r.mac] ? fmtRate(live[r.mac].down) : '–'}</td>
                   )}
@@ -545,6 +569,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
           infra={!!openDev.infra}
           live={live[openDev.mac]}
           day={dayDown.get(openDev.mac)}
+          seen={data.seen?.[openDev.mac]}
           blocked={(data.deviceBlocks ?? []).some((b) => b.mac === openDev.mac && b.enabled)}
           others={data.otherDeviceRules?.[openDev.mac] ?? []}
           canBlock={data.canBlock}
@@ -641,6 +666,7 @@ function DeviceDialog({
   infra,
   live,
   day,
+  seen,
   blocked,
   others,
   canBlock,
@@ -653,6 +679,7 @@ function DeviceDialog({
   infra: boolean;
   live?: { down: number; up: number };
   day?: number;
+  seen?: DeviceSeen;
   blocked: boolean;
   others: OtherRule[];
   canBlock: boolean;
@@ -678,6 +705,17 @@ function DeviceDialog({
             </>
           )}
         </p>
+        {seen && (
+          <p class={styles.dialogLine}>
+            Last seen: <strong>{seen.online ? 'online now' : `${fmtStamp(seen.last)} (${fmtAgo(seen)})`}</strong>
+            {seen.first > 0 && (
+              <>
+                {' '}
+                · first seen <strong>{fmtStamp(seen.first)}</strong>
+              </>
+            )}
+          </p>
+        )}
         <p class={styles.dialogLine}>
           Internet: <strong>{blocked ? 'blocked ⛔' : 'allowed'}</strong>
         </p>
@@ -796,4 +834,15 @@ function PinPad({ onCancel, onUnlocked }: { onCancel: () => void; onUnlocked: ()
       </div>
     </Modal>
   );
+}
+
+/** not seen for over a week: probably an old private MAC */
+function isStale(seen: DeviceSeen | undefined): boolean {
+  return !!seen && !seen.online && seen.last > 0 && Date.now() / 1000 - seen.last > 7 * 86400;
+}
+
+function seenTitle(seen: DeviceSeen | undefined): string | undefined {
+  if (!seen || !seen.last) return 'UniFi has no record of this MAC';
+  if (seen.online) return 'Connected now';
+  return `Last seen ${fmtStamp(seen.last)}${isStale(seen) ? ' (over a week ago: maybe an old private MAC)' : ''}`;
 }

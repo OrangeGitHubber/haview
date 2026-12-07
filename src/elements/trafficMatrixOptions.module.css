@@ -102,3 +102,16 @@
   border-color: var(--accent);
   background: var(--accent-dim);
 }
+
+/* when UniFi last saw this MAC */
+.seen {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.seenOnline {
+  color: var(--green);
+}

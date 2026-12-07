@@ -5,7 +5,17 @@ import { TextSizeRow } from './TextSizeRow';
 import { DEFAULT_FONT_SCALE } from '../lib/fontSizePresets';
 import type { EditorProps } from './domainOptionsEditor';
 import type { TrafficMatrixOptions } from './TrafficMatrix';
-import { WINDOWS, appLabel, fetchNames, fetchTraffic, fmtBytes, type NameList, type TrafficData } from './trafficApi';
+import {
+  WINDOWS,
+  appLabel,
+  fetchNames,
+  fetchTraffic,
+  fmtAgo,
+  fmtBytes,
+  fmtStamp,
+  type NameList,
+  type TrafficData,
+} from './trafficApi';
 import opt from '../components/options.module.css';
 import styles from './trafficMatrixOptions.module.css';
 
@@ -150,6 +160,25 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             </button>
           </div>
         </Field>
+        <Field label="Last seen column">
+          <div class={opt.seg}>
+            {(
+              [
+                ['off', 'Off'],
+                ['ago', '3 h ago'],
+                ['time', 'Time'],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                class={`${opt.segBtn}${(o.lastSeen ?? 'off') === v ? ` ${opt.segActive}` : ''}`}
+                onClick={() => set({ lastSeen: v })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Field>
         <Field label="Unidentified traffic">
           <div class={opt.seg}>
             <button
@@ -208,7 +237,9 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             <strong>👪 Family</strong>: the top section, blockable. Rows follow the order you pick them; with none
             picked it shows the busiest devices. <strong>🖥️ Server</strong>: the second section, after a gap, view
             only (use it for Unraid, VMs, Plex, the gateway…). <strong>📺 Media</strong>: also in the second section,
-            after the servers (TVs, Fire TVs, Shield…), still blockable. Last 7 days, busiest first.
+            after the servers (TVs, Fire TVs, Shield…), still blockable. Last 7 days, busiest first. The grey
+            time is when UniFi last saw that MAC: phones with a rotating private address leave old entries behind
+            that stop being seen.
           </p>
           <input
             class={styles.filter}
@@ -251,6 +282,16 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
                     </div>
                     <span class={styles.name} title={d.mac}>
                       {d.name}
+                    </span>
+                    <span
+                      class={`${styles.seen}${week.seen?.[d.mac]?.online ? ` ${styles.seenOnline}` : ''}`}
+                      title={
+                        week.seen?.[d.mac]?.last
+                          ? `Last seen ${fmtStamp(week.seen[d.mac].last)} · ${d.mac}`
+                          : d.mac
+                      }
+                    >
+                      {fmtAgo(week.seen?.[d.mac])}
                     </span>
                     <span class={styles.size}>{fmtBytes(d.total)}</span>
                   </div>
