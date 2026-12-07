@@ -5,6 +5,7 @@
  *   GET  /unifi/traffic?window= → per-device × per-app usage for the window
  *   GET  /unifi/live            → current down/up rate per online device
  *   POST /unifi/block           → { mac, appId, block } turn a per-device app block on/off
+ *   POST /unifi/block-device    → { mac, block } turn "block all internet" for a device on/off
  *
  * Reads use one local UniFi account (UNIFI_USERNAME / UNIFI_PASSWORD[_FILE]).
  * Blocks are UniFi zone firewall policies this module creates itself; it only
@@ -305,6 +306,40 @@ function isHaviewPolicy(p) {
   );
 }
 
+/** a haview "block all internet for one device" policy */
+function isHaviewDevicePolicy(p) {
+  return (
+    p &&
+    typeof p.name === 'string' &&
+    p.name.startsWith(POLICY_PREFIX) &&
+    p.source?.matching_target === 'CLIENT' &&
+    Array.isArray(p.source.client_macs) &&
+    p.source.client_macs.length === 1 &&
+    p.destination?.matching_target === 'ANY'
+  );
+}
+
+/**
+ * Hand-made rules that block a whole device (source includes its MAC,
+ * destination ANY, action BLOCK/REJECT), e.g. "XXX BLOCK devices
+ * completely to EXTERNAL XXX". Shown read-only on the device dialog.
+ */
+function otherDeviceRulesFor(all, mac) {
+  const hits = [];
+  for (const p of all) {
+    if (!p || !p.enabled || p.predefined || isHaviewDevicePolicy(p) || isHaviewPolicy(p)) continue;
+    if (p.action !== 'BLOCK' && p.action !== 'REJECT') continue;
+    const s = p.source || {};
+    const d = p.destination || {};
+    const mine =
+      s.matching_target === 'CLIENT' && (s.client_macs || []).map((m) => String(m).toLowerCase()).includes(mac);
+    if (mine && d.matching_target === 'ANY') {
+      hits.push({ name: p.name, action: 'block', index: p.index ?? 0, scheduled: !!p.schedule && p.schedule.mode !== 'ALWAYS' });
+    }
+  }
+  return hits;
+}
+
 /**
  * Hand-made UniFi rules that already decide (client, app): an enabled BLOCK or
  * ALLOW whose source is this client (by MAC), its network, or anything, and
@@ -411,7 +446,28 @@ async function buildTraffic(seconds) {
     }
   }
 
-  return { start, end, clients, apps, blocks: haviewBlocks, otherRules, namesFromApiKey: nm.fromApiKey };
+  const deviceBlocks = pols.filter(isHaviewDevicePolicy).map((p) => ({
+    policyId: p._id,
+    mac: String(p.source.client_macs[0]).toLowerCase(),
+    enabled: !!p.enabled,
+  }));
+  const otherDeviceRules = {};
+  for (const c of clients) {
+    const hits = otherDeviceRulesFor(pols, c.mac);
+    if (hits.length) otherDeviceRules[c.mac] = hits;
+  }
+
+  return {
+    start,
+    end,
+    clients,
+    apps,
+    blocks: haviewBlocks,
+    deviceBlocks,
+    otherRules,
+    otherDeviceRules,
+    namesFromApiKey: nm.fromApiKey,
+  };
 }
 
 /* ---------- block / unblock ---------- */
@@ -515,6 +571,68 @@ async function setBlock(mac, appId, block) {
   };
 }
 
+/** Block / unblock all internet traffic for one device (device → External, any). */
+async function setDeviceBlock(mac, block) {
+  forget('policies');
+  const all = await policies();
+  const existing = all.find(
+    (p) => isHaviewDevicePolicy(p) && String(p.source.client_macs[0]).toLowerCase() === mac,
+  );
+
+  if (existing) {
+    if (!!existing.enabled !== block) {
+      await api('PUT', v2(`/firewall-policies/${encodeURIComponent(existing._id)}`), {
+        ...existing,
+        enabled: block,
+      });
+    }
+  } else if (block) {
+    const zs = await zones();
+    const external = zs.find((z) => z.zone_key === 'external');
+    const netId = await clientNetworkId(mac);
+    const srcZone = netId && zs.find((z) => (z.network_ids || []).includes(netId));
+    if (!external) throw new UnifiError('UniFi has no External firewall zone.', 502);
+    if (!srcZone) {
+      throw new UnifiError("Can't tell which network this device is on, so it can't be blocked yet.", 409);
+    }
+    await api('POST', v2('/firewall-policies'), {
+      name: `${POLICY_PREFIX}block internet – ${await clientName(mac)}`.slice(0, 120),
+      description: 'Created by the haview traffic tile: all internet traffic from this device. Toggle it from haview or here.',
+      enabled: true,
+      action: 'BLOCK',
+      protocol: 'all',
+      ip_version: 'BOTH',
+      logging: false,
+      create_allow_respond: false,
+      connection_state_type: 'ALL',
+      connection_states: [],
+      match_ip_sec: false,
+      match_opposite_protocol: false,
+      icmp_typename: 'ANY',
+      icmp_v6_typename: 'ANY',
+      schedule: { mode: 'ALWAYS' },
+      source: {
+        matching_target: 'CLIENT',
+        client_macs: [mac],
+        port_matching_type: 'ANY',
+        match_opposite_ports: false,
+        zone_id: srcZone._id,
+      },
+      destination: {
+        matching_target: 'ANY',
+        port_matching_type: 'ANY',
+        match_opposite_ports: false,
+        zone_id: external._id,
+      },
+    });
+  }
+
+  forget('policies');
+  const after = await policies();
+  const mine = after.find((p) => isHaviewDevicePolicy(p) && String(p.source.client_macs[0]).toLowerCase() === mac);
+  return { blocked: !!(mine && mine.enabled) };
+}
+
 /* ---------- HTTP handler ---------- */
 
 function json(res, status, obj) {
@@ -590,6 +708,34 @@ export async function handleUnifi(req, res) {
       const rates = {};
       for (const [mac, c] of Object.entries(online)) rates[mac] = { down: c.down, up: c.up };
       json(res, 200, { ok: true, at: Date.now(), rates });
+      return;
+    }
+
+    if (path === '/unifi/block-device' && req.method === 'POST') {
+      if (!sameOrigin(req)) {
+        json(res, 403, { ok: false, error: 'Cross-site request refused.' });
+        return;
+      }
+      if (!(await canBlock(req))) {
+        json(res, 403, { ok: false, error: 'Your login may view traffic but not block it.' });
+        return;
+      }
+      let body;
+      try {
+        body = await readJson(req);
+      } catch {
+        json(res, 400, { ok: false, error: 'Invalid JSON.' });
+        return;
+      }
+      const mac = String(body.mac || '').toLowerCase();
+      if (!MAC_RE.test(mac)) {
+        json(res, 400, { ok: false, error: 'Invalid device.' });
+        return;
+      }
+      const result = await setDeviceBlock(mac, body.block === true);
+      const s = await getSession(req);
+      console.log(`unifi: ${s?.email} ${body.block === true ? 'blocked' : 'unblocked'} all internet for ${mac}`);
+      json(res, 200, { ok: true, ...result });
       return;
     }
 

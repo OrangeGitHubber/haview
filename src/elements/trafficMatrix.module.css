@@ -215,6 +215,47 @@
   font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
 }
 
+/* device name = button that opens the device dialog */
+.devBtn {
+  max-width: 100%;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.devBtn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--text);
+}
+
+.devBtn:disabled {
+  cursor: default;
+}
+
+/* whole device blocked: red name, dimmed row */
+.rowBlocked .devBtn {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.rowBlocked td {
+  opacity: 0.55;
+}
+
+.mac {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- cell dialog ---------- */
 
 .dialog {

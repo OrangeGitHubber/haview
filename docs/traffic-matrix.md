@@ -38,6 +38,16 @@ for that device** with a UniFi firewall policy.
 - Phones with a *rotating* private Wi-Fi address get a new MAC and escape the
   block. Set the phone's Private Wi-Fi Address to **Fixed**.
 
+## Blocking a whole device
+
+Click a **device name** → **Block all internet**. This is one policy per
+device, `haview: block internet – <device>` (device MAC → External zone,
+any traffic). Home-network traffic (printer, casting, Home Assistant) is not
+affected. Like app blocks, unblocking only disables it. The device's row turns
+red and dims while blocked; hand-made UniFi rules that already block the whole
+device (e.g. "XXX BLOCK devices completely to EXTERNAL XXX", when enabled)
+are listed in the dialog.
+
 ## App names
 
 UniFi reports apps as numbers. Names come from, in order:

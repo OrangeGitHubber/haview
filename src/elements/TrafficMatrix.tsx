@@ -13,6 +13,7 @@ import {
   fmtBytes,
   fmtRate,
   setBlock,
+  setDeviceBlock,
   type NameList,
   type OtherRule,
   type TrafficData,
@@ -63,6 +64,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<Record<string, { down: number; up: number }>>({});
   const [open, setOpen] = useState<Cell | null>(null);
+  const [openDev, setOpenDev] = useState<{ mac: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [allNames, setAllNames] = useState<NameList | null>(null);
   const [dayData, setDayData] = useState<TrafficData | null>(null);
@@ -195,8 +197,9 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
 
     const blocked = new Map<string, boolean>();
     for (const b of data.blocks) blocked.set(`${b.mac}|${b.appId}`, b.enabled);
+    const devBlocked = new Set((data.deviceBlocks ?? []).filter((b) => b.enabled).map((b) => b.mac));
 
-    return { rows, colInfo, cells, max, blocked };
+    return { rows, colInfo, cells, max, blocked, devBlocked };
   }, [data, allNames, o.devices, o.deviceCount, o.apps, o.appCount, o.deviceLabels, o.appLabels, o.hideUnidentified]);
 
   const toggle = async (cell: Cell, block: boolean) => {
@@ -217,6 +220,25 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
           duration: 8000,
         });
       }
+      await load();
+    } catch (e) {
+      showToast({ message: (e as Error).message, duration: 8000 });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleDevice = async (dev: { mac: string; name: string }, block: boolean) => {
+    setBusy(true);
+    try {
+      const r = await setDeviceBlock(dev.mac, block);
+      setOpenDev(null);
+      showToast({
+        message: r.blocked ? `All internet blocked for ${dev.name}.` : `Internet unblocked for ${dev.name}.`,
+        actionLabel: 'Undo',
+        onAction: () => void setDeviceBlock(dev.mac, !r.blocked).then(load),
+        duration: 8000,
+      });
       await load();
     } catch (e) {
       showToast({ message: (e as Error).message, duration: 8000 });
@@ -282,9 +304,17 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
             </thead>
             <tbody>
               {view.rows.map((r, ri) => (
-                <tr key={r.mac}>
+                <tr key={r.mac} class={view.devBlocked.has(r.mac) ? styles.rowBlocked : undefined}>
                   <th class={styles.devHead} title={r.mac}>
-                    {r.name}
+                    <button
+                      class={styles.devBtn}
+                      disabled={editing}
+                      onClick={() => setOpenDev({ mac: r.mac, name: r.name })}
+                      aria-label={`${r.name}${view.devBlocked.has(r.mac) ? ', internet blocked' : ''}: device options`}
+                    >
+                      {view.devBlocked.has(r.mac) && <span class={styles.icon}>⛔</span>}
+                      {r.name}
+                    </button>
                   </th>
                   {showLive && (
                     <td class={styles.live}>{live[r.mac] ? fmtRate(live[r.mac].down) : '–'}</td>
@@ -342,6 +372,21 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
           </table>
           {error && <div class={styles.stale}>Not updating: {error}</div>}
         </div>
+      )}
+
+      {openDev && data && (
+        <DeviceDialog
+          name={openDev.name}
+          mac={openDev.mac}
+          live={live[openDev.mac]}
+          day={dayDown.get(openDev.mac)}
+          blocked={(data.deviceBlocks ?? []).some((b) => b.mac === openDev.mac && b.enabled)}
+          others={data.otherDeviceRules?.[openDev.mac] ?? []}
+          canBlock={data.canBlock}
+          busy={busy}
+          onToggle={(b) => void toggleDevice(openDev, b)}
+          onClose={() => setOpenDev(null)}
+        />
       )}
 
       {open && data && (
@@ -414,6 +459,88 @@ function CellDialog({
             ) : (
               <button class={`${styles.btn} ${styles.btnDanger}`} disabled={busy} onClick={() => onToggle(true)}>
                 Block {cell.app}
+              </button>
+            ))}
+          <button class={styles.btn} onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function DeviceDialog({
+  name,
+  mac,
+  live,
+  day,
+  blocked,
+  others,
+  canBlock,
+  busy,
+  onToggle,
+  onClose,
+}: {
+  name: string;
+  mac: string;
+  live?: { down: number; up: number };
+  day?: number;
+  blocked: boolean;
+  others: OtherRule[];
+  canBlock: boolean;
+  busy: boolean;
+  onToggle: (block: boolean) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal onClose={onClose} maxWidth={420} labelledBy="tm-dev-title">
+      <div class={styles.dialog}>
+        <h2 id="tm-dev-title" class={styles.dialogTitle}>
+          {name}
+        </h2>
+        <p class={styles.dialogLine}>
+          <span class={styles.mac}>{mac}</span>
+        </p>
+        <p class={styles.dialogLine}>
+          Now: <strong>{live ? fmtRate(live.down) : 'offline'}</strong> down
+          {day !== undefined && (
+            <>
+              {' '}
+              · last 24 h: <strong>{fmtBytes(day)}</strong> down
+            </>
+          )}
+        </p>
+        <p class={styles.dialogLine}>
+          Internet: <strong>{blocked ? 'blocked ⛔' : 'allowed'}</strong>
+        </p>
+        {others.length > 0 && (
+          <div class={styles.rules}>
+            Other UniFi rules that block this device:
+            <ul>
+              {others.map((r) => (
+                <li key={r.name}>
+                  🛡️ {r.name}
+                  {r.scheduled ? ' (only at scheduled times)' : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p class={styles.dialogNote}>
+          Blocks everything this device sends to the internet. Things on the home network (printer, casting, Home
+          Assistant) keep working.
+        </p>
+        {!canBlock && <p class={styles.dialogNote}>Your login can view traffic but not block it.</p>}
+        <div class={styles.dialogButtons}>
+          {canBlock &&
+            (blocked ? (
+              <button class={styles.btn} disabled={busy} onClick={() => onToggle(false)}>
+                Unblock internet
+              </button>
+            ) : (
+              <button class={`${styles.btn} ${styles.btnDanger}`} disabled={busy} onClick={() => onToggle(true)}>
+                Block all internet
               </button>
             ))}
           <button class={styles.btn} onClick={onClose}>

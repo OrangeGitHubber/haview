@@ -36,6 +36,12 @@ export interface OtherRule {
   scheduled: boolean;
 }
 
+export interface DeviceBlock {
+  policyId: string;
+  mac: string;
+  enabled: boolean;
+}
+
 export interface TrafficData {
   ok: true;
   canBlock: boolean;
@@ -44,6 +50,10 @@ export interface TrafficData {
   clients: TrafficClient[];
   apps: TrafficApp[];
   blocks: HaviewBlock[];
+  /** haview "block all internet" rules */
+  deviceBlocks: DeviceBlock[];
+  /** hand-made rules that block a whole device, key = MAC */
+  otherDeviceRules: Record<string, OtherRule[]>;
   /** key `${mac}|${appId}` */
   otherRules: Record<string, OtherRule[]>;
   namesFromApiKey: boolean;
@@ -144,4 +154,14 @@ export function fmtRate(bytesPerSec: number): string {
   if (bits < 1e6) return `${Math.round(bits / 1e3)} kbit/s`;
   if (bits < 1e9) return `${(bits / 1e6).toFixed(bits < 1e7 ? 1 : 0)} Mbit/s`;
   return `${(bits / 1e9).toFixed(1)} Gbit/s`;
+}
+
+export async function setDeviceBlock(mac: string, block: boolean): Promise<{ blocked: boolean }> {
+  const r = await fetch('/unifi/block-device', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
+    body: JSON.stringify({ mac, block }),
+  });
+  if (!r.ok) throw new Error(await readError(r));
+  return (await r.json()) as { blocked: boolean };
 }
