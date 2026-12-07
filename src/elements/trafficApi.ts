@@ -45,6 +45,8 @@ export interface DeviceBlock {
 export interface TrafficData {
   ok: true;
   canBlock: boolean;
+  /** changes need a PIN unlock first */
+  pinRequired?: boolean;
   start: number;
   end: number;
   clients: TrafficClient[];
@@ -115,16 +117,63 @@ export function fetchNames(): Promise<NameList> {
   return namesPromise;
 }
 
+/* ---------- PIN unlock (server-checked; this only holds the short-lived token) ---------- */
+
+export class PinNeededError extends Error {}
+
+let unlockToken = '';
+let unlockUntil = 0;
+
+export function unlockedUntil(): number {
+  return unlockUntil > Date.now() ? unlockUntil : 0;
+}
+
+export async function unlock(pin: string): Promise<void> {
+  const r = await fetch('/unifi/unlock', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
+    body: JSON.stringify({ pin }),
+  });
+  if (!r.ok) throw new Error(await readError(r));
+  const b = (await r.json()) as { token: string; until: number };
+  unlockToken = b.token;
+  unlockUntil = b.until;
+}
+
+export async function lock(): Promise<void> {
+  const token = unlockToken;
+  unlockToken = '';
+  unlockUntil = 0;
+  if (token) {
+    await fetch('/unifi/lock', { method: 'POST', headers: { 'X-Haview': '1', 'X-Haview-Unlock': token } }).catch(
+      () => undefined,
+    );
+  }
+}
+
+async function postChange(url: string, body: unknown): Promise<Response> {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Haview': '1', 'X-Haview-Unlock': unlockToken },
+    body: JSON.stringify(body),
+  });
+  if (r.status === 401) {
+    const b = await r.clone().json().catch(() => ({}));
+    if (b && b.pin) {
+      unlockToken = '';
+      unlockUntil = 0;
+      throw new PinNeededError('Enter the PIN to change blocks.');
+    }
+  }
+  return r;
+}
+
 export async function setBlock(
   mac: string,
   appId: number,
   block: boolean,
 ): Promise<{ blocked: boolean; overriddenBy: OtherRule[] }> {
-  const r = await fetch('/unifi/block', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
-    body: JSON.stringify({ mac, appId, block }),
-  });
+  const r = await postChange('/unifi/block', { mac, appId, block });
   if (!r.ok) throw new Error(await readError(r));
   return (await r.json()) as { blocked: boolean; overriddenBy: OtherRule[] };
 }
@@ -157,11 +206,7 @@ export function fmtRate(bytesPerSec: number): string {
 }
 
 export async function setDeviceBlock(mac: string, block: boolean): Promise<{ blocked: boolean }> {
-  const r = await fetch('/unifi/block-device', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
-    body: JSON.stringify({ mac, block }),
-  });
+  const r = await postChange('/unifi/block-device', { mac, block });
   if (!r.ok) throw new Error(await readError(r));
   return (await r.json()) as { blocked: boolean };
 }

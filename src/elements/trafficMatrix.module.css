@@ -317,3 +317,64 @@
   border-color: var(--red);
   color: #fff;
 }
+
+/* ---------- PIN ---------- */
+
+.unlocked {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 18%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.pinDots {
+  text-align: center;
+  font-size: 1.8rem;
+  letter-spacing: 0.3em;
+  min-height: 2.4rem;
+}
+
+.pinHint {
+  color: var(--text-dim);
+}
+
+.pinErr {
+  margin: 0;
+  color: var(--red);
+  text-align: center;
+}
+
+.pinGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pinKey {
+  min-height: 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pinKey:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pinOk {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}

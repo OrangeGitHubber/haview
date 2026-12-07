@@ -14,6 +14,10 @@ import {
   fmtRate,
   setBlock,
   setDeviceBlock,
+  unlock,
+  lock,
+  unlockedUntil,
+  PinNeededError,
   type NameList,
   type OtherRule,
   type TrafficData,
@@ -65,6 +69,29 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
   const [live, setLive] = useState<Record<string, { down: number; up: number }>>({});
   const [open, setOpen] = useState<Cell | null>(null);
   const [openDev, setOpenDev] = useState<{ mac: string; name: string } | null>(null);
+  /** a change waiting for the PIN pad */
+  const [pinFor, setPinFor] = useState<(() => Promise<void>) | null>(null);
+  const [, setTick] = useState(0);
+  const until = unlockedUntil();
+
+  // count the unlock badge down, and drop it when it expires
+  useEffect(() => {
+    if (!until) return;
+    const id = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(id);
+  }, [until]);
+
+  /** run a change, asking for the PIN first when the server wants one */
+  const guarded = (run: () => Promise<void>) => {
+    if (data?.pinRequired && !unlockedUntil()) {
+      setPinFor(() => run);
+      return;
+    }
+    void run().catch((e) => {
+      if (e instanceof PinNeededError) setPinFor(() => run);
+      else showToast({ message: (e as Error).message, duration: 8000 });
+    });
+  };
   const [busy, setBusy] = useState(false);
   const [allNames, setAllNames] = useState<NameList | null>(null);
   const [dayData, setDayData] = useState<TrafficData | null>(null);
@@ -216,12 +243,13 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
         showToast({
           message: `${cell.app} ${r.blocked ? 'blocked' : 'unblocked'} for ${cell.device}.`,
           actionLabel: 'Undo',
-          onAction: () => void setBlock(cell.mac, cell.appId, !r.blocked).then(load),
+          onAction: () => guarded(() => setBlock(cell.mac, cell.appId, !r.blocked).then(load)),
           duration: 8000,
         });
       }
       await load();
     } catch (e) {
+      if (e instanceof PinNeededError) throw e;
       showToast({ message: (e as Error).message, duration: 8000 });
     } finally {
       setBusy(false);
@@ -236,11 +264,12 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
       showToast({
         message: r.blocked ? `All internet blocked for ${dev.name}.` : `Internet unblocked for ${dev.name}.`,
         actionLabel: 'Undo',
-        onAction: () => void setDeviceBlock(dev.mac, !r.blocked).then(load),
+        onAction: () => guarded(() => setDeviceBlock(dev.mac, !r.blocked).then(load)),
         duration: 8000,
       });
       await load();
     } catch (e) {
+      if (e instanceof PinNeededError) throw e;
       showToast({ message: (e as Error).message, duration: 8000 });
     } finally {
       setBusy(false);
@@ -266,6 +295,11 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     <div class={styles.card} style={cardScale}>
       <div class={styles.head}>
         <span class={styles.title}>{title}</span>
+        {data?.pinRequired && data.canBlock && until > 0 && (
+          <button class={styles.unlocked} onClick={() => void lock().then(() => setTick((t) => t + 1))}>
+            🔓 {Math.max(0, Math.ceil((until - Date.now()) / 1000))} s · Lock
+          </button>
+        )}
         <div class={styles.seg} role="group" aria-label="Time window">
           {WINDOWS.map((w) => (
             <button
@@ -374,6 +408,17 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
         </div>
       )}
 
+      {pinFor && (
+        <PinPad
+          onCancel={() => setPinFor(null)}
+          onUnlocked={() => {
+            const run = pinFor;
+            setPinFor(null);
+            void run().catch((e) => showToast({ message: (e as Error).message, duration: 8000 }));
+          }}
+        />
+      )}
+
       {openDev && data && (
         <DeviceDialog
           name={openDev.name}
@@ -384,7 +429,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
           others={data.otherDeviceRules?.[openDev.mac] ?? []}
           canBlock={data.canBlock}
           busy={busy}
-          onToggle={(b) => void toggleDevice(openDev, b)}
+          onToggle={(b) => guarded(() => toggleDevice(openDev, b))}
           onClose={() => setOpenDev(null)}
         />
       )}
@@ -397,7 +442,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
           others={data.otherRules[`${open.mac}|${open.appId}`] ?? []}
           canBlock={data.canBlock}
           busy={busy}
-          onToggle={(b) => void toggle(open, b)}
+          onToggle={(b) => guarded(() => toggle(open, b))}
           onClose={() => setOpen(null)}
         />
       )}
@@ -545,6 +590,77 @@ function DeviceDialog({
             ))}
           <button class={styles.btn} onClick={onClose}>
             Close
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Big on-screen keypad; the server checks the PIN and rate-limits tries. */
+function PinPad({ onCancel, onUnlocked }: { onCancel: () => void; onUnlocked: () => void }) {
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (value: string) => {
+    if (!value || busy) return;
+    setBusy(true);
+    try {
+      await unlock(value);
+      onUnlocked();
+    } catch (e) {
+      setErr((e as Error).message);
+      setPin('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const press = (k: string) => {
+    setErr(null);
+    if (k === '⌫') setPin((p) => p.slice(0, -1));
+    else if (k === 'OK') void submit(pin);
+    else if (pin.length < 12) setPin((p) => p + k);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (/^[0-9]$/.test(e.key)) press(e.key);
+      else if (e.key === 'Backspace') press('⌫');
+      else if (e.key === 'Enter') press('OK');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  return (
+    <Modal onClose={onCancel} maxWidth={340} labelledBy="tm-pin-title">
+      <div class={styles.dialog}>
+        <h2 id="tm-pin-title" class={styles.dialogTitle}>
+          🔒 Enter PIN
+        </h2>
+        <p class={styles.dialogNote}>Changing blocks needs the PIN. It stays unlocked for 2 minutes.</p>
+        <div class={styles.pinDots} aria-live="polite">
+          {pin.length ? '●'.repeat(pin.length) : <span class={styles.pinHint}>—</span>}
+        </div>
+        {err && <p class={styles.pinErr}>{err}</p>}
+        <div class={styles.pinGrid}>
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map((k) => (
+            <button
+              key={k}
+              class={`${styles.pinKey}${k === 'OK' ? ` ${styles.pinOk}` : ''}`}
+              disabled={busy || (k === 'OK' && !pin)}
+              onClick={() => press(k)}
+              aria-label={k === '⌫' ? 'Delete' : k === 'OK' ? 'Unlock' : k}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+        <div class={styles.dialogButtons}>
+          <button class={styles.btn} onClick={onCancel}>
+            Cancel
           </button>
         </div>
       </div>

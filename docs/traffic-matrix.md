@@ -38,6 +38,32 @@ for that device** with a UniFi firewall policy.
 - Phones with a *rotating* private Wi-Fi address get a new MAC and escape the
   block. Set the phone's Private Wi-Fi Address to **Fixed**.
 
+## PIN for changes (public screens)
+
+Wall screens are usually in shared rooms, so changes can need a **PIN** on
+top of the login check:
+
+- Anyone signed in can **view**. Every block / unblock / undo asks for the PIN
+  on an on-screen keypad (a physical keyboard works too).
+- A correct PIN unlocks changes **for 2 minutes** on that screen (🔓 badge with
+  a **Lock** button); then it locks again.
+- **5 wrong PINs lock changes for 15 minutes** (for everyone); every attempt
+  is logged in the container log.
+- The server checks the PIN and hands out a short-lived token; the browser
+  never stores the PIN, and requests without a valid token are refused.
+- Set it with `TRAFFIC_PIN_FILE` (recommended) or `TRAFFIC_PIN`. If
+  `TRAFFIC_PIN_FILE` is set but can't be read, changes stay **locked** (fails
+  closed). Changing the file takes effect immediately, no restart.
+
+```bash
+read -rs PIN && printf %s "$PIN" > /mnt/user/appdata/haview/secrets/traffic_pin && chmod 600 /mnt/user/appdata/haview/secrets/traffic_pin
+```
+
+Voice recognition was considered instead and rejected for this: Home
+Assistant has no built-in speaker verification, and community speaker-ID
+add-ons guess *who* is talking for personalisation; a recording or a
+similar voice can pass.
+
 ## Blocking a whole device
 
 Click a **device name** → **Block all internet**. This is one policy per
@@ -136,6 +162,7 @@ Variable, once per row):
 | `UNIFI_PASSWORD_FILE` | `/data/secrets/unifi_password` |
 | `UNIFI_API_KEY_FILE` | `/data/secrets/unifi_api_key` |
 | `TRAFFIC_BLOCK_EMAILS` | the Google login(s) allowed to block, comma-separated |
+| `TRAFFIC_PIN_FILE` | `/data/secrets/traffic_pin` (recommended on shared screens) |
 
 **Docker Compose**: see the commented block in
 [`deploy/docker-compose.yml`](../deploy/docker-compose.yml).
@@ -164,6 +191,8 @@ settings) and a specific message when something fails:
 | *UniFi rejected the Network API key* | Create a new key (step 3); apps show as numbers meanwhile |
 | *certificate this container doesn't trust* | Unset `UNIFI_VERIFY_TLS` (the console's certificate is self-signed) |
 | *Your login may view traffic but not block it* | Add that login to `TRAFFIC_BLOCK_EMAILS` (and `ALLOWED_GOOGLE_EMAILS`) |
+| *The PIN file can't be read, so changes are locked* | Create the file from `TRAFFIC_PIN_FILE` (see "PIN for changes") |
+| *Too many wrong PINs* | Wait 15 min (or restart the container) |
 | Tile empty, no error | Traffic Identification is off, or the window is too short (try 24 h) |
 
 ## Configuration (container env)
@@ -177,3 +206,4 @@ settings) and a specific message when something fails:
 | `UNIFI_SITE` | no | default `default` |
 | `UNIFI_VERIFY_TLS` | no | `true` to verify the controller's certificate (off by default: self-signed) |
 | `TRAFFIC_BLOCK_EMAILS` | no | comma-separated logins allowed to block; unset = view only |
+| `TRAFFIC_PIN` / `TRAFFIC_PIN_FILE` | no (recommended) | PIN needed for every change; see "PIN for changes" |

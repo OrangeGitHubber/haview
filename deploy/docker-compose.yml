@@ -41,4 +41,5 @@ services:
       # - UNIFI_PASSWORD_FILE=/data/secrets/unifi_password
       # - UNIFI_API_KEY_FILE=/data/secrets/unifi_api_key    # optional: app names
       # - TRAFFIC_BLOCK_EMAILS=you@example.com              # may block; must also be in ALLOWED_GOOGLE_EMAILS
+      # - TRAFFIC_PIN_FILE=/data/secrets/traffic_pin        # PIN for every change (shared screens)
     restart: unless-stopped
