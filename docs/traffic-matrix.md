@@ -64,6 +64,22 @@ Assistant has no built-in speaker verification, and community speaker-ID
 add-ons guess *who* is talking for personalisation; a recording or a
 similar voice can pass.
 
+## Two sections: family and servers
+
+The tile has two sections, both set in its settings (⚙️ on the tile in edit
+mode → **Devices**), where every device has two toggles:
+
+- **👪 Family**: the top section. Blockable (app cells and the device name).
+  Rows follow the order you pick them; with none picked, the busiest devices
+  are shown.
+- **🖥️ Server**: a "Network & servers" section underneath, **view only**: no
+  Block buttons, its own heat and 24 h scales (so a busy server doesn't wash
+  out the family rows), and clicking the name explains why. Use it for the
+  NAS/Unraid, VMs, Home Assistant, Plex, the gateway: blocking those would
+  take down services, possibly haview itself.
+
+A device is in at most one section. Servers are never picked by "busiest".
+
 ## Blocking a whole device
 
 Click a **device name** → **Block all internet**. This is one policy per

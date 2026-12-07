@@ -40,6 +40,15 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
   }, []);
 
   const devices = o.devices ?? [];
+  const infra = o.infraDevices ?? [];
+
+  /** a device is in at most one section */
+  const setRole = (mac: string, role: 'family' | 'infra' | 'none') => {
+    set({
+      devices: role === 'family' ? (devices.includes(mac) ? devices : [...devices, mac]) : devices.filter((m) => m !== mac),
+      infraDevices: role === 'infra' ? (infra.includes(mac) ? infra : [...infra, mac]) : infra.filter((m) => m !== mac),
+    });
+  };
   const apps = o.apps ?? [];
 
   const toggleIn = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -55,8 +64,8 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
   const devRows = week
     ? [
         ...week.clients.map((c) => ({ mac: c.mac, name: c.name, total: c.total })),
-        ...devices
-          .filter((m) => !week.clients.some((c) => c.mac === m))
+        ...[...devices, ...infra]
+          .filter((m, i, all) => all.indexOf(m) === i && !week.clients.some((c) => c.mac === m))
           .map((m) => ({ mac: m, name: m, total: 0 })),
       ]
     : [];
@@ -176,7 +185,9 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
       )}
 
       {week && (
-        <Section title={`Devices (${devices.length ? `${devices.length} chosen` : 'busiest'})`}>
+        <Section
+          title={`Devices (family: ${devices.length ? `${devices.length} chosen` : 'busiest'}, servers: ${infra.length})`}
+        >
           {devices.length === 0 && (
             <Field label="How many">
               <input
@@ -190,8 +201,9 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             </Field>
           )}
           <p class={styles.note}>
-            Tick devices to show only those (rows follow the order you tick). Clear all ticks to go back to the busiest
-            ones. Last 7 days, busiest first.
+            <strong>👪 Family</strong>: the top section, blockable. Rows follow the order you pick them; with none
+            picked it shows the busiest devices. <strong>🖥️ Server</strong>: the "Network &amp; servers" section below
+            it, view only (use it for Unraid, VMs, Plex, the gateway…). Last 7 days, busiest first.
           </p>
           <input
             class={styles.filter}
@@ -205,17 +217,30 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
               .filter((d) => !df || d.name.toLowerCase().includes(df) || d.mac.includes(df))
               .map((d) => (
                 <div key={d.mac} class={styles.item}>
-                  <label class={styles.check}>
-                    <input
-                      type="checkbox"
-                      checked={devices.includes(d.mac)}
-                      onChange={() => set({ devices: toggleIn(devices, d.mac) })}
-                    />
+                  <div class={styles.check}>
+                    <div class={styles.roles} role="group" aria-label={`Section for ${d.name}`}>
+                      <button
+                        class={`${styles.role}${devices.includes(d.mac) ? ` ${styles.roleOn}` : ''}`}
+                        onClick={() => setRole(d.mac, devices.includes(d.mac) ? 'none' : 'family')}
+                        aria-pressed={devices.includes(d.mac)}
+                        title="Family section (blockable)"
+                      >
+                        👪
+                      </button>
+                      <button
+                        class={`${styles.role}${infra.includes(d.mac) ? ` ${styles.roleOn}` : ''}`}
+                        onClick={() => setRole(d.mac, infra.includes(d.mac) ? 'none' : 'infra')}
+                        aria-pressed={infra.includes(d.mac)}
+                        title="Network & servers section (view only)"
+                      >
+                        🖥️
+                      </button>
+                    </div>
                     <span class={styles.name} title={d.mac}>
                       {d.name}
                     </span>
                     <span class={styles.size}>{fmtBytes(d.total)}</span>
-                  </label>
+                  </div>
                   <input
                     class={styles.rename}
                     type="text"

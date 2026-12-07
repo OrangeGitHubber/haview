@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { Fragment } from 'preact';
 import { Modal } from '../components/Modal';
 import { showToast } from '../components/Toast';
 import { fontScaleOf } from '../lib/fontSizePresets';
@@ -30,6 +31,8 @@ export interface TrafficMatrixOptions {
   /** chosen device MACs, in row order; empty = the busiest `deviceCount` */
   devices?: string[];
   deviceCount?: number;
+  /** servers / network gear shown in a second, view-only section (never blockable here) */
+  infraDevices?: string[];
   /** chosen compound app ids, in column order; empty = the busiest `appCount` */
   apps?: number[];
   appCount?: number;
@@ -68,7 +71,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<Record<string, { down: number; up: number }>>({});
   const [open, setOpen] = useState<Cell | null>(null);
-  const [openDev, setOpenDev] = useState<{ mac: string; name: string } | null>(null);
+  const [openDev, setOpenDev] = useState<{ mac: string; name: string; infra?: boolean } | null>(null);
   /** a change waiting for the PIN pad */
   const [pinFor, setPinFor] = useState<(() => Promise<void>) | null>(null);
   const [, setTick] = useState(0);
@@ -178,15 +181,24 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     const byMac = new Map(data.clients.map((c) => [c.mac, c]));
     const devLabel = (mac: string, fallback: string) => o.deviceLabels?.[mac]?.trim() || fallback;
 
-    const rows =
+    const infraMacs = new Set(o.infraDevices ?? []);
+    const familyRows =
       o.devices && o.devices.length > 0
-        ? o.devices.map((mac) => {
-            const c = byMac.get(mac);
-            return { mac, name: devLabel(mac, c?.name ?? mac), usage: c?.usage ?? [] };
-          })
+        ? o.devices
+            .filter((mac) => !infraMacs.has(mac))
+            .map((mac) => {
+              const c = byMac.get(mac);
+              return { mac, name: devLabel(mac, c?.name ?? mac), usage: c?.usage ?? [], infra: false };
+            })
         : data.clients
+            .filter((c) => !infraMacs.has(c.mac))
             .slice(0, Math.max(1, o.deviceCount ?? 8))
-            .map((c) => ({ mac: c.mac, name: devLabel(c.mac, c.name), usage: c.usage }));
+            .map((c) => ({ mac: c.mac, name: devLabel(c.mac, c.name), usage: c.usage, infra: false }));
+    const infraRows = (o.infraDevices ?? []).map((mac) => {
+      const c = byMac.get(mac);
+      return { mac, name: devLabel(mac, c?.name ?? mac), usage: c?.usage ?? [], infra: true };
+    });
+    const rows = [...familyRows, ...infraRows];
 
     const appById = new Map(data.apps.map((a) => [a.id, a]));
     const hideUnid = o.hideUnidentified !== false;
@@ -196,7 +208,8 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     } else {
       // busiest apps across the shown devices
       const sums = new Map<number, number>();
-      for (const r of rows) for (const [id, d, u] of r.usage) sums.set(id, (sums.get(id) ?? 0) + d + u);
+      for (const r of familyRows.length ? familyRows : rows)
+        for (const [id, d, u] of r.usage) sums.set(id, (sums.get(id) ?? 0) + d + u);
       cols = [...sums.entries()]
         .filter(([id]) => !(hideUnid && id === UNIDENTIFIED_APP))
         .sort((a, b) => b[1] - a[1])
@@ -219,15 +232,33 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
       const m = new Map(r.usage.map(([id, d, u]) => [id, [d, u] as [number, number]]));
       return cols.map((id) => m.get(id) ?? ([0, 0] as [number, number]));
     });
+    // heat is scaled per section, so busy servers don't wash out the family rows
     let max = 0;
-    for (const row of cells) for (const [d, u] of row) max = Math.max(max, d + u);
+    let infraMax = 0;
+    cells.forEach((row, i) => {
+      for (const [d, u] of row) {
+        if (rows[i].infra) infraMax = Math.max(infraMax, d + u);
+        else max = Math.max(max, d + u);
+      }
+    });
 
     const blocked = new Map<string, boolean>();
     for (const b of data.blocks) blocked.set(`${b.mac}|${b.appId}`, b.enabled);
     const devBlocked = new Set((data.deviceBlocks ?? []).filter((b) => b.enabled).map((b) => b.mac));
 
-    return { rows, colInfo, cells, max, blocked, devBlocked };
-  }, [data, allNames, o.devices, o.deviceCount, o.apps, o.appCount, o.deviceLabels, o.appLabels, o.hideUnidentified]);
+    return { rows, colInfo, cells, max, infraMax, blocked, devBlocked };
+  }, [
+    data,
+    allNames,
+    o.devices,
+    o.deviceCount,
+    o.infraDevices,
+    o.apps,
+    o.appCount,
+    o.deviceLabels,
+    o.appLabels,
+    o.hideUnidentified,
+  ]);
 
   const toggle = async (cell: Cell, block: boolean) => {
     setBusy(true);
@@ -278,11 +309,14 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
 
   const daySource = win === DAY ? data : dayData;
   const dayDown = new Map<string, number>((daySource?.clients ?? []).map((c) => [c.mac, c.down]));
+  // 🏆 goes to the busiest family device; servers get their own bar scale
   let dayMax = 0;
   let dayTop = '';
+  let dayInfraMax = 0;
   for (const r of view?.rows ?? []) {
     const v = dayDown.get(r.mac) ?? 0;
-    if (v > dayMax) {
+    if (r.infra) dayInfraMax = Math.max(dayInfraMax, v);
+    else if (v > dayMax) {
       dayMax = v;
       dayTop = r.mac;
     }
@@ -338,15 +372,24 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
             </thead>
             <tbody>
               {view.rows.map((r, ri) => (
-                <tr key={r.mac} class={view.devBlocked.has(r.mac) ? styles.rowBlocked : undefined}>
+                <Fragment key={r.mac}>
+                {r.infra && (ri === 0 || !view.rows[ri - 1].infra) && (
+                  <tr class={styles.sectionRow}>
+                    <th colSpan={1 + (showLive ? 1 : 0) + (showDay ? 1 : 0) + view.colInfo.length}>
+                      🖥️ Network &amp; servers <span class={styles.sectionNote}>· view only, not blockable here</span>
+                    </th>
+                  </tr>
+                )}
+                <tr class={r.infra ? styles.rowInfra : view.devBlocked.has(r.mac) ? styles.rowBlocked : undefined}>
                   <th class={styles.devHead} title={r.mac}>
                     <button
                       class={styles.devBtn}
                       disabled={editing}
-                      onClick={() => setOpenDev({ mac: r.mac, name: r.name })}
+                      onClick={() => setOpenDev({ mac: r.mac, name: r.name, infra: r.infra })}
                       aria-label={`${r.name}${view.devBlocked.has(r.mac) ? ', internet blocked' : ''}: device options`}
                     >
-                      {view.devBlocked.has(r.mac) && <span class={styles.icon}>⛔</span>}
+                      {r.infra && <span class={styles.icon}>🖥️</span>}
+                      {!r.infra && view.devBlocked.has(r.mac) && <span class={styles.icon}>⛔</span>}
                       {r.name}
                     </button>
                   </th>
@@ -358,7 +401,10 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                       class={`${styles.day}${r.mac === dayTop ? ` ${styles.dayTop}` : ''}`}
                       style={
                         {
-                          '--pct': dayMax > 0 ? `${Math.round(((dayDown.get(r.mac) ?? 0) / dayMax) * 100)}%` : '0%',
+                          '--pct': (() => {
+                            const m = r.infra ? dayInfraMax : dayMax;
+                            return m > 0 ? `${Math.round(((dayDown.get(r.mac) ?? 0) / m) * 100)}%` : '0%';
+                          })(),
                         } as Record<string, string>
                       }
                       title={r.mac === dayTop ? 'Most data downloaded in the last 24 h' : undefined}
@@ -374,7 +420,8 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                     const mine = view.blocked.get(key) === true;
                     const others: OtherRule[] = data?.otherRules[key] ?? [];
                     const otherBlock = others.find((x) => x.action === 'block');
-                    const heat = total > 0 && view.max > 0 ? Math.log10(total + 1) / Math.log10(view.max + 1) : 0;
+                    const scale = r.infra ? view.infraMax : view.max;
+                    const heat = total > 0 && scale > 0 ? Math.log10(total + 1) / Math.log10(scale + 1) : 0;
                     const cls = [
                       styles.cell,
                       mine ? styles.blocked : '',
@@ -388,7 +435,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                       >
                         <button
                           class={styles.cellBtn}
-                          disabled={editing || c.id === UNIDENTIFIED_APP}
+                          disabled={editing || r.infra || c.id === UNIDENTIFIED_APP}
                           onClick={() =>
                             setOpen({ mac: r.mac, device: r.name, appId: c.id, app: c.label, down, up })
                           }
@@ -401,6 +448,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                     );
                   })}
                 </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -423,6 +471,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
         <DeviceDialog
           name={openDev.name}
           mac={openDev.mac}
+          infra={!!openDev.infra}
           live={live[openDev.mac]}
           day={dayDown.get(openDev.mac)}
           blocked={(data.deviceBlocks ?? []).some((b) => b.mac === openDev.mac && b.enabled)}
@@ -518,6 +567,7 @@ function CellDialog({
 function DeviceDialog({
   name,
   mac,
+  infra,
   live,
   day,
   blocked,
@@ -529,6 +579,7 @@ function DeviceDialog({
 }: {
   name: string;
   mac: string;
+  infra: boolean;
   live?: { down: number; up: number };
   day?: number;
   blocked: boolean;
@@ -572,13 +623,21 @@ function DeviceDialog({
             </ul>
           </div>
         )}
-        <p class={styles.dialogNote}>
-          Blocks everything this device sends to the internet. Things on the home network (printer, casting, Home
-          Assistant) keep working.
-        </p>
-        {!canBlock && <p class={styles.dialogNote}>Your login can view traffic but not block it.</p>}
+        {infra ? (
+          <p class={styles.dialogNote}>
+            🖥️ This is a server or network device. Blocking it from here could take down Plex, Home Assistant, this
+            dashboard or the whole network, so it is view only. Change its rules in UniFi if you really need to.
+          </p>
+        ) : (
+          <p class={styles.dialogNote}>
+            Blocks everything this device sends to the internet. Things on the home network (printer, casting, Home
+            Assistant) keep working.
+          </p>
+        )}
+        {!canBlock && !infra && <p class={styles.dialogNote}>Your login can view traffic but not block it.</p>}
         <div class={styles.dialogButtons}>
           {canBlock &&
+            !infra &&
             (blocked ? (
               <button class={styles.btn} disabled={busy} onClick={() => onToggle(false)}>
                 Unblock internet

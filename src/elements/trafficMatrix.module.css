@@ -378,3 +378,38 @@
   border-color: var(--accent);
   color: #fff;
 }
+
+/* ---------- second section: servers & network gear (view only) ---------- */
+
+.sectionRow th {
+  text-align: left;
+  padding: 12px 4px 4px;
+  font-weight: 650;
+  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  background: var(--surface-card, var(--surface));
+}
+
+.sectionNote {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.rowInfra .devBtn {
+  color: var(--text-dim);
+  cursor: help;
+}
+
+/* servers: blue-grey heat instead of accent, so they read as "different" */
+.rowInfra .cell {
+  background: color-mix(
+    in srgb,
+    #6f8fb0 calc(var(--heat, 0) * 55%),
+    var(--surface-2-card, var(--surface-2))
+  );
+}
+
+.rowInfra .cellBtn {
+  cursor: default;
+}
