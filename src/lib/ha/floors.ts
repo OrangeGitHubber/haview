@@ -235,8 +235,9 @@ export function loadFloorContents(floorId: string, force = false): Promise<void>
 }
 
 /**
- * Floor contents for a page; fetched on first view and refetched (debounced)
- * while the page is open when HA's area/device/entity registries change.
+ * Floor contents for a page; refetched each time the page opens (the cached
+ * copy shows meanwhile) and, debounced, while it is open when HA's
+ * area/device/entity registries change.
  */
 export function useFloorContents(floorId: string): {
   data: FloorContents | null;
@@ -256,7 +257,9 @@ export function useFloorContents(floorId: string): {
         .catch(() => {
           if (alive) err.value = true;
         });
-    load(false);
+    // Show any cached copy at once, but always refetch on open: registry
+    // changes made while this tab was closed (a device moved here) were missed.
+    load(true);
     getConnection()
       .then((conn) => {
         const refetch = () => {

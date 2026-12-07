@@ -21,8 +21,9 @@ The full entity registry is **never** loaded here: on this install it is ~70 MB
 
 Tabs follow HA: new floors appear, deleted floors disappear, a renamed floor
 renames its tab unless the tab was renamed in haview. Contents are refetched
-(debounced) while a floor tab is open whenever HA's area/device/entity
-registries change.
+each time a floor tab opens (the cached copy shows meanwhile, so a device moved
+while the tab was closed appears there), and, debounced, while a floor tab is
+open whenever HA's area/device/entity registries change.
 
 ## What shows as a card
 
