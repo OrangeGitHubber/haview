@@ -1,0 +1,259 @@
+/* ---------- traffic matrix tile ---------- */
+
+.card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--surface-card, var(--surface));
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius);
+  padding: var(--card-pad);
+  overflow: hidden;
+  box-shadow: var(--shadow-card, var(--shadow-sm));
+  backdrop-filter: var(--card-blur, none);
+  -webkit-backdrop-filter: var(--card-blur, none);
+  font-size: calc(var(--fs-sm) * var(--card-scale, 1));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 650;
+  font-size: calc(var(--fs-base) * var(--card-scale, 1));
+}
+
+.seg {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.segBtn {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+  cursor: pointer;
+}
+
+.segBtn:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--text-3);
+}
+
+.segActive {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.msg {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 8px;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.table {
+  border-collapse: separate;
+  border-spacing: 3px;
+  width: 100%;
+}
+
+.corner,
+.devHead,
+.appHead,
+.liveHead {
+  font-weight: 600;
+  color: var(--text-dim);
+  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
+  white-space: nowrap;
+  background: var(--surface-card, var(--surface));
+}
+
+.corner,
+.devHead {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 6px;
+}
+
+.corner,
+.appHead,
+.liveHead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 2px 4px 4px;
+}
+
+.corner {
+  z-index: 3;
+}
+
+.appHead {
+  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.liveHead,
+.live {
+  text-align: right;
+  color: var(--text-dim);
+  white-space: nowrap;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell {
+  padding: 0;
+  border-radius: var(--radius-sm);
+  /* heat: 0 = idle, 1 = busiest cell in view */
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--heat, 0) * 55%),
+    var(--surface-2-card, var(--surface-2))
+  );
+}
+
+.cellBtn {
+  width: 100%;
+  min-height: 34px;
+  padding: 2px 6px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cellBtn:disabled {
+  cursor: default;
+}
+
+.cellBtn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* our own block: solid red */
+.blocked {
+  background: color-mix(in srgb, var(--red) 28%, var(--surface-2-card, var(--surface-2)));
+}
+
+.blocked .cellBtn {
+  border-color: var(--red);
+}
+
+/* a hand-made UniFi rule blocks it */
+.rule .cellBtn {
+  border-color: color-mix(in srgb, var(--red) 60%, transparent);
+  border-style: dotted;
+}
+
+/* ...but only at scheduled times */
+.ruleSched .cellBtn {
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+  border-style: dashed;
+}
+
+.icon {
+  margin-right: 4px;
+}
+
+.stale {
+  margin-top: 4px;
+  color: var(--red);
+  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+}
+
+/* ---------- cell dialog ---------- */
+
+.dialog {
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.dialogTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-title, 1.2rem);
+}
+
+.dialogLine {
+  margin: 0;
+}
+
+.dialogNote {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.rules {
+  color: var(--text-dim);
+}
+
+.rules ul {
+  margin: 4px 0 0;
+  padding-left: 1.2em;
+}
+
+.dialogButtons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btnDanger {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}

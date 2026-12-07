@@ -33,4 +33,11 @@ services:
       - PUBLIC_URL=https://oranjehuis.example.com
       # optional: auto-generated and persisted to /data on first boot if unset
       # - SESSION_SECRET=
+      # optional: "Network traffic matrix" tile (see docs/traffic-matrix.md).
+      # A local UniFi admin for haview; password via a file mounted read-only.
+      # - UNIFI_HOST=https://192.168.10.1
+      # - UNIFI_USERNAME=haview_local
+      # - UNIFI_PASSWORD_FILE=/run/secrets/unifi_password
+      # - UNIFI_API_KEY_FILE=/run/secrets/unifi_api_key   # app names
+      # - TRAFFIC_BLOCK_EMAILS=you@example.com            # who may block apps
     restart: unless-stopped

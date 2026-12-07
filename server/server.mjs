@@ -3,6 +3,7 @@ import { serveStatic, isKnownAssetExtension } from './static.mjs';
 import { handleConfig } from './api.mjs';
 import { handleVersion } from './version.mjs';
 import { proxyRest, attachWsProxy } from './ha-proxy.mjs';
+import { handleUnifi } from './unifi.mjs';
 import {
   AUTH_PATHS,
   isAuthConfigured,
@@ -22,6 +23,7 @@ function looksLikeApiOrAsset(path) {
   return (
     path.startsWith('/config/') ||
     path.startsWith('/ha/') ||
+    path.startsWith('/unifi/') ||
     path === '/version' ||
     isKnownAssetExtension(path)
   );
@@ -59,7 +61,9 @@ const server = createServer((req, res) => {
         ? handleConfig(req, res)
         : path.startsWith('/ha/')
           ? proxyRest(req, res)
-          : serveStatic(req, res);
+          : path.startsWith('/unifi/')
+            ? handleUnifi(req, res)
+            : serveStatic(req, res);
   })();
 
   Promise.resolve(handled).catch((err) => {

@@ -1,0 +1,618 @@
+/**
+ * UniFi Network bridge for the "Traffic matrix" tile.
+ *
+ *   GET  /unifi/status          → { configured, canBlock, namesFromApiKey }
+ *   GET  /unifi/traffic?window= → per-device × per-app usage for the window
+ *   GET  /unifi/live            → current down/up rate per online device
+ *   POST /unifi/block           → { mac, appId, block } turn a per-device app block on/off
+ *
+ * Reads use one local UniFi account (UNIFI_USERNAME / UNIFI_PASSWORD[_FILE]).
+ * Blocks are UniFi zone firewall policies this module creates itself; it only
+ * ever edits policies whose name starts with POLICY_PREFIX, so rules made in
+ * the UniFi UI are never touched. Blocking is limited to TRAFFIC_BLOCK_EMAILS.
+ *
+ * App IDs: the controller reports (category, application) pairs. Firewall
+ * policies use one "compound" ID = category * 65536 + application, which is
+ * what this module uses everywhere.
+ */
+import https from 'node:https';
+import { readFileSync } from 'node:fs';
+import { getSession } from './auth.mjs';
+
+const env = process.env;
+const HOST = (env.UNIFI_HOST || '').trim().replace(/\/+$/, '');
+const SITE = (env.UNIFI_SITE || 'default').trim();
+const USERNAME = (env.UNIFI_USERNAME || '').trim();
+const VERIFY_TLS = /^(1|true|yes)$/i.test(env.UNIFI_VERIFY_TLS || '');
+const agent = new https.Agent({ rejectUnauthorized: VERIFY_TLS, keepAlive: true });
+
+export const POLICY_PREFIX = 'haview: ';
+const UNIDENTIFIED = 255 * 65536 + 65535;
+
+/** windows the tile may ask for, in seconds */
+const WINDOWS = new Set([300, 900, 1800, 3600, 21600, 86400, 604800]);
+
+const MAC_RE = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
+
+/**
+ * Names known without the Network API key: taken from the app IDs in this
+ * site's own hand-made firewall rules. The API key (when set) adds more, and
+ * the tile lets the user rename anything.
+ */
+const BUILTIN_APP_NAMES = {
+  [4 * 65536 + 112]: 'YouTube',
+  [4 * 65536 + 248]: 'TikTok',
+  [4 * 65536 + 130]: 'Spotify',
+  [24 * 65536 + 158]: 'Instagram',
+  [UNIDENTIFIED]: 'Unidentified',
+};
+const BUILTIN_CATEGORY_NAMES = {
+  4: 'Media streaming',
+  8: 'Online games',
+  11: 'VPN & proxies',
+  24: 'Social media',
+  255: 'Unidentified',
+};
+
+function secret(name) {
+  const direct = env[name];
+  if (direct && direct.trim()) return direct.trim();
+  const file = env[name + '_FILE'];
+  if (!file) return '';
+  try {
+    return readFileSync(file, 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function isUnifiConfigured() {
+  return !!(HOST && USERNAME && secret('UNIFI_PASSWORD'));
+}
+
+function blockEmails() {
+  return String(env.TRAFFIC_BLOCK_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+async function canBlock(req) {
+  const s = await getSession(req);
+  return !!s && blockEmails().includes(String(s.email).toLowerCase());
+}
+
+/* ---------- HTTP to the controller ---------- */
+
+function rawRequest(method, path, { body, headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(HOST + path);
+    const data = body === undefined ? undefined : Buffer.from(JSON.stringify(body));
+    const req = https.request(
+      url,
+      {
+        method,
+        agent,
+        timeout: 20000,
+        headers: {
+          Accept: 'application/json',
+          ...(data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {}),
+          ...headers,
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () =>
+          resolve({ status: res.statusCode || 0, headers: res.headers, text: Buffer.concat(chunks).toString('utf8') }),
+        );
+        res.on('error', reject);
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('UniFi request timed out')));
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+class UnifiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+let session = null; // { cookie, csrf }
+let loginInFlight = null;
+
+async function login() {
+  if (loginInFlight) return loginInFlight;
+  loginInFlight = (async () => {
+    const r = await rawRequest('POST', '/api/auth/login', {
+      body: { username: USERNAME, password: secret('UNIFI_PASSWORD'), rememberMe: true },
+    });
+    if (r.status !== 200) {
+      session = null;
+      throw new UnifiError(
+        r.status === 401 || r.status === 403
+          ? 'UniFi rejected the haview login (check UNIFI_USERNAME / password).'
+          : `UniFi login failed (${r.status}).`,
+        502,
+      );
+    }
+    const setCookie = r.headers['set-cookie'] || [];
+    session = {
+      cookie: setCookie.map((c) => c.split(';')[0]).join('; '),
+      csrf: String(r.headers['x-csrf-token'] || ''),
+    };
+  })();
+  try {
+    await loginInFlight;
+  } finally {
+    loginInFlight = null;
+  }
+}
+
+/** JSON request with the session cookie; logs in (again) on demand. */
+async function api(method, path, body) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!session) await login();
+    const headers = { Cookie: session.cookie };
+    if (method !== 'GET' && session.csrf) headers['X-CSRF-Token'] = session.csrf;
+    const r = await rawRequest(method, path, { body, headers });
+    if (r.headers['x-updated-csrf-token']) session.csrf = String(r.headers['x-updated-csrf-token']);
+    if (r.status === 401 && attempt === 0) {
+      session = null;
+      continue;
+    }
+    if (r.status < 200 || r.status >= 300) {
+      throw new UnifiError(`UniFi ${method} ${path.split('?')[0]} returned ${r.status}.`, 502);
+    }
+    try {
+      return r.text ? JSON.parse(r.text) : null;
+    } catch {
+      throw new UnifiError('UniFi sent a reply that is not JSON.', 502);
+    }
+  }
+  throw new UnifiError('UniFi login expired and could not be renewed.', 502);
+}
+
+const v2 = (p) => `/proxy/network/v2/api/site/${encodeURIComponent(SITE)}${p}`;
+const v1 = (p) => `/proxy/network/api/s/${encodeURIComponent(SITE)}${p}`;
+
+/* ---------- small TTL cache ---------- */
+
+const cache = new Map();
+async function cached(key, ttlMs, fn) {
+  const hit = cache.get(key);
+  if (hit && hit.until > Date.now()) return hit.value;
+  if (hit && hit.pending) return hit.pending;
+  const pending = fn();
+  cache.set(key, { until: 0, pending });
+  try {
+    const value = await pending;
+    cache.set(key, { until: Date.now() + ttlMs, value });
+    return value;
+  } catch (e) {
+    cache.delete(key);
+    throw e;
+  }
+}
+const forget = (key) => cache.delete(key);
+
+/* ---------- app / category names ---------- */
+
+async function integrationPages(kind) {
+  const key = secret('UNIFI_API_KEY');
+  const out = [];
+  for (let offset = 0; offset < 20000; offset += 200) {
+    const r = await rawRequest(
+      'GET',
+      `/proxy/network/integration/v1/${kind}?offset=${offset}&limit=200`,
+      { headers: { 'X-API-Key': key } },
+    );
+    if (r.status !== 200) break;
+    const page = JSON.parse(r.text);
+    const data = Array.isArray(page.data) ? page.data : [];
+    out.push(...data);
+    if (data.length < 200) break;
+  }
+  return out;
+}
+
+/** { apps: {compoundId: name}, cats: {catId: name}, fromApiKey } — cached 12 h */
+function names() {
+  return cached('names', 12 * 3600 * 1000, async () => {
+    const apps = { ...BUILTIN_APP_NAMES };
+    const cats = { ...BUILTIN_CATEGORY_NAMES };
+    let fromApiKey = false;
+    if (secret('UNIFI_API_KEY')) {
+      try {
+        for (const a of await integrationPages('dpi/applications')) {
+          if (Number.isFinite(Number(a.id)) && a.name) apps[Number(a.id)] = String(a.name);
+        }
+        for (const c of await integrationPages('dpi/categories')) {
+          if (Number.isFinite(Number(c.id)) && c.name) cats[Number(c.id)] = String(c.name);
+        }
+        fromApiKey = true;
+      } catch (e) {
+        console.warn('unifi: could not read DPI names with the API key:', e.message);
+      }
+    }
+    return { apps, cats, fromApiKey };
+  });
+}
+
+/* ---------- reads ---------- */
+
+function trafficWindow(seconds) {
+  return cached(`traffic:${seconds}`, Math.min(60000, Math.max(20000, seconds * 100)), async () => {
+    const end = Date.now();
+    const start = end - seconds * 1000;
+    const t = await api(
+      'GET',
+      v2(`/traffic?start=${start}&end=${end}&includeTrafficUsage=true&includeUnidentified=true`),
+    );
+    return { start, end, raw: t || {} };
+  });
+}
+
+/** online clients: mac → { down, up, networkId, name } (bytes/s), cached 10 s */
+function onlineClients() {
+  return cached('sta', 10000, async () => {
+    const r = await api('GET', v1('/stat/sta'));
+    const out = {};
+    for (const s of (r && r.data) || []) {
+      if (!s || !s.mac) continue;
+      out[String(s.mac).toLowerCase()] = {
+        // UniFi counts from the network side: tx = to the client (download)
+        down: Math.round(Number(s['tx_bytes-r']) || 0),
+        up: Math.round(Number(s['rx_bytes-r']) || 0),
+        networkId: s.network_id || s.last_connection_network_id || '',
+        name: s.name || s.hostname || '',
+      };
+    }
+    return out;
+  });
+}
+
+function policies() {
+  return cached('policies', 15000, async () => {
+    const p = await api('GET', v2('/firewall-policies'));
+    return Array.isArray(p) ? p : [];
+  });
+}
+
+function zones() {
+  return cached('zones', 10 * 60000, async () => {
+    const z = await api('GET', v2('/firewall/zone'));
+    return Array.isArray(z) ? z : [];
+  });
+}
+
+function isHaviewPolicy(p) {
+  return (
+    p &&
+    typeof p.name === 'string' &&
+    p.name.startsWith(POLICY_PREFIX) &&
+    p.source?.matching_target === 'CLIENT' &&
+    Array.isArray(p.source.client_macs) &&
+    p.source.client_macs.length === 1 &&
+    p.destination?.matching_target === 'APP' &&
+    Array.isArray(p.destination.app_ids) &&
+    p.destination.app_ids.length === 1
+  );
+}
+
+/**
+ * Hand-made UniFi rules that already decide (client, app): an enabled BLOCK or
+ * ALLOW whose source is this client (by MAC), its network, or anything, and
+ * whose destination is this app or its category. Shown read-only on the tile.
+ */
+function otherRulesFor(all, mac, networkId, appId) {
+  const cat = Math.floor(appId / 65536);
+  const hits = [];
+  for (const p of all) {
+    if (!p || !p.enabled || p.predefined || isHaviewPolicy(p)) continue;
+    if (p.action !== 'BLOCK' && p.action !== 'REJECT' && p.action !== 'ALLOW') continue;
+    const s = p.source || {};
+    const d = p.destination || {};
+    const srcHit =
+      (s.matching_target === 'CLIENT' && (s.client_macs || []).map((m) => String(m).toLowerCase()).includes(mac)) ||
+      (s.matching_target === 'NETWORK' && networkId && (s.network_ids || []).includes(networkId)) ||
+      s.matching_target === 'ANY';
+    const dstHit =
+      (d.matching_target === 'APP' && (d.app_ids || []).includes(appId)) ||
+      (d.matching_target === 'APP_CATEGORY' && (d.app_category_ids || []).includes(cat));
+    if (srcHit && dstHit) {
+      hits.push({
+        name: p.name,
+        action: p.action === 'ALLOW' ? 'allow' : 'block',
+        index: p.index ?? 0,
+        // only active at certain times (UniFi schedule), not always
+        scheduled: !!p.schedule && p.schedule.mode !== 'ALWAYS',
+      });
+    }
+  }
+  return hits.sort((a, b) => a.index - b.index);
+}
+
+async function buildTraffic(seconds) {
+  const [{ start, end, raw }, nm, pols, online] = await Promise.all([
+    trafficWindow(seconds),
+    names(),
+    policies(),
+    onlineClients().catch(() => ({})),
+  ]);
+
+  const appTotals = new Map();
+  const clients = [];
+  for (const entry of raw.client_usage_by_app || []) {
+    const c = entry.client || {};
+    const mac = String(c.mac || '').toLowerCase();
+    if (!MAC_RE.test(mac)) continue;
+    const usage = [];
+    let total = 0;
+    for (const u of entry.usage_by_app || []) {
+      const id = (Number(u.category) || 0) * 65536 + (Number(u.application) || 0);
+      const down = Number(u.bytes_received) || 0;
+      const up = Number(u.bytes_transmitted) || 0;
+      if (down + up === 0) continue;
+      usage.push([id, down, up]);
+      total += down + up;
+      appTotals.set(id, (appTotals.get(id) || 0) + down + up);
+    }
+    if (total === 0) continue;
+    clients.push({
+      mac,
+      name: String(c.name || c.hostname || mac),
+      wired: !!c.is_wired,
+      total,
+      usage,
+    });
+  }
+  clients.sort((a, b) => b.total - a.total);
+
+  const apps = [...appTotals.entries()]
+    .map(([id, total]) => {
+      const cat = Math.floor(id / 65536);
+      return {
+        id,
+        cat,
+        app: id % 65536,
+        name: nm.apps[id] || null,
+        catName: nm.cats[cat] || null,
+        total,
+      };
+    })
+    .sort((a, b) => b.total - a.total);
+
+  const haviewBlocks = pols.filter(isHaviewPolicy).map((p) => ({
+    policyId: p._id,
+    mac: String(p.source.client_macs[0]).toLowerCase(),
+    appId: Number(p.destination.app_ids[0]),
+    enabled: !!p.enabled,
+  }));
+
+  // hand-made rules per visible (client, app) cell
+  const otherRules = {};
+  for (const c of clients) {
+    const net = online[c.mac]?.networkId || '';
+    for (const [id] of c.usage) {
+      const hits = otherRulesFor(pols, c.mac, net, id);
+      if (hits.length) otherRules[`${c.mac}|${id}`] = hits;
+    }
+  }
+
+  return { start, end, clients, apps, blocks: haviewBlocks, otherRules, namesFromApiKey: nm.fromApiKey };
+}
+
+/* ---------- block / unblock ---------- */
+
+async function clientNetworkId(mac) {
+  const online = await onlineClients();
+  if (online[mac]?.networkId) return online[mac].networkId;
+  const r = await api('GET', v1(`/stat/user/${mac}`));
+  const u = (r && r.data && r.data[0]) || {};
+  return u.network_id || u.last_connection_network_id || '';
+}
+
+async function clientName(mac) {
+  const online = await onlineClients().catch(() => ({}));
+  if (online[mac]?.name) return online[mac].name;
+  try {
+    const r = await api('GET', v1(`/stat/user/${mac}`));
+    const u = (r && r.data && r.data[0]) || {};
+    return u.name || u.hostname || mac;
+  } catch {
+    return mac;
+  }
+}
+
+async function setBlock(mac, appId, block) {
+  forget('policies');
+  const all = await policies();
+  const existing = all.find(
+    (p) =>
+      isHaviewPolicy(p) &&
+      String(p.source.client_macs[0]).toLowerCase() === mac &&
+      Number(p.destination.app_ids[0]) === appId,
+  );
+
+  if (existing) {
+    if (!!existing.enabled !== block) {
+      // the policy endpoint takes the whole document back
+      await api('PUT', v2(`/firewall-policies/${encodeURIComponent(existing._id)}`), {
+        ...existing,
+        enabled: block,
+      });
+    }
+  } else if (block) {
+    const zs = await zones();
+    const external = zs.find((z) => z.zone_key === 'external');
+    const netId = await clientNetworkId(mac);
+    const srcZone = netId && zs.find((z) => (z.network_ids || []).includes(netId));
+    if (!external) throw new UnifiError('UniFi has no External firewall zone.', 502);
+    if (!srcZone) {
+      throw new UnifiError("Can't tell which network this device is on, so it can't be blocked yet.", 409);
+    }
+    const nm = await names();
+    const appLabel = nm.apps[appId] || `app ${Math.floor(appId / 65536)}/${appId % 65536}`;
+    await api('POST', v2('/firewall-policies'), {
+      name: `${POLICY_PREFIX}block ${appLabel} – ${await clientName(mac)}`.slice(0, 120),
+      description: 'Created by the haview traffic tile. Toggle it from haview or here.',
+      enabled: true,
+      action: 'BLOCK',
+      protocol: 'all',
+      ip_version: 'BOTH',
+      logging: false,
+      create_allow_respond: false,
+      connection_state_type: 'ALL',
+      connection_states: [],
+      match_ip_sec: false,
+      match_opposite_protocol: false,
+      icmp_typename: 'ANY',
+      icmp_v6_typename: 'ANY',
+      schedule: { mode: 'ALWAYS' },
+      source: {
+        matching_target: 'CLIENT',
+        client_macs: [mac],
+        port_matching_type: 'ANY',
+        match_opposite_ports: false,
+        zone_id: srcZone._id,
+      },
+      destination: {
+        matching_target: 'APP',
+        app_ids: [appId],
+        port_matching_type: 'ANY',
+        match_opposite_ports: false,
+        zone_id: external._id,
+      },
+    });
+  }
+
+  forget('policies');
+  const after = await policies();
+  const mine = after.find(
+    (p) =>
+      isHaviewPolicy(p) &&
+      String(p.source.client_macs[0]).toLowerCase() === mac &&
+      Number(p.destination.app_ids[0]) === appId,
+  );
+  const net = (await onlineClients().catch(() => ({})))[mac]?.networkId || '';
+  const others = otherRulesFor(after, mac, net, appId);
+  return {
+    blocked: !!(mine && mine.enabled),
+    // an earlier hand-made ALLOW for the same app wins over our block
+    overriddenBy: block ? others.filter((o) => o.action === 'allow' && o.index < (mine?.index ?? Infinity)) : [],
+  };
+}
+
+/* ---------- HTTP handler ---------- */
+
+function json(res, status, obj) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 4096) req.destroy();
+      else chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {});
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+/** writes must come from haview's own pages (cookie auth → CSRF guard) */
+function sameOrigin(req) {
+  const site = req.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin') return false;
+  return req.headers['x-haview'] === '1';
+}
+
+export async function handleUnifi(req, res) {
+  const url = new URL(req.url || '/', 'http://x');
+  const path = url.pathname;
+
+  if (path === '/unifi/status' && req.method === 'GET') {
+    json(res, 200, {
+      configured: isUnifiConfigured(),
+      canBlock: isUnifiConfigured() && (await canBlock(req)),
+      namesFromApiKey: isUnifiConfigured() ? (await names().catch(() => ({ fromApiKey: false }))).fromApiKey : false,
+    });
+    return;
+  }
+
+  if (!isUnifiConfigured()) {
+    json(res, 503, { ok: false, error: 'UniFi is not set up for haview (UNIFI_HOST / UNIFI_USERNAME / UNIFI_PASSWORD).' });
+    return;
+  }
+
+  try {
+    if (path === '/unifi/traffic' && req.method === 'GET') {
+      const seconds = Number(url.searchParams.get('window') || 3600);
+      if (!WINDOWS.has(seconds)) {
+        json(res, 400, { ok: false, error: 'Unsupported window.' });
+        return;
+      }
+      json(res, 200, { ok: true, canBlock: await canBlock(req), ...(await buildTraffic(seconds)) });
+      return;
+    }
+
+    if (path === '/unifi/live' && req.method === 'GET') {
+      const online = await onlineClients();
+      const rates = {};
+      for (const [mac, c] of Object.entries(online)) rates[mac] = { down: c.down, up: c.up };
+      json(res, 200, { ok: true, at: Date.now(), rates });
+      return;
+    }
+
+    if (path === '/unifi/block' && req.method === 'POST') {
+      if (!sameOrigin(req)) {
+        json(res, 403, { ok: false, error: 'Cross-site request refused.' });
+        return;
+      }
+      if (!(await canBlock(req))) {
+        json(res, 403, { ok: false, error: 'Your login may view traffic but not block it.' });
+        return;
+      }
+      let body;
+      try {
+        body = await readJson(req);
+      } catch {
+        json(res, 400, { ok: false, error: 'Invalid JSON.' });
+        return;
+      }
+      const mac = String(body.mac || '').toLowerCase();
+      const appId = Number(body.appId);
+      if (!MAC_RE.test(mac) || !Number.isInteger(appId) || appId <= 0 || appId === UNIDENTIFIED) {
+        json(res, 400, { ok: false, error: 'Invalid device or app.' });
+        return;
+      }
+      const result = await setBlock(mac, appId, body.block === true);
+      const s = await getSession(req);
+      console.log(`unifi: ${s?.email} ${body.block === true ? 'blocked' : 'unblocked'} app ${appId} for ${mac}`);
+      json(res, 200, { ok: true, ...result });
+      return;
+    }
+  } catch (e) {
+    console.error('unifi:', e.message);
+    json(res, e instanceof UnifiError ? e.status : 502, { ok: false, error: e.message });
+    return;
+  }
+
+  res.writeHead(404).end('Not found');
+}

@@ -105,6 +105,14 @@ export const elementDefs: Record<string, ElementDef> = {
     defaultSize: { w: 24, h: 8 },
     minSize: { w: 2, h: 4 },
   },
+  traffic: {
+    type: 'traffic',
+    title: 'Network traffic matrix',
+    load: () => import('../elements/TrafficMatrix'),
+    optionsLoader: () => import('../elements/TrafficMatrixOptionsEditor'),
+    defaultSize: { w: 16, h: 10 },
+    minSize: { w: 6, h: 4 },
+  },
   popup: {
     type: 'popup',
     title: 'Collection',

@@ -1,0 +1,121 @@
+/** Client for the server's /unifi/* endpoints (see server/unifi.mjs). */
+
+export interface TrafficApp {
+  /** compound DPI id = category * 65536 + application */
+  id: number;
+  cat: number;
+  app: number;
+  name: string | null;
+  catName: string | null;
+  total: number;
+}
+
+export interface TrafficClient {
+  mac: string;
+  name: string;
+  wired: boolean;
+  total: number;
+  /** [appId, downBytes, upBytes] */
+  usage: [number, number, number][];
+}
+
+export interface HaviewBlock {
+  policyId: string;
+  mac: string;
+  appId: number;
+  enabled: boolean;
+}
+
+export interface OtherRule {
+  name: string;
+  action: 'block' | 'allow';
+  index: number;
+  scheduled: boolean;
+}
+
+export interface TrafficData {
+  ok: true;
+  canBlock: boolean;
+  start: number;
+  end: number;
+  clients: TrafficClient[];
+  apps: TrafficApp[];
+  blocks: HaviewBlock[];
+  /** key `${mac}|${appId}` */
+  otherRules: Record<string, OtherRule[]>;
+  namesFromApiKey: boolean;
+}
+
+export const WINDOWS: { seconds: number; label: string }[] = [
+  { seconds: 300, label: '5 min' },
+  { seconds: 900, label: '15 min' },
+  { seconds: 1800, label: '30 min' },
+  { seconds: 3600, label: '1 h' },
+  { seconds: 86400, label: '24 h' },
+  { seconds: 604800, label: '7 d' },
+];
+
+export const UNIDENTIFIED_APP = 255 * 65536 + 65535;
+
+async function readError(r: Response): Promise<string> {
+  try {
+    const b = await r.json();
+    if (b && typeof b.error === 'string') return b.error;
+  } catch {
+    /* not JSON */
+  }
+  return r.status === 503 ? 'UniFi is not set up for haview yet.' : `Server returned ${r.status}.`;
+}
+
+export async function fetchTraffic(seconds: number): Promise<TrafficData> {
+  const r = await fetch(`/unifi/traffic?window=${seconds}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error(await readError(r));
+  return (await r.json()) as TrafficData;
+}
+
+export async function fetchLive(): Promise<Record<string, { down: number; up: number }>> {
+  const r = await fetch('/unifi/live', { cache: 'no-store' });
+  if (!r.ok) throw new Error(await readError(r));
+  return ((await r.json()) as { rates: Record<string, { down: number; up: number }> }).rates;
+}
+
+export async function setBlock(
+  mac: string,
+  appId: number,
+  block: boolean,
+): Promise<{ blocked: boolean; overriddenBy: OtherRule[] }> {
+  const r = await fetch('/unifi/block', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
+    body: JSON.stringify({ mac, appId, block }),
+  });
+  if (!r.ok) throw new Error(await readError(r));
+  return (await r.json()) as { blocked: boolean; overriddenBy: OtherRule[] };
+}
+
+export function appLabel(a: Pick<TrafficApp, 'id' | 'cat' | 'app' | 'name'>, labels?: Record<string, string>): string {
+  const custom = labels?.[String(a.id)];
+  if (custom && custom.trim()) return custom.trim();
+  return a.name || `App ${a.cat}/${a.app}`;
+}
+
+export function fmtBytes(n: number): string {
+  if (n < 1000) return `${Math.round(n)} B`;
+  const units = ['kB', 'MB', 'GB', 'TB'];
+  let v = n / 1000;
+  let i = 0;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000;
+    i++;
+  }
+  return `${v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1).replace(/\.0$/, '') : v.toFixed(1)} ${units[i]}`;
+}
+
+/** bytes/s → "12 Mbit/s" */
+export function fmtRate(bytesPerSec: number): string {
+  const bits = bytesPerSec * 8;
+  if (bits < 1000) return '0';
+  if (bits < 1e6) return `${Math.round(bits / 1e3)} kbit/s`;
+  if (bits < 1e9) return `${(bits / 1e6).toFixed(bits < 1e7 ? 1 : 0)} Mbit/s`;
+  return `${(bits / 1e9).toFixed(1)} Gbit/s`;
+}
