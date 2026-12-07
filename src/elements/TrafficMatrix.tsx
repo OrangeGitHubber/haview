@@ -33,6 +33,8 @@ export interface TrafficMatrixOptions {
   appLabels?: Record<string, string>;
   /** show the live speed column (default on) */
   showLive?: boolean;
+  /** show the "24 h ↓" column: total download per device, all apps (default on) */
+  showDay?: boolean;
   /** leave out the "Unidentified" (encrypted) column (default on) */
   hideUnidentified?: boolean;
   title?: string;
@@ -49,6 +51,8 @@ interface Cell {
 }
 
 const LIVE_MS = 15000;
+const DAY_MS = 5 * 60000;
+const DAY = 86400;
 
 export default function TrafficMatrix({ element, editing }: ElementProps) {
   const o = (element.options ?? {}) as TrafficMatrixOptions;
@@ -61,7 +65,9 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
   const [open, setOpen] = useState<Cell | null>(null);
   const [busy, setBusy] = useState(false);
   const [allNames, setAllNames] = useState<NameList | null>(null);
+  const [dayData, setDayData] = useState<TrafficData | null>(null);
   const showLive = o.showLive !== false;
+  const showDay = o.showDay !== false;
 
   useEffect(() => {
     fetchNames()
@@ -98,6 +104,26 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
       clearInterval(id);
     };
   }, [win]);
+
+  // 24 h totals for the "24 h ↓" column, independent of the chosen window
+  useEffect(() => {
+    if (!showDay || win === DAY) return;
+    let stop = false;
+    const tick = () => {
+      if (stop || document.visibilityState === 'hidden') return;
+      fetchTraffic(DAY)
+        .then((d) => !stop && setDayData(d))
+        .catch(() => {
+          /* column just goes blank */
+        });
+    };
+    tick();
+    const id = setInterval(tick, DAY_MS);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [showDay, win]);
 
   useEffect(() => {
     if (!showLive) return;
@@ -199,6 +225,18 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     }
   };
 
+  const daySource = win === DAY ? data : dayData;
+  const dayDown = new Map<string, number>((daySource?.clients ?? []).map((c) => [c.mac, c.down]));
+  let dayMax = 0;
+  let dayTop = '';
+  for (const r of view?.rows ?? []) {
+    const v = dayDown.get(r.mac) ?? 0;
+    if (v > dayMax) {
+      dayMax = v;
+      dayTop = r.mac;
+    }
+  }
+
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
   const title = o.title?.trim() || 'Network traffic';
 
@@ -230,6 +268,11 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
               <tr>
                 <th class={styles.corner}>Device</th>
                 {showLive && <th class={styles.liveHead}>Now ↓</th>}
+                {showDay && (
+                  <th class={styles.liveHead} title="Total downloaded in the last 24 hours, all apps">
+                    24 h ↓
+                  </th>
+                )}
                 {view.colInfo.map((c) => (
                   <th key={c.id} class={styles.appHead} title={c.catName ?? undefined}>
                     {c.label}
@@ -245,6 +288,20 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                   </th>
                   {showLive && (
                     <td class={styles.live}>{live[r.mac] ? fmtRate(live[r.mac].down) : '–'}</td>
+                  )}
+                  {showDay && (
+                    <td
+                      class={`${styles.day}${r.mac === dayTop ? ` ${styles.dayTop}` : ''}`}
+                      style={
+                        {
+                          '--pct': dayMax > 0 ? `${Math.round(((dayDown.get(r.mac) ?? 0) / dayMax) * 100)}%` : '0%',
+                        } as Record<string, string>
+                      }
+                      title={r.mac === dayTop ? 'Most data downloaded in the last 24 h' : undefined}
+                    >
+                      {daySource ? (dayDown.get(r.mac) ? fmtBytes(dayDown.get(r.mac) as number) : '0') : '…'}
+                      {r.mac === dayTop && ' 🏆'}
+                    </td>
                   )}
                   {view.colInfo.map((c, ci) => {
                     const [down, up] = view.cells[ri][ci];

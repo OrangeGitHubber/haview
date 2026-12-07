@@ -132,6 +132,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 24 h download per device: a bar relative to the busiest shown device */
+.day {
+  text-align: right;
+  white-space: nowrap;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent) 35%, transparent) var(--pct, 0%),
+    transparent var(--pct, 0%)
+  );
+}
+
+.dayTop {
+  font-weight: 700;
+  color: var(--accent);
+}
+
 .cell {
   padding: 0;
   border-radius: var(--radius-sm);

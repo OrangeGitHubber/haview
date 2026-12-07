@@ -15,6 +15,9 @@ for that device** with a UniFi firewall policy.
   "5 min" really covers the last 5–10 minutes.
 - The **Now** column is each online device's current download rate
   (`/stat/sta`, refreshed every 15 s). It is per device, not per app.
+- The **24 h ↓** column is each device's total download over the last 24 h,
+  all apps, whatever window is selected (refreshed every 5 min); the bar is
+  relative to the busiest shown device, which gets a 🏆.
 - Apps are identified by UniFi's compound DPI id = `category × 65536 + app`
   (the same id UniFi firewall policies use).
 - Cell outlines: **solid red + ⛔** = a haview block is on; **dotted red** =

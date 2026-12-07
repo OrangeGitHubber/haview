@@ -15,6 +15,9 @@ export interface TrafficClient {
   name: string;
   wired: boolean;
   total: number;
+  /** bytes downloaded / uploaded in the window, all apps */
+  down: number;
+  up: number;
   /** [appId, downBytes, upBytes] */
   usage: [number, number, number][];
 }

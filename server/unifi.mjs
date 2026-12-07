@@ -354,6 +354,8 @@ async function buildTraffic(seconds) {
     if (!MAC_RE.test(mac)) continue;
     const usage = [];
     let total = 0;
+    let downTotal = 0;
+    let upTotal = 0;
     for (const u of entry.usage_by_app || []) {
       const id = (Number(u.category) || 0) * 65536 + (Number(u.application) || 0);
       const down = Number(u.bytes_received) || 0;
@@ -361,6 +363,8 @@ async function buildTraffic(seconds) {
       if (down + up === 0) continue;
       usage.push([id, down, up]);
       total += down + up;
+      downTotal += down;
+      upTotal += up;
       appTotals.set(id, (appTotals.get(id) || 0) + down + up);
     }
     if (total === 0) continue;
@@ -369,6 +373,8 @@ async function buildTraffic(seconds) {
       name: String(c.name || c.hostname || mac),
       wired: !!c.is_wired,
       total,
+      down: downTotal,
+      up: upTotal,
       usage,
     });
   }

@@ -121,6 +121,22 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             </button>
           </div>
         </Field>
+        <Field label="24 h download column">
+          <div class={opt.seg}>
+            <button
+              class={`${opt.segBtn}${o.showDay !== false ? ` ${opt.segActive}` : ''}`}
+              onClick={() => set({ showDay: true })}
+            >
+              Show
+            </button>
+            <button
+              class={`${opt.segBtn}${o.showDay === false ? ` ${opt.segActive}` : ''}`}
+              onClick={() => set({ showDay: false })}
+            >
+              Hide
+            </button>
+          </div>
+        </Field>
         <Field label="Unidentified traffic">
           <div class={opt.seg}>
             <button
