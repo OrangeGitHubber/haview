@@ -34,7 +34,7 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
   }, []);
 
   useEffect(() => {
-    fetchTraffic(604800)
+    fetchTraffic(604800, [...(o.devices ?? []), ...(o.infraDevices ?? []), ...(o.mediaDevices ?? [])])
       .then(setWeek)
       .catch((e: Error) => setError(e.message));
   }, []);
@@ -70,7 +70,7 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
         ...week.clients.map((c) => ({ mac: c.mac, name: c.name, total: c.total })),
         ...[...devices, ...infra, ...media]
           .filter((m, i, all) => all.indexOf(m) === i && !week.clients.some((c) => c.mac === m))
-          .map((m) => ({ mac: m, name: m, total: 0 })),
+          .map((m) => ({ mac: m, name: week.deviceNames?.[m] ?? m, total: 0 })),
       ]
     : [];
   const appRows = week

@@ -2,7 +2,8 @@
  * UniFi Network bridge for the "Traffic matrix" tile.
  *
  *   GET  /unifi/status          → { configured, canBlock, namesFromApiKey }
- *   GET  /unifi/traffic?window= → per-device × per-app usage for the window
+ *   GET  /unifi/traffic?window=&names=mac,mac → per-device × per-app usage for the window
+ *                                  (+ UniFi names for the listed MACs, even with no traffic)
  *   GET  /unifi/live            → current down/up rate per online device
  *   POST /unifi/block           → { mac, appId, block } turn a per-device app block on/off
  *   POST /unifi/block-device    → { mac, block } turn "block all internet" for a device on/off
@@ -373,6 +374,22 @@ function onlineClients() {
   });
 }
 
+/** every client UniFi knows (online or not): mac → name, cached 10 min.
+    The traffic report only names clients with traffic in the window, so a
+    chosen device that was quiet would otherwise show as its MAC. */
+function knownClientNames() {
+  return cached('users', 10 * 60000, async () => {
+    const r = await api('GET', v1('/rest/user'));
+    const out = {};
+    for (const u of (r && r.data) || []) {
+      if (!u || !u.mac) continue;
+      const name = u.name || u.hostname;
+      if (name) out[String(u.mac).toLowerCase()] = String(name);
+    }
+    return out;
+  });
+}
+
 function policies() {
   return cached('policies', 15000, async () => {
     const p = await api('GET', v2('/firewall-policies'));
@@ -469,11 +486,12 @@ function otherRulesFor(all, mac, networkId, appId) {
 }
 
 async function buildTraffic(seconds) {
-  const [{ start, end, raw }, nm, pols, online] = await Promise.all([
+  const [{ start, end, raw }, nm, pols, online, known] = await Promise.all([
     trafficWindow(seconds),
     names(),
     policies(),
     onlineClients().catch(() => ({})),
+    knownClientNames().catch(() => ({})),
   ]);
 
   const appTotals = new Map();
@@ -562,7 +580,15 @@ async function buildTraffic(seconds) {
     otherRules,
     otherDeviceRules,
     namesFromApiKey: nm.fromApiKey,
+    deviceNames: allDeviceNames(known, online),
   };
+}
+
+/** known names, with the live (online) name winning */
+function allDeviceNames(known, online) {
+  const out = { ...known };
+  for (const [mac, c] of Object.entries(online)) if (c && c.name) out[mac] = c.name;
+  return out;
 }
 
 /* ---------- block / unblock ---------- */
@@ -788,11 +814,18 @@ export async function handleUnifi(req, res) {
         json(res, 400, { ok: false, error: 'Unsupported window.' });
         return;
       }
+      const { deviceNames: allNames, ...traffic } = await buildTraffic(seconds);
+      // only the names the tile asked for: UniFi can know thousands of clients
+      const deviceNames = {};
+      for (const m of (url.searchParams.get('names') || '').toLowerCase().split(',').slice(0, 200)) {
+        if (MAC_RE.test(m) && allNames[m]) deviceNames[m] = allNames[m];
+      }
       json(res, 200, {
         ok: true,
         canBlock: await canBlock(req),
         pinRequired: pinRequired(),
-        ...(await buildTraffic(seconds)),
+        ...traffic,
+        deviceNames,
       });
       return;
     }

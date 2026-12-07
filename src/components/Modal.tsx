@@ -36,6 +36,12 @@ export function Modal({
   children: ComponentChildren;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  // Callers pass a fresh onClose on every render. Keep the latest one in a ref
+  // so the focus effect below runs once per open, not on every parent render:
+  // re-running it moved focus back to the first control (scrolling the dialog
+  // to the top) every time an option was ticked or a slider moved.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -45,7 +51,7 @@ export function Modal({
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        closeRef.current();
         return;
       }
       if (e.key !== 'Tab' || !panel.current) return;
@@ -70,7 +76,7 @@ export function Modal({
       window.removeEventListener('keydown', onKey);
       opener?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   // Close only when the press STARTED on the backdrop. Releasing a drag
   // (e.g. the panel's resize handle) over the backdrop also fires a click
@@ -87,7 +93,7 @@ export function Modal({
       }}
       onClick={(e) => {
         e.stopPropagation();
-        if (pressedBackdrop.current && e.target === e.currentTarget) onClose();
+        if (pressedBackdrop.current && e.target === e.currentTarget) closeRef.current();
       }}
     >
       <div

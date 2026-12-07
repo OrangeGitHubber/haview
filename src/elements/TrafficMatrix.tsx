@@ -140,9 +140,11 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     if (WINDOWS.some((w) => w.seconds === o.window)) setWin(o.window as number);
   }, [o.window]);
 
+  // devices picked in the settings: ask the server for their names too
+  const chosenMacs = [...(o.devices ?? []), ...(o.infraDevices ?? []), ...(o.mediaDevices ?? [])];
   const load = async () => {
     try {
-      const d = await fetchTraffic(win);
+      const d = await fetchTraffic(win, chosenMacs);
       setData(d);
       setError(null);
     } catch (e) {
@@ -161,7 +163,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
       stop = true;
       clearInterval(id);
     };
-  }, [win]);
+  }, [win, chosenMacs.join(',')]);
 
   // 24 h totals for the "24 h ↓" column, independent of the chosen window
   useEffect(() => {
@@ -205,7 +207,9 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
   const view = useMemo(() => {
     if (!data) return null;
     const byMac = new Map(data.clients.map((c) => [c.mac, c]));
-    const devLabel = (mac: string, fallback: string) => o.deviceLabels?.[mac]?.trim() || fallback;
+    // your rename, else UniFi's name (from this window's traffic, else from its client list), else the MAC
+    const devLabel = (mac: string, fallback: string) =>
+      o.deviceLabels?.[mac]?.trim() || (fallback !== mac ? fallback : data.deviceNames?.[mac]) || fallback;
 
     const infraMacs = new Set(o.infraDevices ?? []);
     const mediaMacs = new Set((o.mediaDevices ?? []).filter((m) => !infraMacs.has(m)));

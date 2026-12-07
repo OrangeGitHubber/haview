@@ -59,6 +59,8 @@ export interface TrafficData {
   /** key `${mac}|${appId}` */
   otherRules: Record<string, OtherRule[]>;
   namesFromApiKey: boolean;
+  /** names of every client UniFi knows (mac → name), also the ones with no traffic in the window */
+  deviceNames?: Record<string, string>;
 }
 
 export const WINDOWS: { seconds: number; label: string }[] = [
@@ -82,8 +84,10 @@ async function readError(r: Response): Promise<string> {
   return r.status === 503 ? 'UniFi is not set up for haview yet.' : `Server returned ${r.status}.`;
 }
 
-export async function fetchTraffic(seconds: number): Promise<TrafficData> {
-  const r = await fetch(`/unifi/traffic?window=${seconds}`, { cache: 'no-store' });
+/** `names`: MACs to get UniFi names for even when they had no traffic in the window */
+export async function fetchTraffic(seconds: number, names: string[] = []): Promise<TrafficData> {
+  const q = names.length ? `&names=${encodeURIComponent(names.join(','))}` : '';
+  const r = await fetch(`/unifi/traffic?window=${seconds}${q}`, { cache: 'no-store' });
   if (!r.ok) throw new Error(await readError(r));
   return (await r.json()) as TrafficData;
 }
