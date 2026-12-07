@@ -265,7 +265,10 @@ export default function EntityCard({ element }: ElementProps) {
     'binary_sensor',
     'cover',
   ]);
+  // big tiles still say the state in words (an icon alone looks lost there)
+  let stateWord: string | null = null;
   if (ICON_STATE_DOMAINS.has(domain) && !unavailable && entity.state !== 'unknown') {
+    stateWord = stateText(entity);
     mainText = '';
     if (domain === 'light' && isOn) {
       const b = entity.attributes.brightness;
@@ -305,6 +308,7 @@ export default function EntityCard({ element }: ElementProps) {
             style={glyphStyle}
           />
           <span class={styles.state}>{mainText}</span>
+          {stateWord && !mainText && <span class={styles.stateWord}>{stateWord}</span>}
           {hasDetails && domain !== 'climate' && domain !== 'media_player' && (
             <button
               class={styles.chevron}

@@ -1,8 +1,10 @@
 import { signal } from '@preact/signals';
 import { applyTheme, applyColorMode } from './themes';
-import type { GridElement, GridRect } from '../grid/types';
+import type { GridElement, GridRect, TileSize } from '../grid/types';
 import { GRID_COLS } from '../grid/types';
 import { findFreeSlot } from '../grid/layout';
+
+const TILE_KEYS: TileSize[] = ['s', 'm', 'l', 'w', 'xl', 'full'];
 import {
   listProfiles,
   loadProfile,
@@ -37,6 +39,9 @@ export interface PageDef {
   showTitles?: boolean;
   /** scale rows to fill the viewport height (fit to any screen, no scroll) */
   fitHeight?: boolean;
+  /** 'tiles' = fixed-size tiles flowing in element order (src/grid/tiles.ts);
+      unset = the hand-placed 24-column Free layout */
+  layout?: 'tiles';
   /** ignored for kind 'cameras' */
   elements: GridElement[];
   /** optional frosted background image URL ('/' paths resolve against the HA URL) */
@@ -285,6 +290,9 @@ function normalizeElements(raw: unknown): GridElement[] {
       ...(el.options && typeof el.options === 'object'
         ? { options: el.options as Record<string, unknown> }
         : {}),
+      ...(typeof el.tile === 'string' && TILE_KEYS.includes(el.tile as TileSize)
+        ? { tile: el.tile as TileSize }
+        : {}),
     });
   }
   return out;
@@ -336,6 +344,7 @@ function normalizePages(raw: unknown): PageDef[] {
           : {}),
         ...(typeof pg.showTitles === 'boolean' ? { showTitles: pg.showTitles } : {}),
         ...(typeof pg.fitHeight === 'boolean' ? { fitHeight: pg.fitHeight } : {}),
+        ...(pg.layout === 'tiles' && !floor ? { layout: 'tiles' as const } : {}),
         ...(typeof pg.hidden === 'boolean' ? { hidden: pg.hidden } : {}),
       });
     }
@@ -698,6 +707,56 @@ export function updateFloorOptions(floorId: string, patch: Partial<FloorOptions>
 }
 
 /* ---------- elements ---------- */
+
+/** Switch a page between Tiles and Free layout. Turning Tiles on stores each
+    element's tile size and puts the elements in reading order; x/y/w/h stay,
+    so turning it off restores the hand-placed layout. */
+export function setPageTiles(
+  pageId: string,
+  on: boolean,
+  sizes?: Record<string, TileSize>,
+  order?: string[],
+): void {
+  const page = settings.peek().pages.find((p) => p.id === pageId);
+  if (!page) return;
+  if (!on) {
+    const { layout: _drop, ...rest } = page;
+    void _drop;
+    updateSettings({ pages: settings.peek().pages.map((p) => (p.id === pageId ? rest : p)) });
+    return;
+  }
+  let elements = page.elements.map((e) =>
+    sizes?.[e.id] && !e.tile ? { ...e, tile: sizes[e.id] } : e,
+  );
+  if (order) {
+    const rank = new Map(order.map((id, i) => [id, i]));
+    elements = [...elements].sort(
+      (a, b) => (rank.get(a.id) ?? elements.length) - (rank.get(b.id) ?? elements.length),
+    );
+  }
+  patchPage(pageId, { layout: 'tiles', elements });
+}
+
+export function setElementTile(pageId: string, elementId: string, tile: TileSize): void {
+  const page = settings.peek().pages.find((p) => p.id === pageId);
+  if (!page) return;
+  patchPage(pageId, {
+    elements: page.elements.map((e) => (e.id === elementId ? { ...e, tile } : e)),
+  });
+}
+
+/** Tiles layout order: move an element to just before `beforeId` (null = end). */
+export function moveElementBefore(pageId: string, elementId: string, beforeId: string | null): void {
+  const page = settings.peek().pages.find((p) => p.id === pageId);
+  if (!page || elementId === beforeId) return;
+  const el = page.elements.find((e) => e.id === elementId);
+  if (!el) return;
+  const rest = page.elements.filter((e) => e.id !== elementId);
+  const i = beforeId ? rest.findIndex((e) => e.id === beforeId) : -1;
+  if (i < 0) rest.push(el);
+  else rest.splice(i, 0, el);
+  patchPage(pageId, { elements: rest });
+}
 
 export function addElement(pageId: string, el: GridElement): void {
   const page = settings.peek().pages.find((p) => p.id === pageId);

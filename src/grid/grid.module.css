@@ -813,3 +813,82 @@
   text-align: center;
   padding: 18px 0;
 }
+
+/* ---------- Tiles layout (src/grid/tiles.ts) ---------- */
+
+.tiles {
+  display: grid;
+  grid-auto-flow: row dense;
+  width: 100%;
+  /* --tile-u (set inline) is the measured cell size */
+}
+
+.tilesEditing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tileHint {
+  margin: -6px 2px 12px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.tileItem {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  transition: none;
+}
+
+/*
+ * The type ramp, bound to the tile unit. Every widget's text uses the --fs-*
+ * tokens (times its own Text size knob), so re-binding them here makes all of
+ * them scale with the tile instead of the screen. --tk lifts big tiles a step.
+ */
+.tileItem .itemContent {
+  --tk: 1;
+  --fs-2xs: calc(var(--tile-u) * 0.086 * var(--tk));
+  --fs-xs: calc(var(--tile-u) * 0.099 * var(--tk));
+  --fs-sm: calc(var(--tile-u) * 0.111 * var(--tk));
+  --fs-base: calc(var(--tile-u) * 0.125 * var(--tk));
+  --fs-title: calc(var(--tile-u) * 0.125 * var(--tk));
+  --fs-lg: calc(var(--tile-u) * 0.16 * var(--tk));
+  --fs-xl: calc(var(--tile-u) * 0.2 * var(--tk));
+  --fs-2xl: calc(var(--tile-u) * 0.3 * var(--tk));
+  --card-pad: calc(var(--tile-u) * 0.1);
+  /* the tile unit for widget CSS (elements.module.css sizes icons from it) */
+  --tu: calc(var(--tile-u) * var(--tk));
+}
+
+.tileItem[data-tile='m'] .itemContent,
+.tileItem[data-tile='w'] .itemContent {
+  --tk: 1.06;
+}
+
+.tileItem[data-tile='l'] .itemContent,
+.tileItem[data-tile='xl'] .itemContent,
+.tileItem[data-tile='full'] .itemContent {
+  --tk: 1.2;
+}
+
+.tileItem.itemDragging {
+  z-index: 10;
+}
+
+.dropTarget::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 6%;
+  bottom: 6%;
+  width: 5px;
+  border-radius: 3px;
+  background: var(--accent);
+  z-index: 5;
+}
+
+.tileEndDrop {
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+}

@@ -8,6 +8,9 @@ import {
   setPageBackground,
   setPageBackgroundGlass,
   setPageFitHeight,
+  setPageTiles,
+  setElementTile,
+  moveElementBefore,
 } from '../lib/settings';
 import { elementDefs } from './elements';
 import { AsyncView } from '../components/AsyncView';
@@ -17,8 +20,9 @@ import { GridItem } from './GridItem';
 import { AddElementModal } from './AddElementModal';
 import { editOnArrive, openPageForEditing } from './editMode';
 import { useMediaQuery } from '../lib/useMediaQuery';
-import { GRID_COLS, type GridRect } from './types';
+import { GRID_COLS, type GridElement, type GridRect, type TileSize } from './types';
 import { collides, stackOrder } from './layout';
+import { TILE_GAP, nearestTile, spanOf, tileGeometry, tileOf } from './tiles';
 import opt from '../components/options.module.css';
 import styles from './grid.module.css';
 
@@ -39,6 +43,25 @@ interface DragState {
   dx: number;
   dy: number;
   start: GridRect;
+}
+
+interface TileDrag {
+  id: string;
+  mode: 'move' | 'resize';
+  originX: number;
+  originY: number;
+  dx: number;
+  dy: number;
+  /** move: drop before this element id (null = at the end, undefined = no target yet) */
+  before?: string | null;
+  /** resize: the tile size the handle currently points at */
+  size?: TileSize;
+}
+
+/** Tile unit in px: 8rem, so it follows Display scale and the root font size. */
+function tileUnitPx(): number {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return rem * 8;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -84,12 +107,14 @@ export default function GridPage({
     editOnArrive.value = null;
   }, [wantEdit]);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [tdrag, setTdrag] = useState<TileDrag | null>(null);
+  const tiles = page?.layout === 'tiles';
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [availH, setAvailH] = useState(0);
 
   useEffect(() => {
-    if (narrow) return;
+    if (narrow && !tiles) return;
     const el = wrapRef.current;
     if (!el) return;
     const measure = () => {
@@ -106,10 +131,385 @@ export default function GridPage({
       ro.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [narrow, editing]);
+  }, [narrow, editing, tiles]);
 
   if (!page) return null;
   const elements = page.elements;
+
+  /** Per-element card opacity, frost and title options (shared by every layout). */
+  const chrome = (el: GridElement) => {
+    let style: Record<string, string> = {};
+    const elAlpha = el.options?.opacity;
+    const effAlpha =
+      typeof elAlpha === 'number' && Number.isFinite(elAlpha)
+        ? Math.min(Math.max(elAlpha, 0), 100)
+        : settings.value.cardOpacity;
+    if (typeof elAlpha === 'number' && Number.isFinite(elAlpha)) {
+      style['--card-alpha'] = `${effAlpha}%`;
+    }
+    if (effAlpha === 0) style = { ...style, '--shadow-card': 'none', '--card-blur': 'none' };
+    const showTitle =
+      typeof el.options?.showTitle === 'boolean'
+        ? el.options.showTitle
+        : typeof page.showTitles === 'boolean'
+          ? page.showTitles
+          : settings.value.showTitles;
+    const titleColor = el.options?.titleColor;
+    if (typeof titleColor === 'string' && titleColor) style['--title-color'] = titleColor;
+    return { style, showTitle };
+  };
+
+  const editInsideOf = (el: GridElement) => {
+    // a collection's cards live on the collection's own page, so the gear
+    // here can only ever edit the container
+    if (el.type !== 'popup') return undefined;
+    const targetId = el.options?.targetPageId;
+    if (typeof targetId !== 'string' || targetId === pageId) return undefined;
+    if (!settings.value.pages.some((p) => p.id === targetId)) return undefined;
+    return () => openPageForEditing(targetId);
+  };
+
+  /** Free → Tiles: each element gets the tile size nearest to how big it is now. */
+  const convertToTiles = () => {
+    const { cols, cell } = tileGeometry(width, tileUnitPx());
+    const pitch = cell + TILE_GAP;
+    const sizes: Record<string, TileSize> = {};
+    for (const el of elements) {
+      const wCells = (el.w / GRID_COLS) * cols;
+      const hCells = (el.h * (ROW + GAP) - GAP + TILE_GAP) / pitch;
+      sizes[el.id] = nearestTile(el.type, wCells, hCells, cols);
+    }
+    setPageTiles(
+      pageId,
+      true,
+      sizes,
+      stackOrder(elements).map((e) => e.id),
+    );
+  };
+
+  const layoutBtn = (
+    <button
+      class={`${styles.addBtn}${tiles ? ` ${styles.addBtnOn}` : ''}`}
+      onClick={() => (tiles ? setPageTiles(pageId, false) : convertToTiles())}
+      title={
+        tiles
+          ? 'Back to the hand-placed layout (kept as it was)'
+          : 'Fixed-size tiles that fill each row; your hand-placed layout is kept'
+      }
+    >
+      {tiles ? 'Tiles ✓' : 'Convert to tiles'}
+    </button>
+  );
+
+  const dialogs = (
+    <>
+      {adding && (
+        <AddElementModal
+          pageId={pageId}
+          onClose={() => setAdding(false)}
+          onPlaced={(id) => setOptionsFor(id)}
+        />
+      )}
+
+      {bgOpen && (
+        <Modal onClose={() => setBgOpen(false)} maxWidth={440}>
+          <header class={opt.header}>
+            <span>Page background</span>
+            <button class={opt.close} onClick={() => setBgOpen(false)} aria-label="Close">
+              ✕
+            </button>
+          </header>
+          <div class={opt.form}>
+            <label class={opt.row}>
+              Type
+              <select
+                value={bgMode}
+                onChange={(e) => {
+                  const m = (e.target as HTMLSelectElement).value as 'none' | 'aurora' | 'image';
+                  setBgMode(m);
+                  if (m === 'none') setPageBackground(pageId, undefined);
+                  else if (m === 'aurora') setPageBackground(pageId, 'aurora');
+                  // image: clear any 'aurora' sentinel; the URL input sets the actual value
+                  else if (page.background === 'aurora') setPageBackground(pageId, undefined);
+                }}
+              >
+                <option value="none">None</option>
+                <option value="aurora">Aurora — animated gradient</option>
+                <option value="image">Image</option>
+              </select>
+            </label>
+
+            {bgMode === 'aurora' && (
+              <p class={opt.dim}>
+                A slow, ambient gradient drawn from your accent colour. It pairs especially well with
+                the <strong>Glass</strong> card style — the frosted cards finally have something rich
+                to blur. The motion is gentle (and pauses when the system prefers reduced motion).
+              </p>
+            )}
+
+            {bgMode === 'image' && (
+              <>
+                <label class={opt.row}>
+                  Image URL
+                  <input
+                    type="text"
+                    value={page.background && page.background !== 'aurora' ? page.background : ''}
+                    placeholder="https://… or /local/wall.jpg (served by HA)"
+                    onChange={(e) => {
+                      // HA serves config/www at /local/ — auto-correct the common mistake
+                      const v = (e.target as HTMLInputElement).value
+                        .trim()
+                        .replace(/^\/config\/www\//, '/local/');
+                      setPageBackground(pageId, v || undefined);
+                    }}
+                  />
+                </label>
+                <p class={opt.dim}>
+                  The image is shown frosted (blurred and dimmed) behind everything on this page.
+                </p>
+                <p class={opt.dim}>
+                  <strong>Using an image stored in Home Assistant:</strong> copy the file into the
+                  “www” folder inside your HA config directory (create the folder and restart HA if
+                  it's new), then enter <code>/local/your-image.jpg</code> here — HA serves the www
+                  folder under /local/. Typing /config/www/… is corrected automatically.
+                </p>
+                <p class={opt.dim}>
+                  <strong>Using an image from the internet:</strong> paste the full https:// URL.
+                </p>
+                <label class={opt.row}>
+                  Glassiness · {page.backgroundGlass ?? 50}%
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={page.backgroundGlass ?? 50}
+                    onInput={(e) =>
+                      setPageBackgroundGlass(pageId, Number((e.target as HTMLInputElement).value))
+                    }
+                  />
+                </label>
+              </>
+            )}
+
+            <div class={opt.footerRow}>
+              <button class={opt.closeBtn} onClick={() => setBgOpen(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {moveFor && (
+        <Modal onClose={() => setMoveFor(null)} maxWidth={380}>
+          <header class={opt.header}>
+            <span>Move card to…</span>
+            <button class={opt.close} onClick={() => setMoveFor(null)} aria-label="Close">
+              ✕
+            </button>
+          </header>
+          <div class={opt.form}>
+            <p class={opt.dim}>
+              Moves this card to another page or collection, placing it in the first free spot
+              there. Its size is kept.
+            </p>
+            <div class={styles.moveList}>
+              {settings.value.pages
+                .filter((p) => p.id !== pageId)
+                .map((p) => (
+                  <button
+                    key={p.id}
+                    class={styles.moveTarget}
+                    onClick={() => {
+                      moveElementToPage(pageId, moveFor, p.id);
+                      setMoveFor(null);
+                    }}
+                  >
+                    {p.title}
+                    {p.hidden ? ' · collection' : ''}
+                  </button>
+                ))}
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {optionsFor &&
+        (() => {
+          const el = elements.find((e) => e.id === optionsFor);
+          const loader = el ? elementDefs[el.type]?.optionsLoader : undefined;
+          if (!el || !loader) return null;
+          return (
+            <AsyncView
+              load={loader}
+              props={{ pageId, element: el, onClose: () => setOptionsFor(null) }}
+            />
+          );
+        })()}
+    </>
+  );
+
+  /* ---------- Tiles layout: fixed sizes, flowing in order ---------- */
+
+  if (tiles) {
+    const { cols, cell, type } = tileGeometry(width, tileUnitPx());
+    const pitch = cell + TILE_GAP;
+    const shown = elements.filter((el) => {
+      if (!narrow) return true;
+      const raw = el.options?.hideOnMobile;
+      return typeof raw === 'boolean' ? !raw : el.type !== 'clock';
+    });
+
+    const dropAt = (cx: number, cy: number, dragId: string): string | null | undefined => {
+      const hits = document.elementsFromPoint(cx, cy);
+      for (const h of hits) {
+        const t = (h as HTMLElement).closest?.('[data-tile-id]') as HTMLElement | null;
+        const id = t?.dataset.tileId;
+        if (!t || !id || id === dragId) continue;
+        const r = t.getBoundingClientRect();
+        if (cx < r.left + r.width / 2) return id;
+        const i = elements.findIndex((e) => e.id === id);
+        return elements[i + 1]?.id === dragId ? (elements[i + 2]?.id ?? null) : (elements[i + 1]?.id ?? null);
+      }
+      return undefined;
+    };
+
+    const endTileDrag = () => {
+      const d = tdrag;
+      setTdrag(null);
+      if (!d) return;
+      const isTap = d.mode === 'move' && Math.abs(d.dx) < 14 && Math.abs(d.dy) < 14;
+      if (isTap) {
+        const el = elements.find((e) => e.id === d.id);
+        if (el && elementDefs[el.type]?.optionsLoader) setOptionsFor(el.id);
+        return;
+      }
+      if (d.mode === 'move' && d.before !== undefined) moveElementBefore(pageId, d.id, d.before);
+      if (d.mode === 'resize' && d.size) setElementTile(pageId, d.id, d.size);
+    };
+
+    return (
+      <div class={styles.pageWrap}>
+        {editing && (
+          <div class={styles.toolbar}>
+            <button class={styles.addBtn} onClick={() => setAdding(true)}>
+              ＋ Add
+            </button>
+            <button class={styles.addBtn} onClick={() => setBgOpen(true)}>
+              Background…
+            </button>
+            {layoutBtn}
+            <input
+              class={styles.toolbarTitle}
+              type="text"
+              value={page.title}
+              aria-label="Page name"
+              onInput={(e) => renamePage(pageId, (e.target as HTMLInputElement).value)}
+            />
+            <button
+              class={styles.doneBtn}
+              onClick={() => {
+                setEditing(false);
+                setTdrag(null);
+              }}
+            >
+              Done
+            </button>
+          </div>
+        )}
+        {editing && (
+          <p class={styles.tileHint}>
+            Drag a tile to move it. Drag its corner to change its size. Tap it for its settings.
+          </p>
+        )}
+
+        <div
+          ref={wrapRef}
+          class={`${styles.tiles}${editing ? ` ${styles.tilesEditing}` : ''}`}
+          style={{
+            gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+            gridAutoRows: `${cell}px`,
+            gap: `${TILE_GAP}px`,
+            '--tile-u': `${type}px`,
+          }}
+        >
+          {width > 0 &&
+            shown.map((el) => {
+              const def = elementDefs[el.type];
+              const isDragged = tdrag?.id === el.id;
+              const size = isDragged && tdrag?.size ? tdrag.size : tileOf(el);
+              const [c, r] = spanOf(size, cols);
+              const { style: cs, showTitle } = chrome(el);
+              const style: Record<string, string> = {
+                ...cs,
+                gridColumn: `span ${c}`,
+                gridRow: `span ${r}`,
+              };
+              if (isDragged && tdrag?.mode === 'move') {
+                style.transform = `translate(${tdrag.dx}px, ${tdrag.dy}px)`;
+              }
+              return (
+                <GridItem
+                  key={el.id}
+                  style={style}
+                  tile={size}
+                  tileId={el.id}
+                  editing={editing}
+                  hideTitle={!showTitle}
+                  dragged={isDragged}
+                  dropTarget={!!tdrag && tdrag.mode === 'move' && tdrag.before === el.id}
+                  onStart={(mode, cx, cy) =>
+                    setTdrag({ id: el.id, mode, originX: cx, originY: cy, dx: 0, dy: 0 })
+                  }
+                  onMove={(cx, cy) =>
+                    setTdrag((d) => {
+                      if (!d) return d;
+                      const dx = cx - d.originX;
+                      const dy = cy - d.originY;
+                      if (d.mode === 'move') return { ...d, dx, dy, before: dropAt(cx, cy, d.id) };
+                      const [c0, r0] = spanOf(tileOf(el), cols);
+                      const wantC = Math.max(1, c0 + Math.round(dx / pitch));
+                      const wantR = Math.max(1, r0 + Math.round(dy / pitch));
+                      return { ...d, dx, dy, size: nearestTile(el.type, wantC, wantR, cols) };
+                    })
+                  }
+                  onEnd={endTileDrag}
+                  onDelete={() => removeElement(pageId, el.id)}
+                  onOptions={def?.optionsLoader ? () => setOptionsFor(el.id) : undefined}
+                  onRelocate={
+                    settings.value.pages.length > 1 ? () => setMoveFor(el.id) : undefined
+                  }
+                  onEditInside={editInsideOf(el)}
+                >
+                  {def ? (
+                    <AsyncView load={def.load} props={{ pageId, element: el, editing }} />
+                  ) : (
+                    <UnknownCard type={el.type} />
+                  )}
+                </GridItem>
+              );
+            })}
+          {editing && tdrag?.mode === 'move' && tdrag.before === null && (
+            <div class={styles.tileEndDrop} style={{ gridColumn: 'span 1' }} />
+          )}
+          {elements.length === 0 && !editing && (
+            <div class={styles.emptyHint} style={{ gridColumn: '1 / -1' }}>
+              <EmptyState message="This page is empty — tap ✎ to add tiles." />
+            </div>
+          )}
+        </div>
+
+        {!editing && !readOnly && (
+          <button class={styles.fab} onClick={() => setEditing(true)} aria-label="Edit layout">
+            <svg viewBox="0 0 24 24">
+              <path d={PENCIL} fill="currentColor" />
+            </svg>
+          </button>
+        )}
+        {dialogs}
+      </div>
+    );
+  }
 
   /* ---------- narrow screens: single column by (y, x), no editing ---------- */
 
@@ -269,6 +669,7 @@ export default function GridPage({
           >
             Fit height {page.fitHeight ? '✓' : ''}
           </button>
+          {layoutBtn}
           <input
             class={styles.toolbarTitle}
             type="text"
@@ -404,149 +805,7 @@ export default function GridPage({
         </button>
       )}
 
-      {adding && (
-        <AddElementModal
-          pageId={pageId}
-          onClose={() => setAdding(false)}
-          onPlaced={(id) => setOptionsFor(id)}
-        />
-      )}
-
-      {bgOpen && (
-        <Modal onClose={() => setBgOpen(false)} maxWidth={440}>
-          <header class={opt.header}>
-            <span>Page background</span>
-            <button class={opt.close} onClick={() => setBgOpen(false)} aria-label="Close">
-              ✕
-            </button>
-          </header>
-          <div class={opt.form}>
-            <label class={opt.row}>
-              Type
-              <select
-                value={bgMode}
-                onChange={(e) => {
-                  const m = (e.target as HTMLSelectElement).value as 'none' | 'aurora' | 'image';
-                  setBgMode(m);
-                  if (m === 'none') setPageBackground(pageId, undefined);
-                  else if (m === 'aurora') setPageBackground(pageId, 'aurora');
-                  // image: clear any 'aurora' sentinel; the URL input sets the actual value
-                  else if (page.background === 'aurora') setPageBackground(pageId, undefined);
-                }}
-              >
-                <option value="none">None</option>
-                <option value="aurora">Aurora — animated gradient</option>
-                <option value="image">Image</option>
-              </select>
-            </label>
-
-            {bgMode === 'aurora' && (
-              <p class={opt.dim}>
-                A slow, ambient gradient drawn from your accent colour. It pairs especially well with
-                the <strong>Glass</strong> card style — the frosted cards finally have something rich
-                to blur. The motion is gentle (and pauses when the system prefers reduced motion).
-              </p>
-            )}
-
-            {bgMode === 'image' && (
-              <>
-                <label class={opt.row}>
-                  Image URL
-                  <input
-                    type="text"
-                    value={page.background && page.background !== 'aurora' ? page.background : ''}
-                    placeholder="https://… or /local/wall.jpg (served by HA)"
-                    onChange={(e) => {
-                      // HA serves config/www at /local/ — auto-correct the common mistake
-                      const v = (e.target as HTMLInputElement).value
-                        .trim()
-                        .replace(/^\/config\/www\//, '/local/');
-                      setPageBackground(pageId, v || undefined);
-                    }}
-                  />
-                </label>
-                <p class={opt.dim}>
-                  The image is shown frosted (blurred and dimmed) behind everything on this page.
-                </p>
-                <p class={opt.dim}>
-                  <strong>Using an image stored in Home Assistant:</strong> copy the file into the
-                  “www” folder inside your HA config directory (create the folder and restart HA if
-                  it's new), then enter <code>/local/your-image.jpg</code> here — HA serves the www
-                  folder under /local/. Typing /config/www/… is corrected automatically.
-                </p>
-                <p class={opt.dim}>
-                  <strong>Using an image from the internet:</strong> paste the full https:// URL.
-                </p>
-                <label class={opt.row}>
-                  Glassiness · {page.backgroundGlass ?? 50}%
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={page.backgroundGlass ?? 50}
-                    onInput={(e) =>
-                      setPageBackgroundGlass(pageId, Number((e.target as HTMLInputElement).value))
-                    }
-                  />
-                </label>
-              </>
-            )}
-
-            <div class={opt.footerRow}>
-              <button class={opt.closeBtn} onClick={() => setBgOpen(false)}>
-                Close
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {moveFor && (
-        <Modal onClose={() => setMoveFor(null)} maxWidth={380}>
-          <header class={opt.header}>
-            <span>Move card to…</span>
-            <button class={opt.close} onClick={() => setMoveFor(null)} aria-label="Close">
-              ✕
-            </button>
-          </header>
-          <div class={opt.form}>
-            <p class={opt.dim}>
-              Moves this card to another page or collection, placing it in the first free spot
-              there. Its size is kept.
-            </p>
-            <div class={styles.moveList}>
-              {settings.value.pages
-                .filter((p) => p.id !== pageId)
-                .map((p) => (
-                  <button
-                    key={p.id}
-                    class={styles.moveTarget}
-                    onClick={() => {
-                      moveElementToPage(pageId, moveFor, p.id);
-                      setMoveFor(null);
-                    }}
-                  >
-                    {p.title}
-                    {p.hidden ? ' · collection' : ''}
-                  </button>
-                ))}
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {optionsFor &&
-        (() => {
-          const el = elements.find((e) => e.id === optionsFor);
-          const loader = el ? elementDefs[el.type]?.optionsLoader : undefined;
-          if (!el || !loader) return null;
-          return (
-            <AsyncView
-              load={loader}
-              props={{ pageId, element: el, onClose: () => setOptionsFor(null) }}
-            />
-          );
-        })()}
+      {dialogs}
     </div>
   );
 }

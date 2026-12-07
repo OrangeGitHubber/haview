@@ -628,3 +628,75 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+/* ---------- Tiles layout: icon and control sizes from the tile unit ----------
+   (text already follows the tile through the --fs-* tokens; see
+   grid.module.css .tileItem). --tu = tile unit × the size step. */
+
+:global([data-tile]) .glyph {
+  width: calc(var(--tu) * 0.28);
+  height: calc(var(--tu) * 0.28);
+}
+
+:global([data-tile]) .chevron svg {
+  width: calc(var(--tu) * 0.16);
+  height: calc(var(--tu) * 0.16);
+}
+
+:global([data-tile='l']) .glyph,
+:global([data-tile='xl']) .glyph {
+  width: calc(var(--tu) * 0.36);
+  height: calc(var(--tu) * 0.36);
+}
+
+/* a large entity tile shows its value big */
+:global([data-tile='l']) .state,
+:global([data-tile='xl']) .state {
+  font-size: calc(var(--fs-2xl) * var(--card-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+:global([data-tile]) .mediaArt,
+:global([data-tile]) .mediaArtFallback {
+  width: calc(var(--tu) * 0.42);
+  height: calc(var(--tu) * 0.42);
+}
+
+:global([data-tile]) .mBtn {
+  width: calc(var(--tu) * 0.3);
+  height: calc(var(--tu) * 0.3);
+}
+
+:global([data-tile]) .mBtn svg {
+  width: calc(var(--tu) * 0.15);
+  height: calc(var(--tu) * 0.15);
+}
+
+:global([data-tile]) .graphTime {
+  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+}
+
+/* the state in words: hidden on normal cards (the icon colour says it),
+   shown on large tiles where an icon alone looks lost */
+.stateWord {
+  display: none;
+}
+
+:global([data-tile='l']) .stateWord,
+:global([data-tile='xl']) .stateWord {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  font-size: calc(var(--fs-xl) * var(--card-scale, 1));
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* an empty value must not push the state word off to the middle */
+:global([data-tile]) .state:empty {
+  display: none;
+}

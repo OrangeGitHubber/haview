@@ -13,6 +13,14 @@ export interface GridElement extends GridRect {
   /** key into elementDefs (src/grid/elements.ts) */
   type: string;
   options?: Record<string, unknown>;
+  /** tile size on a page in Tiles layout (see src/grid/tiles.ts). x/y/w/h are
+      kept untouched alongside it, so switching back to Free layout restores
+      the hand-placed layout exactly. */
+  tile?: TileSize;
 }
+
+/** Fixed tile footprints for the Tiles page layout: s 1×1, m 2×1 (wide),
+    l 2×2, w 4×1 (strip), xl 4×2, full = whole row × 3. */
+export type TileSize = 's' | 'm' | 'l' | 'w' | 'xl' | 'full';
 
 export const GRID_COLS = 24;

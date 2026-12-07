@@ -31,6 +31,9 @@ export function GridItem({
   onOptions,
   onRelocate,
   onEditInside,
+  tile,
+  tileId,
+  dropTarget,
   children,
 }: {
   style: JSX.CSSProperties;
@@ -49,6 +52,12 @@ export function GridItem({
   /** collections only: open the collection's own page, in edit mode, so the
       cards *inside* it can be edited (the gear edits the container itself) */
   onEditInside?: () => void;
+  /** Tiles layout: the tile size (sets data-tile, which re-binds the type
+      tokens) and the element id (for drop hit-testing while reordering) */
+  tile?: string;
+  tileId?: string;
+  /** Tiles layout: highlighted as the drop spot while another tile is dragged */
+  dropTarget?: boolean;
   children: ComponentChildren;
 }) {
   const press =
@@ -67,14 +76,16 @@ export function GridItem({
 
   const cls = [
     styles.item,
+    tile ? styles.tileItem : '',
     editing ? styles.itemEditing : '',
     dragged ? styles.itemDragging : '',
+    dropTarget ? styles.dropTarget : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <div class={cls} style={style}>
+    <div class={cls} style={style} data-tile={tile} data-tile-id={tileId}>
       <div class={`${styles.itemContent}${hideTitle ? ' hide-card-title' : ''}`}>{children}</div>
       {editing && (
         <>

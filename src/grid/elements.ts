@@ -1,5 +1,5 @@
 import type { FunctionComponent } from 'preact';
-import type { GridElement } from './types';
+import type { GridElement, TileSize } from './types';
 
 /**
  * Element types placeable on a grid page. Loaders MUST be module-level
@@ -29,6 +29,10 @@ export interface ElementDef {
   optionsLoader?: () => Promise<{ default: AnyComponent }>;
   defaultSize: { w: number; h: number };
   minSize: { w: number; h: number };
+  /** tile sizes this type supports in the Tiles layout, smallest first */
+  tiles: TileSize[];
+  /** tile size when added to (or moved onto) a Tiles page */
+  defaultTile: TileSize;
 }
 
 export const elementDefs: Record<string, ElementDef> = {
@@ -39,6 +43,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/EntityOptionsEditor'),
     defaultSize: { w: 6, h: 4 },
     minSize: { w: 2, h: 2 },
+    tiles: ['s', 'm', 'l'],
+    defaultTile: 's',
   },
   media: {
     type: 'media',
@@ -47,6 +53,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/MediaOptionsEditor'),
     defaultSize: { w: 8, h: 6 },
     minSize: { w: 2, h: 2 },
+    tiles: ['m', 'l', 'xl'],
+    defaultTile: 'm',
   },
   camera: {
     type: 'camera',
@@ -55,6 +63,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/CameraOptionsEditor'),
     defaultSize: { w: 10, h: 8 },
     minSize: { w: 3, h: 3 },
+    tiles: ['m', 'l', 'xl', 'full'],
+    defaultTile: 'l',
   },
   clock: {
     type: 'clock',
@@ -63,6 +73,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/ClockOptionsEditor'),
     defaultSize: { w: 6, h: 4 },
     minSize: { w: 2, h: 2 },
+    tiles: ['s', 'm', 'l', 'w'],
+    defaultTile: 'm',
   },
   weather: {
     type: 'weather',
@@ -71,6 +83,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/WeatherOptionsEditor'),
     defaultSize: { w: 12, h: 6 },
     minSize: { w: 8, h: 6 },
+    tiles: ['l', 'w', 'xl'],
+    defaultTile: 'xl',
   },
   alerts: {
     type: 'alerts',
@@ -79,6 +93,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/AlertRibbonOptionsEditor'),
     defaultSize: { w: 24, h: 4 },
     minSize: { w: 4, h: 2 },
+    tiles: ['m', 'w', 'xl'],
+    defaultTile: 'w',
   },
   graph: {
     type: 'graph',
@@ -88,6 +104,8 @@ export const elementDefs: Record<string, ElementDef> = {
     defaultSize: { w: 8, h: 6 },
     // low floor so the compact tile layout can be made small
     minSize: { w: 3, h: 2 },
+    tiles: ['s', 'm', 'l', 'w', 'xl'],
+    defaultTile: 'm',
   },
   presence: {
     type: 'presence',
@@ -96,6 +114,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../views/main/presence/PresenceOptionsEditor'),
     defaultSize: { w: 12, h: 6 },
     minSize: { w: 4, h: 4 },
+    tiles: ['m', 'l', 'w', 'xl'],
+    defaultTile: 'w',
   },
   calendar: {
     type: 'calendar',
@@ -104,6 +124,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../views/main/CalendarOptionsEditor'),
     defaultSize: { w: 24, h: 8 },
     minSize: { w: 2, h: 4 },
+    tiles: ['l', 'xl', 'full'],
+    defaultTile: 'full',
   },
   traffic: {
     type: 'traffic',
@@ -112,6 +134,8 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/TrafficMatrixOptionsEditor'),
     defaultSize: { w: 16, h: 10 },
     minSize: { w: 6, h: 4 },
+    tiles: ['xl', 'full'],
+    defaultTile: 'full',
   },
   popup: {
     type: 'popup',
@@ -120,5 +144,7 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/PopupOptionsEditor'),
     defaultSize: { w: 6, h: 4 },
     minSize: { w: 2, h: 2 },
+    tiles: ['s', 'm', 'l'],
+    defaultTile: 's',
   },
 };

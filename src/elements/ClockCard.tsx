@@ -17,7 +17,7 @@ export default function ClockCard({ element }: ElementProps) {
   const o = (element.options ?? {}) as ClockOptions;
   const [now, setNow] = useState(() => new Date());
   const cardRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [box, setBox] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
     let interval: number | undefined;
@@ -41,13 +41,18 @@ export default function ClockCard({ element }: ElementProps) {
   useEffect(() => {
     const el = cardRef.current;
     if (!el) return;
-    setWidth(el.getBoundingClientRect().width);
-    const ro = new ResizeObserver((entries) => setWidth(entries[0].contentRect.width));
+    const r0 = el.getBoundingClientRect();
+    setBox({ w: r0.width, h: r0.height });
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0].contentRect;
+      setBox({ w: r.width, h: r.height });
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const autoPx = Math.min(Math.max(width * 0.17, 20), 120);
+  // whichever side is tighter wins, so a wide strip and a tall square both fit
+  const autoPx = Math.min(Math.max(Math.min(box.w * 0.17, box.h * 0.36), 20), 160);
   // the base size (auto width-based or a fixed preset) is multiplied by the
   // Text size knob via --clock-scale; the date line (in CSS) uses the same
   // variable so the whole clock scales together
