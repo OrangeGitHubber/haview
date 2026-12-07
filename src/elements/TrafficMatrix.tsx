@@ -28,17 +28,14 @@ import {
   type TrafficData,
 } from './trafficApi';
 import styles from './trafficMatrix.module.css';
+import { deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
 /* MDI paths, inlined: importing them from '@mdi/js' pulls the whole 2.8 MB set into this tile */
 const mdiCancel =
   'M12 2C17.5 2 22 6.5 22 12S17.5 22 12 22 2 17.5 2 12 6.5 2 12 2M12 4C10.1 4 8.4 4.6 7.1 5.7L18.3 16.9C19.3 15.5 20 13.8 20 12C20 7.6 16.4 4 12 4M16.9 18.3L5.7 7.1C4.6 8.4 4 10.1 4 12C4 16.4 7.6 20 12 20C13.9 20 15.6 19.4 16.9 18.3Z';
 const mdiLockOpenVariantOutline =
   'M10 13C11.1 13 12 13.89 12 15C12 16.11 11.11 17 10 17S8 16.11 8 15 8.9 13 10 13M18 1C15.24 1 13 3.24 13 6V8H4C2.9 8 2 8.9 2 10V20C2 21.1 2.9 22 4 22H16C17.1 22 18 21.1 18 20V10C18 8.9 17.1 8 16 8H15V6C15 4.34 16.34 3 18 3S21 4.34 21 6V8H23V6C23 3.24 20.76 1 18 1M16 10V20H4V10H16Z';
-const mdiServer =
-  'M4,1H20A1,1 0 0,1 21,2V6A1,1 0 0,1 20,7H4A1,1 0 0,1 3,6V2A1,1 0 0,1 4,1M4,9H20A1,1 0 0,1 21,10V14A1,1 0 0,1 20,15H4A1,1 0 0,1 3,14V10A1,1 0 0,1 4,9M4,17H20A1,1 0 0,1 21,18V22A1,1 0 0,1 20,23H4A1,1 0 0,1 3,22V18A1,1 0 0,1 4,17M9,5H10V3H9V5M9,13H10V11H9V13M9,21H10V19H9V21M5,3V5H7V3H5M5,11V13H7V11H5M5,19V21H7V19H5Z';
 const mdiShieldOutline =
   'M21,11C21,16.55 17.16,21.74 12,23C6.84,21.74 3,16.55 3,11V5L12,1L21,5V11M12,21C15.75,20 19,15.54 19,11.22V6.3L12,3.18L5,6.3V11.22C5,15.54 8.25,20 12,21Z';
-const mdiTelevision =
-  'M21,17H3V5H21M21,3H3A2,2 0 0,0 1,5V17A2,2 0 0,0 3,19H8V21H16V19H21A2,2 0 0,0 23,17V5A2,2 0 0,0 21,3Z';
 const mdiTrophyOutline =
   'M18 2C17.1 2 16 3 16 4H8C8 3 6.9 2 6 2H2V11C2 12 3 13 4 13H6.2C6.6 15 7.9 16.7 11 17V19.08C8 19.54 8 22 8 22H16C16 22 16 19.54 13 19.08V17C16.1 16.7 17.4 15 17.8 13H20C21 13 22 12 22 11V2H18M6 11H4V4H6V11M16 11.5C16 13.43 15.42 15 12 15C8.59 15 8 13.43 8 11.5V6H16V11.5M20 11H18V4H20V11Z';
 
@@ -66,6 +63,8 @@ export interface TrafficMatrixOptions {
   /** chosen compound app ids, in column order; empty = the busiest `appCount` */
   apps?: number[];
   appCount?: number;
+  /** device type picked by hand (key = MAC); otherwise guessed from the name / UniFi */
+  deviceTypes?: Record<string, DeviceType>;
   /** display names that override UniFi's (key = MAC / app id) */
   deviceLabels?: Record<string, string>;
   appLabels?: Record<string, string>;
@@ -225,9 +224,19 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     const inSecond = (mac: string) => infraMacs.has(mac) || mediaMacs.has(mac);
     const row = (mac: string, kind: RowKind) => {
       const c = byMac.get(mac);
+      const name = devLabel(mac, c?.name ?? mac);
+      const picked = o.deviceTypes?.[mac];
+      const type: DeviceType = isDeviceType(picked)
+        ? picked
+        : guessDeviceType(
+            [o.deviceLabels?.[mac], c?.name, data.deviceNames?.[mac]],
+            data.seen?.[mac],
+            kind === 'infra' ? 'server' : kind === 'media' ? 'tv' : 'other',
+          );
       return {
         mac,
-        name: devLabel(mac, c?.name ?? mac),
+        type,
+        name,
         usage: c?.usage ?? [],
         kind,
         /** view only: servers and network gear */
@@ -307,6 +316,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     o.apps,
     o.appCount,
     o.deviceLabels,
+    o.deviceTypes,
     o.appLabels,
     o.hideUnidentified,
   ]);
@@ -443,7 +453,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                     <tr class={styles.sectionRow}>
                       <th colSpan={span}>
                         <div class={styles.sectionLabel}>
-                          <Ico d={view.hasInfra ? mdiServer : mdiTelevision} />
+                          <Ico d={deviceTypeInfo(view.hasInfra ? 'server' : 'tv').icon} />
                           {view.lowerTitle}
                           {view.hasInfra && <span class={styles.sectionNote}>servers are view only</span>}
                         </div>
@@ -469,11 +479,11 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                     >
                       {!r.infra && view.devBlocked.has(r.mac) ? (
                         <Ico d={mdiCancel} class={styles.icon} />
-                      ) : r.kind === 'infra' ? (
-                        <Ico d={mdiServer} class={`${styles.icon} ${styles.kindIcon}`} />
-                      ) : r.kind === 'media' ? (
-                        <Ico d={mdiTelevision} class={`${styles.icon} ${styles.kindIcon}`} />
-                      ) : null}
+                      ) : (
+                        <span title={deviceTypeInfo(r.type).label}>
+                          <Ico d={deviceTypeInfo(r.type).icon} class={`${styles.icon} ${styles.kindIcon}`} />
+                        </span>
+                      )}
                       {r.name}
                     </button>
                   </th>

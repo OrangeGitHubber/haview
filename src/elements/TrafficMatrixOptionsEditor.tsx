@@ -16,6 +16,7 @@ import {
   type NameList,
   type TrafficData,
 } from './trafficApi';
+import { DEVICE_TYPES, deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
 import opt from '../components/options.module.css';
 import styles from './trafficMatrixOptions.module.css';
 
@@ -64,6 +65,20 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
     });
   };
   const apps = o.apps ?? [];
+
+  /** '' = automatic (guessed from the name / UniFi) */
+  const setType = (mac: string, t: DeviceType | '') => {
+    const next = { ...(o.deviceTypes ?? {}) };
+    if (t) next[mac] = t;
+    else delete next[mac];
+    set({ deviceTypes: next });
+  };
+  const autoType = (mac: string, name: string): DeviceType =>
+    guessDeviceType(
+      [o.deviceLabels?.[mac], name, week?.deviceNames?.[mac]],
+      week?.seen?.[mac],
+      infra.includes(mac) ? 'server' : media.includes(mac) ? 'tv' : 'other',
+    );
 
   const toggleIn = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -252,7 +267,7 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             {devRows
               .filter((d) => !df || d.name.toLowerCase().includes(df) || d.mac.includes(df))
               .map((d) => (
-                <div key={d.mac} class={styles.item}>
+                <div key={d.mac} class={`${styles.item} ${styles.devItem}`}>
                   <div class={styles.check}>
                     <div class={styles.roles} role="group" aria-label={`Section for ${d.name}`}>
                       <button
@@ -280,6 +295,18 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
                         📺
                       </button>
                     </div>
+                    <svg class={styles.typeIcon} viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d={
+                          deviceTypeInfo(
+                            isDeviceType(o.deviceTypes?.[d.mac])
+                              ? (o.deviceTypes?.[d.mac] as DeviceType)
+                              : autoType(d.mac, d.name),
+                          ).icon
+                        }
+                        fill="currentColor"
+                      />
+                    </svg>
                     <span class={styles.name} title={d.mac}>
                       {d.name}
                     </span>
@@ -295,6 +322,19 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
                     </span>
                     <span class={styles.size}>{fmtBytes(d.total)}</span>
                   </div>
+                  <select
+                    class={styles.typeSelect}
+                    value={isDeviceType(o.deviceTypes?.[d.mac]) ? o.deviceTypes?.[d.mac] : ''}
+                    onChange={(e) => setType(d.mac, (e.target as HTMLSelectElement).value as DeviceType | '')}
+                    aria-label={`Device type for ${d.name}`}
+                  >
+                    <option value="">Auto: {deviceTypeInfo(autoType(d.mac, d.name)).label}</option>
+                    {DEVICE_TYPES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     class={styles.rename}
                     type="text"

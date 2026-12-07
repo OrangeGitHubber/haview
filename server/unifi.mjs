@@ -389,6 +389,9 @@ function knownClients() {
         name: String(u.name || u.hostname || ''),
         first: Number(u.first_seen) || 0,
         last: Number(u.last_seen) || 0,
+        // UniFi's device fingerprint (family / category ids), when it has one
+        fam: Number(u.dev_family) || 0,
+        cat: Number(u.dev_cat) || 0,
       };
     }
     return out;
@@ -601,6 +604,8 @@ function deviceInfo(mac, known, online) {
     first: (k && k.first) || 0,
     last: o ? Math.floor(Date.now() / 1000) : (k && k.last) || 0,
     online: !!o,
+    fam: (k && k.fam) || 0,
+    cat: (k && k.cat) || 0,
   };
 }
 
@@ -838,7 +843,7 @@ export async function handleUnifi(req, res) {
         const info = deviceInfo(m, known, online);
         if (!info) continue;
         if (info.name) deviceNames[m] = info.name;
-        seen[m] = { first: info.first, last: info.last, online: info.online };
+        seen[m] = { first: info.first, last: info.last, online: info.online, fam: info.fam, cat: info.cat };
       }
       json(res, 200, {
         ok: true,

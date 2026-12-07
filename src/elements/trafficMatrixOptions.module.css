@@ -18,7 +18,7 @@
 }
 
 .list {
-  max-height: 320px;
+  max-height: 420px;
   overflow: auto;
   display: grid;
   gap: 4px;
@@ -114,4 +114,48 @@
 
 .seenOnline {
   color: var(--green);
+}
+
+/* device rows: line 1 = section toggles · icon · name · seen · size,
+   line 2 (under the name) = type · rename, so long names stay readable */
+.devItem {
+  grid-template-columns: 7.25rem 1fr 1fr;
+  row-gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.devItem:last-child {
+  border-bottom: none;
+}
+
+.devItem > :first-child {
+  grid-column: 1 / -1;
+}
+
+.devItem > .typeSelect {
+  grid-column: 2;
+}
+
+.devItem > .rename {
+  grid-column: 3;
+}
+
+.typeIcon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  color: var(--text-dim);
+}
+
+.typeSelect {
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
 }

@@ -46,6 +46,9 @@ export interface DeviceSeen {
   first: number;
   last: number;
   online: boolean;
+  /** UniFi fingerprint: device family / category ids (0 = unknown) */
+  fam?: number;
+  cat?: number;
 }
 
 export interface TrafficData {

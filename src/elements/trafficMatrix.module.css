@@ -148,6 +148,8 @@
 
 .corner {
   z-index: 3;
+  /* line the label up with the device names (button padding + border) */
+  padding-left: 7px;
 }
 
 .appHead {
@@ -262,7 +264,7 @@
 }
 
 .kindIcon {
-  color: var(--text-3);
+  color: var(--text-dim);
 }
 
 /* empty cells: a faint dash instead of a value */
@@ -280,7 +282,8 @@
 .devBtn {
   max-width: 100%;
   padding: 4px 6px;
-  margin-left: -6px;
+  /* no negative margin: the cell clips overflow, which hid the left edge of
+     the hover border */
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: none;
