@@ -1,7 +1,7 @@
-import { signal } from "@preact/signals";
-import { createPortal } from "preact/compat";
-import { useEffect, useRef, useState } from "preact/hooks";
-import styles from "./osk.module.css";
+import { signal } from '@preact/signals';
+import { createPortal } from 'preact/compat';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import styles from './osk.module.css';
 
 /**
  * On-screen keyboard for the kiosk display (no physical keyboard).
@@ -23,8 +23,8 @@ const open = signal(false);
 /** last text field that had focus, so tapping the ⌨ button (which may take
     focus on touch screens) still types into the field the user picked */
 let lastField: Field | null = null;
-if (typeof document !== "undefined")
-  document.addEventListener("focusin", (e) => {
+if (typeof document !== 'undefined')
+  document.addEventListener('focusin', (e) => {
     if (isField(e.target as Element)) lastField = e.target as Field;
   });
 
@@ -39,18 +39,9 @@ export function useKeyboardSurface() {
   }, []);
 }
 
-const TEXT_TYPES = new Set([
-  "text",
-  "search",
-  "url",
-  "tel",
-  "password",
-  "email",
-  "number",
-  "",
-]);
+const TEXT_TYPES = new Set(['text', 'search', 'url', 'tel', 'password', 'email', 'number', '']);
 /** input types where selectionStart/setRangeText are allowed */
-const SELECTABLE = new Set(["text", "search", "url", "tel", "password", ""]);
+const SELECTABLE = new Set(['text', 'search', 'url', 'tel', 'password', '']);
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -62,31 +53,45 @@ function isField(el: Element | null): el is Field {
   return false;
 }
 
-const canSelect = (el: Field) =>
-  el instanceof HTMLTextAreaElement || SELECTABLE.has(el.type);
+const canSelect = (el: Field) => el instanceof HTMLTextAreaElement || SELECTABLE.has(el.type);
 
 /** text fields in the top-most config surface, in DOM order */
 function fieldsInScope(): Field[] {
-  const panels = document.querySelectorAll(".modal-panel");
+  const panels = document.querySelectorAll('.modal-panel');
   const scope: ParentNode =
     panels.length > 0
       ? panels[panels.length - 1]
-      : (document.querySelector(".shell-main") ?? document);
-  return [...scope.querySelectorAll("input, textarea")].filter(
-    (el): el is Field =>
-      isField(el) && (el as HTMLElement).offsetParent !== null,
+      : (document.querySelector('.shell-main') ?? document);
+  return [...scope.querySelectorAll('input, textarea')].filter(
+    (el): el is Field => isField(el) && (el as HTMLElement).offsetParent !== null,
   );
 }
 
+/** fields edited from the keyboard since they last fired `change` */
+const dirty = new WeakSet<Field>();
+
 function fire(el: Field) {
-  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  dirty.add(el);
 }
+
+/** Programmatic edits never fire the native `change` a real keyboard gives on
+    blur, and some settings fields save only on change — so fire it here. */
+function commit(el: Field | null) {
+  if (!el || !dirty.has(el)) return;
+  dirty.delete(el);
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+if (typeof document !== 'undefined')
+  document.addEventListener('focusout', (e) => {
+    if (isField(e.target as Element)) commit(e.target as Field);
+  });
 
 function insert(el: Field, text: string) {
   if (canSelect(el)) {
     const s = el.selectionStart ?? el.value.length;
     const e = el.selectionEnd ?? s;
-    el.setRangeText(text, s, e, "end");
+    el.setRangeText(text, s, e, 'end');
   } else {
     el.value = el.value + text;
   }
@@ -97,8 +102,8 @@ function backspace(el: Field) {
   if (canSelect(el)) {
     const s = el.selectionStart ?? el.value.length;
     const e = el.selectionEnd ?? s;
-    if (s !== e) el.setRangeText("", s, e, "end");
-    else if (s > 0) el.setRangeText("", s - 1, s, "end");
+    if (s !== e) el.setRangeText('', s, e, 'end');
+    else if (s > 0) el.setRangeText('', s - 1, s, 'end');
     else return;
   } else {
     if (!el.value) return;
@@ -109,49 +114,44 @@ function backspace(el: Field) {
 
 function moveCaret(el: Field, by: number) {
   if (!canSelect(el)) return;
-  const pos = Math.max(
-    0,
-    Math.min(el.value.length, (el.selectionStart ?? 0) + by),
-  );
+  const pos = Math.max(0, Math.min(el.value.length, (el.selectionStart ?? 0) + by));
   el.setSelectionRange(pos, pos);
 }
 
 function pressEnter(el: Field) {
-  if (el instanceof HTMLTextAreaElement) return insert(el, "\n");
+  if (el instanceof HTMLTextAreaElement) return insert(el, '\n');
   const opts = {
-    key: "Enter",
-    code: "Enter",
+    key: 'Enter',
+    code: 'Enter',
     keyCode: 13,
     which: 13,
     bubbles: true,
     cancelable: true,
   };
-  const go = el.dispatchEvent(new KeyboardEvent("keydown", opts));
-  el.dispatchEvent(new KeyboardEvent("keyup", opts));
-  el.dispatchEvent(new Event("change", { bubbles: true }));
+  const go = el.dispatchEvent(new KeyboardEvent('keydown', opts));
+  el.dispatchEvent(new KeyboardEvent('keyup', opts));
+  commit(el);
   // a synthetic Enter doesn't submit a form the way a real one does
   if (go && el.form) el.form.requestSubmit();
 }
 
 /* ---------- layouts ---------- */
 
-type Layer = "abc" | "sym";
-type Shift = "off" | "once" | "lock";
+type Layer = 'abc' | 'sym';
+type Shift = 'off' | 'once' | 'lock';
 
-const DIGITS = "1234567890".split("");
-const ABC = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map((r) => r.split(""));
-const SYM = ["!@#$%^&*()", `-_=+/\\|:;'`, `"?<>[]{}~\``].map((r) =>
-  r.split(""),
-);
+const DIGITS = '1234567890'.split('');
+const ABC = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map((r) => r.split(''));
+const SYM = ['!@#$%^&*()', `-_=+/\\|:;'`, `"?<>[]{}~\``].map((r) => r.split(''));
 
 /* ---------- position (persisted, clamped to the viewport) ---------- */
 
-const POS_KEY = "haview.osk.pos";
+const POS_KEY = 'haview.osk.pos';
 type Pos = { x: number; y: number };
 
 function loadPos(): Pos | null {
   try {
-    const p = JSON.parse(localStorage.getItem(POS_KEY) ?? "null");
+    const p = JSON.parse(localStorage.getItem(POS_KEY) ?? 'null');
     return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
   } catch {
     return null;
@@ -196,8 +196,8 @@ export function KeyboardHost() {
 function Keyboard() {
   const box = useRef<HTMLDivElement>(null);
   const target = useRef<Field | null>(null);
-  const [layer, setLayer] = useState<Layer>("abc");
-  const [shift, setShift] = useState<Shift>("off");
+  const [layer, setLayer] = useState<Layer>('abc');
+  const [shift, setShift] = useState<Shift>('off');
   const [pos, setPos] = useState<Pos | null>(loadPos);
   const [hasTarget, setHasTarget] = useState(false);
 
@@ -209,14 +209,14 @@ function Keyboard() {
       target.current = el;
       setHasTarget(true);
       if (!touched.has(el)) {
-        touched.set(el, el.getAttribute("inputmode"));
-        el.setAttribute("inputmode", "none");
+        touched.set(el, el.getAttribute('inputmode'));
+        el.setAttribute('inputmode', 'none');
       }
     };
     const onFocus = (e: FocusEvent) => {
       if (isField(e.target as Element)) adopt(e.target as Field);
     };
-    document.addEventListener("focusin", onFocus);
+    document.addEventListener('focusin', onFocus);
 
     // opening with no field focused: start in the first field on screen
     const active = document.activeElement;
@@ -232,11 +232,11 @@ function Keyboard() {
     }
 
     return () => {
-      document.removeEventListener("focusin", onFocus);
+      // hiding the keyboard counts as finishing the edit
+      commit(target.current);
+      document.removeEventListener('focusin', onFocus);
       touched.forEach((mode, el) =>
-        mode === null
-          ? el.removeAttribute("inputmode")
-          : el.setAttribute("inputmode", mode),
+        mode === null ? el.removeAttribute('inputmode') : el.setAttribute('inputmode', mode),
       );
     };
   }, []);
@@ -256,8 +256,8 @@ function Keyboard() {
         ),
       );
     place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
   }, []);
 
   /** the field still exists and is on screen, refocused if needed */
@@ -275,8 +275,8 @@ function Keyboard() {
   const type = (ch: string) => {
     const el = field();
     if (!el) return;
-    insert(el, shift !== "off" ? ch.toUpperCase() : ch);
-    if (shift === "once") setShift("off");
+    insert(el, shift !== 'off' ? ch.toUpperCase() : ch);
+    if (shift === 'once') setShift('off');
   };
 
   const next = () => {
@@ -296,12 +296,7 @@ function Keyboard() {
   };
   const onDragMove = (e: PointerEvent) => {
     if (!drag.current) return;
-    setPos(
-      clamp(
-        { x: e.clientX - drag.current.dx, y: e.clientY - drag.current.dy },
-        box.current,
-      ),
-    );
+    setPos(clamp({ x: e.clientX - drag.current.dx, y: e.clientY - drag.current.dy }, box.current));
   };
   const onDragEnd = () => {
     if (!drag.current) return;
@@ -312,8 +307,8 @@ function Keyboard() {
     });
   };
 
-  const rows = layer === "abc" ? ABC : SYM;
-  const upper = layer === "abc" && shift !== "off";
+  const rows = layer === 'abc' ? ABC : SYM;
+  const upper = layer === 'abc' && shift !== 'off';
 
   return (
     <div
@@ -321,11 +316,7 @@ function Keyboard() {
       class={styles.kbd}
       role="group"
       aria-label="On-screen keyboard"
-      style={
-        pos
-          ? { left: `${pos.x}px`, top: `${pos.y}px` }
-          : { visibility: "hidden" }
-      }
+      style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : { visibility: 'hidden' }}
       // nothing inside the keyboard may take focus away from the field
       onPointerDown={(e) => e.preventDefault()}
       onMouseDown={(e) => e.preventDefault()}
@@ -340,14 +331,8 @@ function Keyboard() {
         <span class={styles.grip} aria-hidden="true">
           ⠿
         </span>
-        <span class={styles.barTitle}>
-          {hasTarget ? "Keyboard" : "Keyboard: tap a text field"}
-        </span>
-        <Key
-          class={styles.barBtn}
-          label="Hide keyboard"
-          onPress={() => (open.value = false)}
-        >
+        <span class={styles.barTitle}>{hasTarget ? 'Keyboard' : 'Keyboard: tap a text field'}</span>
+        <Key class={styles.barBtn} label="Hide keyboard" onPress={() => (open.value = false)}>
           ✕
         </Key>
       </div>
@@ -373,17 +358,13 @@ function Keyboard() {
 
       {rows.map((r, i) => (
         <div class={styles.row} key={`${layer}${i}`}>
-          {i === 2 && layer === "abc" && (
+          {i === 2 && layer === 'abc' && (
             <Key
-              class={`${styles.wide}${shift !== "off" ? ` ${styles.on}` : ""}${shift === "lock" ? ` ${styles.lock}` : ""}`}
-              label={shift === "lock" ? "Caps lock on" : "Shift"}
-              onPress={() =>
-                setShift(
-                  shift === "off" ? "once" : shift === "once" ? "lock" : "off",
-                )
-              }
+              class={`${styles.wide}${shift !== 'off' ? ` ${styles.on}` : ''}${shift === 'lock' ? ` ${styles.lock}` : ''}`}
+              label={shift === 'lock' ? 'Caps lock on' : 'Shift'}
+              onPress={() => setShift(shift === 'off' ? 'once' : shift === 'once' ? 'lock' : 'off')}
             >
-              {shift === "lock" ? "⇪" : "⇧"}
+              {shift === 'lock' ? '⇪' : '⇧'}
             </Key>
           )}
           {r.map((c) => (
@@ -405,8 +386,8 @@ function Keyboard() {
           )}
           {i === 2 && (
             <>
-              {layer === "abc" &&
-                ["-", ".", "@"].map((c) => (
+              {layer === 'abc' &&
+                ['-', '.', '@'].map((c) => (
                   <Key key={c} onPress={() => type(c)}>
                     {c}
                   </Key>
@@ -420,17 +401,14 @@ function Keyboard() {
       ))}
 
       <div class={styles.row}>
-        <Key
-          class={styles.wide}
-          onPress={() => setLayer(layer === "abc" ? "sym" : "abc")}
-        >
-          {layer === "abc" ? "#+=" : "abc"}
+        <Key class={styles.wide} onPress={() => setLayer(layer === 'abc' ? 'sym' : 'abc')}>
+          {layer === 'abc' ? '#+=' : 'abc'}
         </Key>
-        <Key onPress={() => type(",")}>,</Key>
-        <Key class={styles.space} label="Space" onPress={() => type(" ")}>
+        <Key onPress={() => type(',')}>,</Key>
+        <Key class={styles.space} label="Space" onPress={() => type(' ')}>
           space
         </Key>
-        <Key onPress={() => type(":")}>:</Key>
+        <Key onPress={() => type(':')}>:</Key>
         <Key
           label="Cursor left"
           repeat
@@ -481,7 +459,7 @@ function Key({
     <button
       type="button"
       tabIndex={-1}
-      class={`${styles.key}${cls ? ` ${cls}` : ""}`}
+      class={`${styles.key}${cls ? ` ${cls}` : ''}`}
       aria-label={label}
       onPointerDown={(e) => {
         e.preventDefault();

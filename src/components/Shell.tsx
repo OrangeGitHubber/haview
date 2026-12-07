@@ -3,6 +3,7 @@ import { currentRoute } from '../lib/router';
 import { haBase } from '../lib/config';
 import { minuteTick } from '../lib/clock';
 import { useIdle } from '../lib/useIdle';
+import { useReturnHome } from '../lib/useReturnHome';
 import { settingsLoader } from '../views/registry';
 import { Nav } from './Nav';
 import { StatusBanner } from './StatusBanner';
@@ -56,6 +57,11 @@ export function Shell() {
   const inWindow = start <= end ? cur >= start && cur < end : cur >= start || cur < end;
   // user activity lifts both night features; they return after the idle time
   const idle = useIdle(s.nightDimResume * 60_000);
+  // kiosk: drift back to the primary (first) page when left elsewhere
+  const primaryId = pages[0]?.id;
+  const onPrimary =
+    route !== 'settings' && (pages.find((p) => p.id === route) ?? pages[0])?.id === primaryId;
+  useReturnHome(onPrimary, primaryId, s.returnHomeMinutes);
   const nightIdle = inWindow && idle;
   const nightDim = s.nightDim && nightIdle;
   // the screensaver shares the night window + idle trigger but toggles on its

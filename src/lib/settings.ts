@@ -109,6 +109,10 @@ export interface AppSettings {
   /** troubleshooting: overlay the last input events (type/coords/delta) so a
       display that won't stay dimmed can be diagnosed without devtools */
   idleDebug: boolean;
+  /** minutes without a touch before a kiosk on any page other than the
+      first (primary) one, or on Settings, goes back to the primary page;
+      0 = never */
+  returnHomeMinutes: number;
   weather: { entityId: string | null };
   presence: { personIds: string[] | null };
   calendars: { selected: string[] | null };
@@ -187,6 +191,7 @@ function defaults(): AppSettings {
     screensaverSpeed: 3,
     screensaverIntensity: 'medium',
     idleDebug: false,
+    returnHomeMinutes: 1,
     weather: { entityId: null },
     presence: { personIds: null },
     calendars: { selected: null },
@@ -409,6 +414,10 @@ function normalize(raw: unknown): AppSettings {
         ? r.screensaverIntensity
         : base.screensaverIntensity,
     idleDebug: r.idleDebug === true,
+    returnHomeMinutes:
+      typeof r.returnHomeMinutes === 'number' && Number.isFinite(r.returnHomeMinutes)
+        ? Math.min(Math.max(Math.round(r.returnHomeMinutes), 0), 120)
+        : base.returnHomeMinutes,
     weather: {
       entityId:
         r.weather && typeof (r.weather as { entityId?: unknown }).entityId === 'string'

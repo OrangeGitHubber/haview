@@ -322,6 +322,29 @@ export default function SettingsView() {
                 ))}
               </select>
             </Row>
+            <Row
+              label="Return to main page"
+              hint={
+                s.returnHomeMinutes > 0
+                  ? `Minutes without a touch on any other page (or here in Settings) before the screen goes back to ${s.pages[0]?.title ?? 'the first page'}. 0 = never.`
+                  : 'Off — the screen stays on whatever page was last opened.'
+              }
+            >
+              <input
+                type="number"
+                min={0}
+                max={120}
+                style={{ width: '5rem' }}
+                value={s.returnHomeMinutes}
+                aria-label="Minutes before returning to the main page"
+                onChange={(e) => {
+                  const n = Math.round(Number((e.target as HTMLInputElement).value));
+                  updateSettings({
+                    returnHomeMinutes: Number.isFinite(n) ? Math.min(Math.max(n, 0), 120) : 1,
+                  });
+                }}
+              />
+            </Row>
             <Row label="Refresh button" hint="Lower-left corner of the dashboard">
               <Toggle
                 label="Show refresh button"
