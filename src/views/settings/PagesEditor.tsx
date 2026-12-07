@@ -88,7 +88,12 @@ export function PagesEditor() {
               </button>
               <button
                 onClick={() => remove(p.id, p.title)}
-                disabled={pages.length <= 1}
+                disabled={pages.length <= 1 || p.kind === 'floor'}
+                title={
+                  p.kind === 'floor'
+                    ? 'Comes from a Home Assistant floor: tick Hidden instead, or turn floor tabs off above'
+                    : undefined
+                }
                 aria-label={`Delete ${p.title}`}
               >
                 ✕

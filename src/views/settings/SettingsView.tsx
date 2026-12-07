@@ -530,9 +530,20 @@ export default function SettingsView() {
 
         {cat === 'pages' && (
           <div class={styles.rows}>
+            <Row
+              label="Floor tabs from Home Assistant"
+              hint="A tab per HA floor, with a panel per area and its devices. Built live: new floors, areas and devices in HA show up by themselves."
+            >
+              <Toggle
+                label="Floor tabs from Home Assistant"
+                checked={s.floorTabs}
+                onChange={(v) => updateSettings({ floorTabs: v })}
+              />
+            </Row>
             <p class={styles.dim}>
               Add and arrange the pages in the navigation. Edit a page's layout with the ✎ button on
-              the page itself.
+              the page itself. Floor tabs are arranged and renamed here too, but can't be deleted (tick
+              Hidden instead); their areas and cards are set with the ⚙ button on the floor tab.
             </p>
             <PagesEditor />
           </div>

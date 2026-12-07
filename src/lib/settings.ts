@@ -25,7 +25,14 @@ export interface PageDef {
   title: string;
   /** icon NAME from src/lib/icons.ts */
   icon: string;
-  kind: 'grid';
+  /** 'floor' = a tab built live from a Home Assistant floor (see
+      src/lib/ha/floors.ts); it keeps no elements of its own */
+  kind: 'grid' | 'floor';
+  /** HA floor_id, for kind 'floor' */
+  floorId?: string;
+  /** the HA floor name last synced into `title`, so a rename in HA follows
+      through unless the tab was renamed here */
+  floorName?: string;
   /** per-page card-title default (element option > this > system setting) */
   showTitles?: boolean;
   /** scale rows to fill the viewport height (fit to any screen, no scroll) */
@@ -40,6 +47,25 @@ export interface PageDef {
       the nav sidebar — used for "room" pages meant to be opened from a
       floor page's popup tile rather than navigated to directly */
   hidden?: boolean;
+}
+
+/** Per-floor display options for HA floor tabs, keyed by floor_id. Kept
+    apart from the pages so turning floor tabs off and on loses nothing. */
+export interface FloorOptions {
+  /** areas not shown as panels (still listed at the bottom) */
+  hiddenAreas?: string[];
+  /** area display order; areas not listed follow in HA's order */
+  areaOrder?: string[];
+  /** entity ids never shown as cards on the floor page */
+  hiddenEntities?: string[];
+  /** entity ids always shown, first, even past the card limit or type filter */
+  pinnedEntities?: string[];
+  /** entity domains shown as cards (default CARD_DOMAINS) */
+  domains?: string[];
+  /** cards per area panel before "+N more"; 0 = all (default 6) */
+  maxCards?: number;
+  /** summary chips (lights on, temperature, motion…) in area headers */
+  chips?: boolean;
 }
 
 export interface AppSettings {
@@ -113,6 +139,9 @@ export interface AppSettings {
       first (primary) one, or on Settings, goes back to the primary page;
       0 = never */
   returnHomeMinutes: number;
+  /** build a nav tab per Home Assistant floor (kind 'floor' pages) */
+  floorTabs: boolean;
+  floorOptions: Record<string, FloorOptions>;
   weather: { entityId: string | null };
   presence: { personIds: string[] | null };
   calendars: { selected: string[] | null };
@@ -192,6 +221,8 @@ function defaults(): AppSettings {
     screensaverIntensity: 'medium',
     idleDebug: false,
     returnHomeMinutes: 1,
+    floorTabs: false,
+    floorOptions: {},
     weather: { entityId: null },
     presence: { personIds: null },
     calendars: { selected: null },
@@ -259,6 +290,23 @@ function normalizeElements(raw: unknown): GridElement[] {
   return out;
 }
 
+function normalizeFloorOptions(raw: unknown): Record<string, FloorOptions> {
+  const out: Record<string, FloorOptions> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== 'object') continue;
+    const o = v as Record<string, unknown>;
+    const f: FloorOptions = {};
+    for (const k of ['hiddenAreas', 'areaOrder', 'hiddenEntities', 'pinnedEntities', 'domains'] as const)
+      if (isStringArray(o[k])) f[k] = o[k] as string[];
+    if (typeof o.maxCards === 'number' && Number.isFinite(o.maxCards))
+      f.maxCards = Math.min(Math.max(Math.round(o.maxCards), 0), 60);
+    if (typeof o.chips === 'boolean') f.chips = o.chips;
+    out[id] = f;
+  }
+  return out;
+}
+
 function normalizePages(raw: unknown): PageDef[] {
   const out: PageDef[] = [];
   const seen = new Set<string>();
@@ -271,12 +319,15 @@ function normalizePages(raw: unknown): PageDef[] {
       let id = typeof pg.id === 'string' && pg.id && pg.id !== 'settings' ? pg.id : newId('p');
       while (seen.has(id)) id = newId('p');
       seen.add(id);
+      const floor = pg.kind === 'floor' && typeof pg.floorId === 'string' && pg.floorId;
       out.push({
         id,
         title: typeof pg.title === 'string' && pg.title.trim() ? pg.title : 'Page',
         icon: typeof pg.icon === 'string' && pg.icon ? pg.icon : 'home',
-        kind: 'grid',
-        elements: normalizeElements(pg.elements),
+        kind: floor ? 'floor' : 'grid',
+        ...(floor ? { floorId: pg.floorId as string } : {}),
+        ...(floor && typeof pg.floorName === 'string' ? { floorName: pg.floorName } : {}),
+        elements: floor ? [] : normalizeElements(pg.elements),
         ...(typeof pg.background === 'string' && pg.background
           ? { background: pg.background }
           : {}),
@@ -418,6 +469,8 @@ function normalize(raw: unknown): AppSettings {
       typeof r.returnHomeMinutes === 'number' && Number.isFinite(r.returnHomeMinutes)
         ? Math.min(Math.max(Math.round(r.returnHomeMinutes), 0), 120)
         : base.returnHomeMinutes,
+    floorTabs: r.floorTabs === true,
+    floorOptions: normalizeFloorOptions(r.floorOptions),
     weather: {
       entityId:
         r.weather && typeof (r.weather as { entityId?: unknown }).entityId === 'string'
@@ -632,6 +685,16 @@ export function movePage(pageId: string, dir: -1 | 1): void {
   if (i < 0 || j < 0 || j >= pages.length) return;
   [pages[i], pages[j]] = [pages[j], pages[i]];
   updateSettings({ pages });
+}
+
+/* ---------- HA floor tabs ---------- */
+
+export function updateFloorOptions(floorId: string, patch: Partial<FloorOptions>): void {
+  const all = settings.peek().floorOptions;
+  const next = { ...all[floorId], ...patch };
+  for (const k of Object.keys(next) as (keyof FloorOptions)[])
+    if (next[k] === undefined) delete next[k];
+  updateSettings({ floorOptions: { ...all, [floorId]: next } });
 }
 
 /* ---------- elements ---------- */

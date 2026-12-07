@@ -4,6 +4,7 @@ import { haBase } from '../lib/config';
 import { minuteTick } from '../lib/clock';
 import { useIdle } from '../lib/useIdle';
 import { useReturnHome } from '../lib/useReturnHome';
+import { useFloorTabsSync } from '../lib/ha/floors';
 import { settingsLoader } from '../views/registry';
 import { Nav } from './Nav';
 import { StatusBanner } from './StatusBanner';
@@ -14,6 +15,7 @@ import { ToastHost } from './Toast';
 import { KeyboardHost } from './OnScreenKeyboard';
 
 const gridPageLoader = () => import('../grid/GridPage');
+const floorPageLoader = () => import('../views/floor/FloorPage');
 
 function backgroundUrl(raw: string | undefined): string | null {
   if (!raw) return null;
@@ -38,7 +40,13 @@ export function Shell() {
     aurora = page.background === 'aurora';
     bg = aurora ? null : backgroundUrl(page.background);
     glass = page.backgroundGlass ?? 50;
-    content = <AsyncView key={page.id} load={gridPageLoader} props={{ pageId: page.id }} />;
+    content = (
+      <AsyncView
+        key={page.id}
+        load={page.kind === 'floor' ? floorPageLoader : gridPageLoader}
+        props={{ pageId: page.id }}
+      />
+    );
   }
 
   const s = settings.value;
@@ -62,6 +70,7 @@ export function Shell() {
   const onPrimary =
     route !== 'settings' && (pages.find((p) => p.id === route) ?? pages[0])?.id === primaryId;
   useReturnHome(onPrimary, primaryId, s.returnHomeMinutes);
+  useFloorTabsSync();
   const nightIdle = inWindow && idle;
   const nightDim = s.nightDim && nightIdle;
   // the screensaver shares the night window + idle trigger but toggles on its

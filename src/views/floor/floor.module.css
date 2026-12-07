@@ -1,0 +1,341 @@
+/* HA floor tab: area panels in a responsive grid, entity cards inside. */
+
+.page {
+  padding: var(--grid-gap, 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.title {
+  margin: 0;
+}
+
+.sub {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.gear {
+  margin-left: auto;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.gear:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.gear svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  min-height: 30vh;
+  color: var(--text-dim);
+}
+
+.areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr));
+  gap: var(--grid-gap, 12px);
+  align-items: start;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface-card, var(--surface));
+  box-shadow: var(--shadow-card, none);
+  backdrop-filter: var(--card-blur, none);
+  -webkit-backdrop-filter: var(--card-blur, none);
+  min-width: 0;
+}
+
+.areaHead {
+  padding: 0;
+}
+
+.chev {
+  flex: 0 0 auto;
+  width: 1.3em;
+  height: 1.3em;
+  color: var(--text-3);
+}
+
+.areaHead:hover .chev {
+  color: var(--accent);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+
+.chipWarm {
+  color: var(--yellow);
+  background: color-mix(in srgb, var(--yellow) 14%, transparent);
+}
+
+.chipWarn {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  grid-auto-rows: 7rem;
+  gap: 8px;
+}
+
+.cardCell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  --surface-card: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+
+.cardCell > *:first-child {
+  width: 100%;
+  height: 100%;
+}
+
+.emptyArea,
+.more {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-xs);
+  padding: 8px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.more {
+  border-style: solid;
+  padding: 5px;
+}
+
+.emptyArea:hover,
+.more:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.hiddenLine {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.linkBtn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text-dim);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* ---------- area popup ---------- */
+
+.modalBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 20px;
+}
+
+.modalBody > .hint,
+.modalBody > .allToggle {
+  flex-basis: 100%;
+}
+
+/* device groups sit side by side and wrap; each is as wide as its cards */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.groupCards {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 1), 8.75rem);
+  grid-auto-rows: 7rem;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.groupTitle {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.modeBtn {
+  margin-left: auto;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.modeOn {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.choosing > *:first-child {
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+.pick {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+}
+
+.pickBadge {
+  position: absolute;
+  top: -0.55rem;
+  right: -0.55rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+
+.pickOn {
+  border: 2px solid var(--accent);
+}
+
+.pickOn .pickBadge {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.allToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* ---------- floor options ---------- */
+
+.optList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.optRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.optLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.arrows {
+  display: flex;
+  gap: 4px;
+}
+
+.arrows button {
+  width: 2rem;
+  height: 1.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.arrows button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.domainGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
