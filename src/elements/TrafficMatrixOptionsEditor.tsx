@@ -41,12 +41,16 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
 
   const devices = o.devices ?? [];
   const infra = o.infraDevices ?? [];
+  const media = o.mediaDevices ?? [];
 
   /** a device is in at most one section */
-  const setRole = (mac: string, role: 'family' | 'infra' | 'none') => {
+  const setRole = (mac: string, role: 'family' | 'infra' | 'media' | 'none') => {
+    const put = (list: string[], mine: boolean) =>
+      mine ? (list.includes(mac) ? list : [...list, mac]) : list.filter((m) => m !== mac);
     set({
-      devices: role === 'family' ? (devices.includes(mac) ? devices : [...devices, mac]) : devices.filter((m) => m !== mac),
-      infraDevices: role === 'infra' ? (infra.includes(mac) ? infra : [...infra, mac]) : infra.filter((m) => m !== mac),
+      devices: put(devices, role === 'family'),
+      infraDevices: put(infra, role === 'infra'),
+      mediaDevices: put(media, role === 'media'),
     });
   };
   const apps = o.apps ?? [];
@@ -64,7 +68,7 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
   const devRows = week
     ? [
         ...week.clients.map((c) => ({ mac: c.mac, name: c.name, total: c.total })),
-        ...[...devices, ...infra]
+        ...[...devices, ...infra, ...media]
           .filter((m, i, all) => all.indexOf(m) === i && !week.clients.some((c) => c.mac === m))
           .map((m) => ({ mac: m, name: m, total: 0 })),
       ]
@@ -186,7 +190,7 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
 
       {week && (
         <Section
-          title={`Devices (family: ${devices.length ? `${devices.length} chosen` : 'busiest'}, servers: ${infra.length})`}
+          title={`Devices (family: ${devices.length ? `${devices.length} chosen` : 'busiest'}, servers: ${infra.length}, media: ${media.length})`}
         >
           {devices.length === 0 && (
             <Field label="How many">
@@ -202,8 +206,9 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
           )}
           <p class={styles.note}>
             <strong>👪 Family</strong>: the top section, blockable. Rows follow the order you pick them; with none
-            picked it shows the busiest devices. <strong>🖥️ Server</strong>: the "Network &amp; servers" section below
-            it, view only (use it for Unraid, VMs, Plex, the gateway…). Last 7 days, busiest first.
+            picked it shows the busiest devices. <strong>🖥️ Server</strong>: the second section, after a gap, view
+            only (use it for Unraid, VMs, Plex, the gateway…). <strong>📺 Media</strong>: also in the second section,
+            after the servers (TVs, Fire TVs, Shield…), still blockable. Last 7 days, busiest first.
           </p>
           <input
             class={styles.filter}
@@ -234,6 +239,14 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
                         title="Network & servers section (view only)"
                       >
                         🖥️
+                      </button>
+                      <button
+                        class={`${styles.role}${media.includes(d.mac) ? ` ${styles.roleOn}` : ''}`}
+                        onClick={() => setRole(d.mac, media.includes(d.mac) ? 'none' : 'media')}
+                        aria-pressed={media.includes(d.mac)}
+                        title="Media section (TVs, streamers; blockable)"
+                      >
+                        📺
                       </button>
                     </div>
                     <span class={styles.name} title={d.mac}>

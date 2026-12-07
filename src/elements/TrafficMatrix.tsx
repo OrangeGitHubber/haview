@@ -24,6 +24,30 @@ import {
   type TrafficData,
 } from './trafficApi';
 import styles from './trafficMatrix.module.css';
+/* MDI paths, inlined: importing them from '@mdi/js' pulls the whole 2.8 MB set into this tile */
+const mdiCancel =
+  'M12 2C17.5 2 22 6.5 22 12S17.5 22 12 22 2 17.5 2 12 6.5 2 12 2M12 4C10.1 4 8.4 4.6 7.1 5.7L18.3 16.9C19.3 15.5 20 13.8 20 12C20 7.6 16.4 4 12 4M16.9 18.3L5.7 7.1C4.6 8.4 4 10.1 4 12C4 16.4 7.6 20 12 20C13.9 20 15.6 19.4 16.9 18.3Z';
+const mdiLockOpenVariantOutline =
+  'M10 13C11.1 13 12 13.89 12 15C12 16.11 11.11 17 10 17S8 16.11 8 15 8.9 13 10 13M18 1C15.24 1 13 3.24 13 6V8H4C2.9 8 2 8.9 2 10V20C2 21.1 2.9 22 4 22H16C17.1 22 18 21.1 18 20V10C18 8.9 17.1 8 16 8H15V6C15 4.34 16.34 3 18 3S21 4.34 21 6V8H23V6C23 3.24 20.76 1 18 1M16 10V20H4V10H16Z';
+const mdiServer =
+  'M4,1H20A1,1 0 0,1 21,2V6A1,1 0 0,1 20,7H4A1,1 0 0,1 3,6V2A1,1 0 0,1 4,1M4,9H20A1,1 0 0,1 21,10V14A1,1 0 0,1 20,15H4A1,1 0 0,1 3,14V10A1,1 0 0,1 4,9M4,17H20A1,1 0 0,1 21,18V22A1,1 0 0,1 20,23H4A1,1 0 0,1 3,22V18A1,1 0 0,1 4,17M9,5H10V3H9V5M9,13H10V11H9V13M9,21H10V19H9V21M5,3V5H7V3H5M5,11V13H7V11H5M5,19V21H7V19H5Z';
+const mdiShieldOutline =
+  'M21,11C21,16.55 17.16,21.74 12,23C6.84,21.74 3,16.55 3,11V5L12,1L21,5V11M12,21C15.75,20 19,15.54 19,11.22V6.3L12,3.18L5,6.3V11.22C5,15.54 8.25,20 12,21Z';
+const mdiTelevision =
+  'M21,17H3V5H21M21,3H3A2,2 0 0,0 1,5V17A2,2 0 0,0 3,19H8V21H16V19H21A2,2 0 0,0 23,17V5A2,2 0 0,0 21,3Z';
+const mdiTrophyOutline =
+  'M18 2C17.1 2 16 3 16 4H8C8 3 6.9 2 6 2H2V11C2 12 3 13 4 13H6.2C6.6 15 7.9 16.7 11 17V19.08C8 19.54 8 22 8 22H16C16 22 16 19.54 13 19.08V17C16.1 16.7 17.4 15 17.8 13H20C21 13 22 12 22 11V2H18M6 11H4V4H6V11M16 11.5C16 13.43 15.42 15 12 15C8.59 15 8 13.43 8 11.5V6H16V11.5M20 11H18V4H20V11Z';
+
+/** small inline MDI icon that follows the text colour and size */
+function Ico({ d, class: cls }: { d: string; class?: string }) {
+  return (
+    <svg class={`${styles.svg}${cls ? ` ${cls}` : ''}`} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={d} fill="currentColor" />
+    </svg>
+  );
+}
+
+type RowKind = 'family' | 'infra' | 'media';
 
 export interface TrafficMatrixOptions {
   /** default window in seconds (one of WINDOWS) */
@@ -33,6 +57,8 @@ export interface TrafficMatrixOptions {
   deviceCount?: number;
   /** servers / network gear shown in a second, view-only section (never blockable here) */
   infraDevices?: string[];
+  /** TVs / streamers, shown in the second section after the servers (still blockable) */
+  mediaDevices?: string[];
   /** chosen compound app ids, in column order; empty = the busiest `appCount` */
   apps?: number[];
   appCount?: number;
@@ -182,23 +208,31 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     const devLabel = (mac: string, fallback: string) => o.deviceLabels?.[mac]?.trim() || fallback;
 
     const infraMacs = new Set(o.infraDevices ?? []);
+    const mediaMacs = new Set((o.mediaDevices ?? []).filter((m) => !infraMacs.has(m)));
+    const inSecond = (mac: string) => infraMacs.has(mac) || mediaMacs.has(mac);
+    const row = (mac: string, kind: RowKind) => {
+      const c = byMac.get(mac);
+      return {
+        mac,
+        name: devLabel(mac, c?.name ?? mac),
+        usage: c?.usage ?? [],
+        kind,
+        /** view only: servers and network gear */
+        infra: kind === 'infra',
+        /** second section (servers + media): own heat / bar scale, no 🏆 */
+        lower: kind !== 'family',
+      };
+    };
     const familyRows =
       o.devices && o.devices.length > 0
-        ? o.devices
-            .filter((mac) => !infraMacs.has(mac))
-            .map((mac) => {
-              const c = byMac.get(mac);
-              return { mac, name: devLabel(mac, c?.name ?? mac), usage: c?.usage ?? [], infra: false };
-            })
+        ? o.devices.filter((mac) => !inSecond(mac)).map((mac) => row(mac, 'family'))
         : data.clients
-            .filter((c) => !infraMacs.has(c.mac))
+            .filter((c) => !inSecond(c.mac))
             .slice(0, Math.max(1, o.deviceCount ?? 8))
-            .map((c) => ({ mac: c.mac, name: devLabel(c.mac, c.name), usage: c.usage, infra: false }));
-    const infraRows = (o.infraDevices ?? []).map((mac) => {
-      const c = byMac.get(mac);
-      return { mac, name: devLabel(mac, c?.name ?? mac), usage: c?.usage ?? [], infra: true };
-    });
-    const rows = [...familyRows, ...infraRows];
+            .map((c) => row(c.mac, 'family'));
+    const infraRows = (o.infraDevices ?? []).map((mac) => row(mac, 'infra'));
+    const mediaRows = [...mediaMacs].map((mac) => row(mac, 'media'));
+    const rows = [...familyRows, ...infraRows, ...mediaRows];
 
     const appById = new Map(data.apps.map((a) => [a.id, a]));
     const hideUnid = o.hideUnidentified !== false;
@@ -234,25 +268,29 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     });
     // heat is scaled per section, so busy servers don't wash out the family rows
     let max = 0;
-    let infraMax = 0;
-    cells.forEach((row, i) => {
-      for (const [d, u] of row) {
-        if (rows[i].infra) infraMax = Math.max(infraMax, d + u);
+    let lowerMax = 0;
+    cells.forEach((cellRow, i) => {
+      for (const [d, u] of cellRow) {
+        if (rows[i].lower) lowerMax = Math.max(lowerMax, d + u);
         else max = Math.max(max, d + u);
       }
     });
+    const hasInfra = infraRows.length > 0;
+    const hasMedia = mediaRows.length > 0;
+    const lowerTitle = hasInfra && hasMedia ? 'Network, servers & media' : hasInfra ? 'Network & servers' : 'Media';
 
     const blocked = new Map<string, boolean>();
     for (const b of data.blocks) blocked.set(`${b.mac}|${b.appId}`, b.enabled);
     const devBlocked = new Set((data.deviceBlocks ?? []).filter((b) => b.enabled).map((b) => b.mac));
 
-    return { rows, colInfo, cells, max, infraMax, blocked, devBlocked };
+    return { rows, colInfo, cells, max, lowerMax, lowerTitle, hasInfra, blocked, devBlocked };
   }, [
     data,
     allNames,
     o.devices,
     o.deviceCount,
     o.infraDevices,
+    o.mediaDevices,
     o.apps,
     o.appCount,
     o.deviceLabels,
@@ -309,13 +347,13 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
 
   const daySource = win === DAY ? data : dayData;
   const dayDown = new Map<string, number>((daySource?.clients ?? []).map((c) => [c.mac, c.down]));
-  // 🏆 goes to the busiest family device; servers get their own bar scale
+  // the trophy goes to the busiest family device; the second section gets its own bar scale
   let dayMax = 0;
   let dayTop = '';
-  let dayInfraMax = 0;
+  let dayLowerMax = 0;
   for (const r of view?.rows ?? []) {
     const v = dayDown.get(r.mac) ?? 0;
-    if (r.infra) dayInfraMax = Math.max(dayInfraMax, v);
+    if (r.lower) dayLowerMax = Math.max(dayLowerMax, v);
     else if (v > dayMax) {
       dayMax = v;
       dayTop = r.mac;
@@ -324,14 +362,18 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
 
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
   const title = o.title?.trim() || 'Network traffic';
+  const span = 1 + (showLive ? 1 : 0) + (showDay ? 1 : 0) + (view?.colInfo.length ?? 0);
 
   return (
     <div class={styles.card} style={cardScale}>
       <div class={styles.head}>
-        <span class={styles.title}>{title}</span>
+        <h2 class={`${styles.title} card-title`}>
+          <Ico d={mdiShieldOutline} class={styles.titleIcon} />
+          <span class={styles.titleText}>{title}</span>
+        </h2>
         {data?.pinRequired && data.canBlock && until > 0 && (
           <button class={styles.unlocked} onClick={() => void lock().then(() => setTick((t) => t + 1))}>
-            🔓 {Math.max(0, Math.ceil((until - Date.now()) / 1000))} s · Lock
+            <Ico d={mdiLockOpenVariantOutline} /> {Math.max(0, Math.ceil((until - Date.now()) / 1000))} s · Lock
           </button>
         )}
         <div class={styles.seg} role="group" aria-label="Time window">
@@ -373,14 +415,33 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
             <tbody>
               {view.rows.map((r, ri) => (
                 <Fragment key={r.mac}>
-                {r.infra && (ri === 0 || !view.rows[ri - 1].infra) && (
-                  <tr class={styles.sectionRow}>
-                    <th colSpan={1 + (showLive ? 1 : 0) + (showDay ? 1 : 0) + view.colInfo.length}>
-                      🖥️ Network &amp; servers <span class={styles.sectionNote}>· view only, not blockable here</span>
-                    </th>
-                  </tr>
+                {r.lower && (ri === 0 || !view.rows[ri - 1].lower) && (
+                  <>
+                    {ri > 0 && (
+                      <tr class={styles.gapRow} aria-hidden="true">
+                        <td colSpan={span} />
+                      </tr>
+                    )}
+                    <tr class={styles.sectionRow}>
+                      <th colSpan={span}>
+                        <div class={styles.sectionLabel}>
+                          <Ico d={view.hasInfra ? mdiServer : mdiTelevision} />
+                          {view.lowerTitle}
+                          {view.hasInfra && <span class={styles.sectionNote}>servers are view only</span>}
+                        </div>
+                      </th>
+                    </tr>
+                  </>
                 )}
-                <tr class={r.infra ? styles.rowInfra : view.devBlocked.has(r.mac) ? styles.rowBlocked : undefined}>
+                <tr
+                  class={[
+                    r.lower ? styles.rowLower : '',
+                    r.infra ? styles.rowInfra : '',
+                    !r.infra && view.devBlocked.has(r.mac) ? styles.rowBlocked : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined}
+                >
                   <th class={styles.devHead} title={r.mac}>
                     <button
                       class={styles.devBtn}
@@ -388,8 +449,13 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                       onClick={() => setOpenDev({ mac: r.mac, name: r.name, infra: r.infra })}
                       aria-label={`${r.name}${view.devBlocked.has(r.mac) ? ', internet blocked' : ''}: device options`}
                     >
-                      {r.infra && <span class={styles.icon}>🖥️</span>}
-                      {!r.infra && view.devBlocked.has(r.mac) && <span class={styles.icon}>⛔</span>}
+                      {!r.infra && view.devBlocked.has(r.mac) ? (
+                        <Ico d={mdiCancel} class={styles.icon} />
+                      ) : r.kind === 'infra' ? (
+                        <Ico d={mdiServer} class={`${styles.icon} ${styles.kindIcon}`} />
+                      ) : r.kind === 'media' ? (
+                        <Ico d={mdiTelevision} class={`${styles.icon} ${styles.kindIcon}`} />
+                      ) : null}
                       {r.name}
                     </button>
                   </th>
@@ -402,15 +468,15 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                       style={
                         {
                           '--pct': (() => {
-                            const m = r.infra ? dayInfraMax : dayMax;
+                            const m = r.lower ? dayLowerMax : dayMax;
                             return m > 0 ? `${Math.round(((dayDown.get(r.mac) ?? 0) / m) * 100)}%` : '0%';
                           })(),
                         } as Record<string, string>
                       }
                       title={r.mac === dayTop ? 'Most data downloaded in the last 24 h' : undefined}
                     >
+                      {r.mac === dayTop && <Ico d={mdiTrophyOutline} class={styles.trophy} />}
                       {daySource ? (dayDown.get(r.mac) ? fmtBytes(dayDown.get(r.mac) as number) : '0') : '…'}
-                      {r.mac === dayTop && ' 🏆'}
                     </td>
                   )}
                   {view.colInfo.map((c, ci) => {
@@ -420,12 +486,13 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                     const mine = view.blocked.get(key) === true;
                     const others: OtherRule[] = data?.otherRules[key] ?? [];
                     const otherBlock = others.find((x) => x.action === 'block');
-                    const scale = r.infra ? view.infraMax : view.max;
+                    const scale = r.lower ? view.lowerMax : view.max;
                     const heat = total > 0 && scale > 0 ? Math.log10(total + 1) / Math.log10(scale + 1) : 0;
                     const cls = [
                       styles.cell,
                       mine ? styles.blocked : '',
                       !mine && otherBlock ? (otherBlock.scheduled ? styles.ruleSched : styles.rule) : '',
+                      total > 0 ? '' : styles.zero,
                     ].join(' ');
                     return (
                       <td
@@ -441,8 +508,8 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
                           }
                           aria-label={`${c.label} on ${r.name}: ${fmtBytes(total)}${mine ? ', blocked' : ''}`}
                         >
-                          {mine && <span class={styles.icon}>⛔</span>}
-                          {total > 0 ? fmtBytes(total) : '·'}
+                          {mine && <Ico d={mdiCancel} class={styles.icon} />}
+                          {total > 0 ? fmtBytes(total) : '–'}
                         </button>
                       </td>
                     );
@@ -625,7 +692,7 @@ function DeviceDialog({
         )}
         {infra ? (
           <p class={styles.dialogNote}>
-            🖥️ This is a server or network device. Blocking it from here could take down Plex, Home Assistant, this
+            This is a server or network device. Blocking it from here could take down Plex, Home Assistant, this
             dashboard or the whole network, so it is view only. Change its rules in UniFi if you really need to.
           </p>
         ) : (

@@ -4,7 +4,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   background: var(--surface-card, var(--surface));
   border: 1px solid var(--border-card, var(--border));
   border-radius: var(--radius);
@@ -25,37 +25,58 @@
 }
 
 .title {
-  font-family: var(--font-display);
+  /* same shape as the calendar / weather / presence titles; colour comes
+     from the global .card-title rule (theme or per-card title colour) */
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: calc(var(--fs-title) * var(--card-scale, 1));
   font-weight: 650;
-  font-size: calc(var(--fs-base) * var(--card-scale, 1));
 }
 
+.titleIcon {
+  flex: 0 0 auto;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.titleText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* time window: one quiet segmented control, like the other tiles' tools */
 .seg {
   display: flex;
-  gap: 4px;
   flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2-card, var(--surface-2));
 }
 
 .segBtn {
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: none;
+  border-radius: calc(var(--radius-sm) - 2px);
   background: none;
   color: var(--text-dim);
   font: inherit;
-  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
+  font-weight: 600;
   cursor: pointer;
 }
 
 .segBtn:hover:not(:disabled) {
   color: var(--text);
-  border-color: var(--text-3);
 }
 
 .segActive {
   background: var(--accent-dim);
-  border-color: var(--accent);
   color: var(--accent);
 }
 
@@ -76,7 +97,7 @@
 
 .table {
   border-collapse: separate;
-  border-spacing: 3px;
+  border-spacing: 4px;
   width: 100%;
 }
 
@@ -85,10 +106,23 @@
 .appHead,
 .liveHead {
   font-weight: 600;
-  color: var(--text-dim);
-  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
   white-space: nowrap;
   background: var(--surface-card, var(--surface));
+}
+
+/* column labels: the small caps-style labels used for secondary text */
+.corner,
+.appHead,
+.liveHead {
+  color: var(--text-3);
+  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.devHead {
+  color: var(--text);
+  font-size: calc(var(--fs-sm) * var(--card-scale, 1));
 }
 
 .corner,
@@ -151,6 +185,10 @@
   color: var(--accent);
 }
 
+.trophy {
+  margin-right: 4px;
+}
+
 .cell {
   padding: 0;
   border-radius: var(--radius-sm);
@@ -164,7 +202,7 @@
 
 .cellBtn {
   width: 100%;
-  min-height: 34px;
+  min-height: 36px;
   padding: 2px 6px;
   border: 2px solid transparent;
   border-radius: var(--radius-sm);
@@ -205,8 +243,31 @@
   border-style: dashed;
 }
 
+/* inline MDI icon: text-sized, follows the text colour */
+.svg {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+  flex: 0 0 auto;
+}
+
 .icon {
-  margin-right: 4px;
+  margin-right: 5px;
+}
+
+.blocked .icon,
+.rowBlocked .devBtn .icon {
+  color: var(--red);
+}
+
+.kindIcon {
+  color: var(--text-3);
+}
+
+/* empty cells: a faint dash instead of a value */
+.zero .cellBtn {
+  color: var(--text-3);
 }
 
 .stale {
@@ -324,7 +385,7 @@
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--green);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--green) 18%, transparent);
   color: var(--text);
   font: inherit;
@@ -379,21 +440,51 @@
   color: #fff;
 }
 
-/* ---------- second section: servers & network gear (view only) ---------- */
+/* ---------- second section: servers, network gear & media ---------- */
+
+/* the blank space that separates the family rows from the second section */
+.gapRow td {
+  height: 1.25rem;
+  padding: 0;
+}
 
 .sectionRow th {
-  text-align: left;
-  padding: 12px 4px 4px;
-  font-weight: 650;
-  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
-  color: var(--text);
-  border-top: 1px solid var(--border);
+  padding: 0 0 2px;
   background: var(--surface-card, var(--surface));
+  text-align: left;
+}
+
+/* label + a hairline running to the right edge */
+.sectionLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sectionLabel::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  margin-left: 6px;
+  background: var(--border-card, var(--border));
 }
 
 .sectionNote {
-  font-weight: 400;
-  color: var(--text-dim);
+  font-weight: 500;
+  color: var(--text-3);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.sectionNote::before {
+  content: '·';
+  margin-right: 6px;
 }
 
 .rowInfra .devBtn {
@@ -401,8 +492,8 @@
   cursor: help;
 }
 
-/* servers: blue-grey heat instead of accent, so they read as "different" */
-.rowInfra .cell {
+/* second section: blue-grey heat instead of accent, so it reads as "different" */
+.rowLower .cell {
   background: color-mix(
     in srgb,
     #6f8fb0 calc(var(--heat, 0) * 55%),
@@ -410,6 +501,19 @@
   );
 }
 
+.rowLower .day {
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, #6f8fb0 35%, transparent) var(--pct, 0%),
+    transparent var(--pct, 0%)
+  );
+}
+
 .rowInfra .cellBtn {
   cursor: default;
+}
+
+/* a blocked media cell keeps its red, over the blue-grey heat */
+.rowLower .cell.blocked {
+  background: color-mix(in srgb, var(--red) 28%, var(--surface-2-card, var(--surface-2)));
 }
