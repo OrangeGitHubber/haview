@@ -71,6 +71,13 @@ restricted to an explicit allow-list of Google account emails you configure. See
 without them the server fails closed (shows a "not configured" page) rather than running
 open.
 
+**Optional: network traffic tile.** A "Network traffic matrix" element shows which
+device uses which app (from a UniFi gateway's traffic identification) and can block an
+app, or all internet, for one device. It needs a local UniFi account, optionally a
+UniFi Network API key, and a few `UNIFI_*` env vars; see
+[docs/traffic-matrix.md](docs/traffic-matrix.md) for step-by-step setup. Without them
+everything else works and the tile just says it isn't set up.
+
 Or build from source on any Docker host:
 
 ```bash

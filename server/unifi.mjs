@@ -21,7 +21,9 @@ import { readFileSync } from 'node:fs';
 import { getSession } from './auth.mjs';
 
 const env = process.env;
-const HOST = (env.UNIFI_HOST || '').trim().replace(/\/+$/, '');
+const RAW_HOST = (env.UNIFI_HOST || '').trim().replace(/\/+$/, '');
+// "192.168.1.1" is fine too: the console only speaks HTTPS
+const HOST = RAW_HOST && !/^https?:\/\//i.test(RAW_HOST) ? `https://${RAW_HOST}` : RAW_HOST;
 const SITE = (env.UNIFI_SITE || 'default').trim();
 const USERNAME = (env.UNIFI_USERNAME || '').trim();
 const VERIFY_TLS = /^(1|true|yes)$/i.test(env.UNIFI_VERIFY_TLS || '');
@@ -67,6 +69,30 @@ function secret(name) {
   }
 }
 
+// one-time hints in the container log for common setup mistakes
+if (HOST || USERNAME) {
+  if (!HOST || !USERNAME || !secret('UNIFI_PASSWORD')) {
+    console.warn('unifi: traffic tile is half set up; it needs UNIFI_HOST, UNIFI_USERNAME and UNIFI_PASSWORD[_FILE].');
+  }
+  if (env.UNIFI_PASSWORD_FILE && !secret('UNIFI_PASSWORD')) {
+    console.warn(`unifi: can't read UNIFI_PASSWORD_FILE (${env.UNIFI_PASSWORD_FILE}).`);
+  }
+  if (env.UNIFI_API_KEY_FILE && !secret('UNIFI_API_KEY')) {
+    console.warn(`unifi: can't read UNIFI_API_KEY_FILE (${env.UNIFI_API_KEY_FILE}); apps will show as numbers.`);
+  }
+  if (RAW_HOST && RAW_HOST !== HOST) console.warn(`unifi: UNIFI_HOST has no scheme; using ${HOST}.`);
+  const allowed = String(env.ALLOWED_GOOGLE_EMAILS || '')
+    .split(',')
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+  for (const e of String(env.TRAFFIC_BLOCK_EMAILS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)) {
+    if (allowed.length && !allowed.includes(e)) {
+      console.warn(`unifi: ${e} is in TRAFFIC_BLOCK_EMAILS but not in ALLOWED_GOOGLE_EMAILS, so it can't sign in to block.`);
+    }
+  }
+  if (!env.TRAFFIC_BLOCK_EMAILS) console.warn('unifi: TRAFFIC_BLOCK_EMAILS is not set; the traffic tile is view-only.');
+}
+
 export function isUnifiConfigured() {
   return !!(HOST && USERNAME && secret('UNIFI_PASSWORD'));
 }
@@ -110,11 +136,29 @@ function rawRequest(method, path, { body, headers = {} } = {}) {
         res.on('error', reject);
       },
     );
-    req.on('timeout', () => req.destroy(new Error('UniFi request timed out')));
-    req.on('error', reject);
+    req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })));
+    req.on('error', (e) => reject(new UnifiError(explainNetworkError(e), 504)));
     if (data) req.write(data);
     req.end();
   });
+}
+
+/** Turn a socket/TLS error into a message that says what to check. */
+function explainNetworkError(e) {
+  const code = e && e.code ? String(e.code) : '';
+  const where = `UniFi at ${HOST}`;
+  const firewall =
+    "Check that this container's network may reach the UniFi console on TCP 443 " +
+    '(UniFi firewall / VLAN rules; see docs/traffic-matrix.md → Network access).';
+  if (code === 'ETIMEDOUT' || code === 'ECONNRESET') return `No answer from ${where}. ${firewall}`;
+  if (code === 'ECONNREFUSED' || code === 'EHOSTUNREACH' || code === 'ENETUNREACH') {
+    return `Can't connect to ${where} (${code}). ${firewall}`;
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return `Can't resolve the host in UNIFI_HOST (${HOST}).`;
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY/i.test(code)) {
+    return `${where} has a certificate this container doesn't trust (${code}). Unset UNIFI_VERIFY_TLS for a self-signed console.`;
+  }
+  return `Request to ${where} failed${code ? ` (${code})` : ''}.`;
 }
 
 class UnifiError extends Error {
@@ -137,8 +181,10 @@ async function login() {
       session = null;
       throw new UnifiError(
         r.status === 401 || r.status === 403
-          ? 'UniFi rejected the haview login (check UNIFI_USERNAME / password).'
-          : `UniFi login failed (${r.status}).`,
+          ? `UniFi rejected the login for "${USERNAME}". Check UNIFI_USERNAME / UNIFI_PASSWORD[_FILE], and that the account is a local account without two-factor (MFA).`
+          : r.status === 429
+            ? 'UniFi is rate-limiting logins (too many attempts). Wait a few minutes.'
+            : `UniFi login failed (${r.status}). Is UNIFI_HOST the UniFi console (e.g. https://192.168.1.1)?`,
         502,
       );
     }
@@ -213,7 +259,16 @@ async function integrationPages(kind) {
       `/proxy/network/integration/v1/${kind}?offset=${offset}&limit=200`,
       { headers: { 'X-API-Key': key } },
     );
-    if (r.status !== 200) break;
+    if (r.status !== 200) {
+      if (offset === 0) {
+        throw new Error(
+          r.status === 401 || r.status === 403
+            ? `UniFi rejected the Network API key (${r.status}); apps will show as numbers. Create a new key under UniFi Settings → Control Plane → Integrations.`
+            : `UniFi integration API returned ${r.status} for ${kind}.`,
+        );
+      }
+      break;
+    }
     const page = JSON.parse(r.text);
     const data = Array.isArray(page.data) ? page.data : [];
     out.push(...data);
@@ -238,7 +293,7 @@ function names() {
         }
         fromApiKey = true;
       } catch (e) {
-        console.warn('unifi: could not read DPI names with the API key:', e.message);
+        console.warn('unifi:', e.message);
       }
     }
     return { apps, cats, fromApiKey };

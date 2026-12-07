@@ -8,8 +8,8 @@ for that device** with a UniFi firewall policy.
 ## How it works
 
 - `server/unifi.mjs` logs in to UniFi Network with a local account and serves
-  `/unifi/traffic`, `/unifi/live` and `/unifi/block` (behind the normal
-  haview login).
+  `/unifi/status`, `/unifi/traffic`, `/unifi/live`, `/unifi/names`,
+  `/unifi/block` and `/unifi/block-device` (all behind the normal haview login).
 - One `GET /v2/api/site/<site>/traffic?start&end` call returns every device's
   per-app bytes for the window. UniFi keeps this in ~5-minute buckets, so
   "5 min" really covers the last 5–10 minutes.
@@ -56,11 +56,121 @@ UniFi reports apps as numbers. Names come from, in order:
 2. the UniFi Network integration API (`UNIFI_API_KEY[_FILE]`) when set,
 3. a small built-in list (YouTube, TikTok, Spotify, Instagram).
 
+## Setting it up
+
+The tile is optional. Without the settings below, haview works as before and
+the tile says "UniFi is not set up for haview".
+
+### 1. Requirements
+
+- A UniFi console running **UniFi Network 9 or newer** (UDM, UDM Pro/SE, UDR,
+  UCG, Cloud Key Gen2+ or a self-hosted Network app). The tile reads the v2
+  traffic API those versions have.
+- **Traffic Identification** switched on: UniFi Network → Settings →
+  Security (or Traffic & Firewall, depending on version) → *Traffic
+  Identification*. Without it the tile stays empty.
+- Zone-based firewall (Network 9+) for blocking. Viewing works without it.
+
+### 2. A local UniFi account for haview
+
+UniFi OS → **Admins & Users** → **Add Admin**:
+
+| Field | Value |
+|---|---|
+| Username | e.g. `haview_local` |
+| Restrict to local access only | **on** (no Ubiquiti cloud account) |
+| Two-factor / MFA | **off**: haview logs in without a person present |
+| Network role | **Site Admin**. *View Only* is enough if you never block (leave `TRAFFIC_BLOCK_EMAILS` unset) |
+| Protect / other apps | None |
+
+Use a long random password and give haview its own account, so it can be
+removed without touching yours.
+
+### 3. Network API key (optional, for app names)
+
+UniFi Network → **Settings → Control Plane → Integrations → Create API Key**
+(name it e.g. `haview`). Without a key the tile shows apps as numbers
+("App 4/112") plus a few built-in names, and you can rename them in the tile
+settings. With it, all ~2,000 apps get their UniFi names.
+
+### 4. Network access
+
+The haview container must reach the UniFi console on **TCP 443**. On a flat
+home network that already works. If haview runs on an isolated VLAN/zone that
+UniFi blocks from the gateway (a common hardening step), add a firewall rule
+that **allows** the haview host's IP → the console IP, TCP 443 only, and put
+it above the block rule. Symptom when this is missing: the tile and the
+container log say *"No answer from UniFi at https://… Check that this
+container's network may reach the UniFi console on TCP 443"*.
+
+Quick test from the Docker host:
+`docker exec haview node -e "require('https').get({host:'<console-ip>',rejectUnauthorized:false},r=>console.log(r.statusCode))"`
+should print a status code (e.g. 200), not hang.
+
+### 5. Store the secrets
+
+Prefer files over putting the password/key in plain env vars (they then don't
+show up in `docker inspect` or the Unraid template). Put them in the folder
+that is already mapped to `/data`:
+
+```bash
+# on the Docker host (Unraid example: appdata is mapped to /data)
+mkdir -p /mnt/user/appdata/haview/secrets && chmod 700 /mnt/user/appdata/haview/secrets
+read -rs P && printf %s "$P" > /mnt/user/appdata/haview/secrets/unifi_password
+read -rs K && printf %s "$K" > /mnt/user/appdata/haview/secrets/unifi_api_key
+chmod 600 /mnt/user/appdata/haview/secrets/*
+```
+
+(`read -rs` waits silently for you to paste, then Enter.) Inside the container
+these are `/data/secrets/unifi_password` and `/data/secrets/unifi_api_key`.
+
+### 6. Container settings
+
+**Unraid** (Docker tab → haview → Edit → *Add another Path, Port, Variable…* →
+Variable, once per row):
+
+| Key | Value |
+|---|---|
+| `UNIFI_HOST` | `https://<console-ip>` |
+| `UNIFI_USERNAME` | `haview_local` |
+| `UNIFI_PASSWORD_FILE` | `/data/secrets/unifi_password` |
+| `UNIFI_API_KEY_FILE` | `/data/secrets/unifi_api_key` |
+| `TRAFFIC_BLOCK_EMAILS` | the Google login(s) allowed to block, comma-separated |
+
+**Docker Compose**: see the commented block in
+[`deploy/docker-compose.yml`](../deploy/docker-compose.yml).
+
+`TRAFFIC_BLOCK_EMAILS` only works for logins that are **also** in
+`ALLOWED_GOOGLE_EMAILS` (they have to be able to sign in first). Everyone else
+who can sign in sees the tile read-only.
+
+### 7. Add the tile
+
+Apply/restart the container, then in haview: edit a page → **Add element** →
+**Network traffic matrix**, and pick devices/apps in its settings (gear
+badge). Tip: give it its own page with *Fit height* on.
+
+### Troubleshooting
+
+The container log (`docker logs haview`) prints a hint at startup for common
+mistakes (unreadable secret file, block email not in the allow-list, missing
+settings) and a specific message when something fails:
+
+| Message | Fix |
+|---|---|
+| *No answer from UniFi* / *Can't connect to UniFi* | Network access (step 4), or wrong `UNIFI_HOST` |
+| *Can't resolve the host in UNIFI_HOST* | Typo in the host name; use the IP |
+| *UniFi rejected the login* | Wrong username/password, or MFA is on for that account |
+| *UniFi rejected the Network API key* | Create a new key (step 3); apps show as numbers meanwhile |
+| *certificate this container doesn't trust* | Unset `UNIFI_VERIFY_TLS` (the console's certificate is self-signed) |
+| *Your login may view traffic but not block it* | Add that login to `TRAFFIC_BLOCK_EMAILS` (and `ALLOWED_GOOGLE_EMAILS`) |
+| Tile empty, no error | Traffic Identification is off, or the window is too short (try 24 h) |
+
 ## Configuration (container env)
 
 | Variable | Needed | Meaning |
 |---|---|---|
-| `UNIFI_HOST` | yes | e.g. `https://192.168.10.1` |
+| `UNIFI_HOST` | yes | the console, e.g. `https://192.168.1.1` (`https://` is added if missing) |
 | `UNIFI_USERNAME` | yes | local UniFi admin for haview (Network: Site Admin, local access only, no MFA) |
 | `UNIFI_PASSWORD` / `UNIFI_PASSWORD_FILE` | yes | its password (prefer the file) |
 | `UNIFI_API_KEY` / `UNIFI_API_KEY_FILE` | no | Network API key, for app names |
