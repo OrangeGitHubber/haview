@@ -8,10 +8,12 @@ import {
   UNIDENTIFIED_APP,
   appLabel,
   fetchLive,
+  fetchNames,
   fetchTraffic,
   fmtBytes,
   fmtRate,
   setBlock,
+  type NameList,
   type OtherRule,
   type TrafficData,
 } from './trafficApi';
@@ -58,7 +60,16 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
   const [live, setLive] = useState<Record<string, { down: number; up: number }>>({});
   const [open, setOpen] = useState<Cell | null>(null);
   const [busy, setBusy] = useState(false);
+  const [allNames, setAllNames] = useState<NameList | null>(null);
   const showLive = o.showLive !== false;
+
+  useEffect(() => {
+    fetchNames()
+      .then(setAllNames)
+      .catch(() => {
+        /* columns fall back to "App cat/id" */
+      });
+  }, []);
 
   // follow a changed default from the settings dialog
   useEffect(() => {
@@ -138,7 +149,14 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
         .map(([id]) => id);
     }
     const colInfo = cols.map((id) => {
-      const a = appById.get(id) ?? { id, cat: Math.floor(id / 65536), app: id % 65536, name: null, catName: null };
+      const cat = Math.floor(id / 65536);
+      const a = appById.get(id) ?? {
+        id,
+        cat,
+        app: id % 65536,
+        name: allNames?.apps[String(id)] ?? null,
+        catName: allNames?.cats[String(cat)] ?? null,
+      };
       return { id, label: appLabel(a, o.appLabels), catName: a.catName };
     });
 
@@ -153,7 +171,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     for (const b of data.blocks) blocked.set(`${b.mac}|${b.appId}`, b.enabled);
 
     return { rows, colInfo, cells, max, blocked };
-  }, [data, o.devices, o.deviceCount, o.apps, o.appCount, o.deviceLabels, o.appLabels, o.hideUnidentified]);
+  }, [data, allNames, o.devices, o.deviceCount, o.apps, o.appCount, o.deviceLabels, o.appLabels, o.hideUnidentified]);
 
   const toggle = async (cell: Cell, block: boolean) => {
     setBusy(true);

@@ -79,6 +79,29 @@ export async function fetchLive(): Promise<Record<string, { down: number; up: nu
   return ((await r.json()) as { rates: Record<string, { down: number; up: number }> }).rates;
 }
 
+export interface NameList {
+  apps: Record<string, string>;
+  cats: Record<string, string>;
+}
+
+let namesPromise: Promise<NameList> | null = null;
+
+/** All app/category names, fetched once per page load (they rarely change). */
+export function fetchNames(): Promise<NameList> {
+  if (!namesPromise) {
+    namesPromise = fetch('/unifi/names', { cache: 'no-store' })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(await readError(r));
+        return (await r.json()) as NameList;
+      })
+      .catch((e) => {
+        namesPromise = null; // retry next time
+        throw e;
+      });
+  }
+  return namesPromise;
+}
+
 export async function setBlock(
   mac: string,
   appId: number,

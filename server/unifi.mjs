@@ -572,6 +572,13 @@ export async function handleUnifi(req, res) {
       return;
     }
 
+    if (path === '/unifi/names' && req.method === 'GET') {
+      // full app/category name list, so quiet (no-traffic) columns still get a name
+      const nm = await names();
+      json(res, 200, { ok: true, apps: nm.apps, cats: nm.cats, fromApiKey: nm.fromApiKey });
+      return;
+    }
+
     if (path === '/unifi/live' && req.method === 'GET') {
       const online = await onlineClients();
       const rates = {};

@@ -5,7 +5,7 @@ import { TextSizeRow } from './TextSizeRow';
 import { DEFAULT_FONT_SCALE } from '../lib/fontSizePresets';
 import type { EditorProps } from './domainOptionsEditor';
 import type { TrafficMatrixOptions } from './TrafficMatrix';
-import { WINDOWS, appLabel, fetchTraffic, fmtBytes, type TrafficData } from './trafficApi';
+import { WINDOWS, appLabel, fetchNames, fetchTraffic, fmtBytes, type NameList, type TrafficData } from './trafficApi';
 import opt from '../components/options.module.css';
 import styles from './trafficMatrixOptions.module.css';
 
@@ -23,6 +23,15 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
   const [error, setError] = useState<string | null>(null);
   const [devFilter, setDevFilter] = useState('');
   const [appFilter, setAppFilter] = useState('');
+
+  const [allNames, setAllNames] = useState<NameList | null>(null);
+  useEffect(() => {
+    fetchNames()
+      .then(setAllNames)
+      .catch(() => {
+        /* numbers instead of names */
+      });
+  }, []);
 
   useEffect(() => {
     fetchTraffic(604800)
@@ -56,7 +65,17 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
         ...week.apps,
         ...apps
           .filter((id) => !week.apps.some((a) => a.id === id))
-          .map((id) => ({ id, cat: Math.floor(id / 65536), app: id % 65536, name: null, catName: null, total: 0 })),
+          .map((id) => {
+            const cat = Math.floor(id / 65536);
+            return {
+              id,
+              cat,
+              app: id % 65536,
+              name: allNames?.apps[String(id)] ?? null,
+              catName: allNames?.cats[String(cat)] ?? null,
+              total: 0,
+            };
+          }),
       ]
     : [];
 
