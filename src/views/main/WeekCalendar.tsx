@@ -5,6 +5,7 @@ import { addDays, fmtDate, fmtTime as fmtTimeInZone, startOfDay } from '../../li
 import { pageIcons } from '../../lib/icons';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useElementSize } from '../../lib/useElementSize';
+import { useTile } from '../../grid/tileContext';
 import { fontScaleOf } from '../../lib/fontSizePresets';
 import { ClampedList } from '../../components/ClampedList';
 import type { CalendarEvent } from '../../lib/types';
@@ -195,18 +196,27 @@ function agoLabel(lastFetched: number): string {
 export function WeekCalendar({ element }: ElementProps) {
   const opt = calendarOptionsOf(element);
   const scale = fontScaleOf((element.options as CalendarOptions | undefined)?.fontScale);
-  const windowDays = opt.mode === 'agenda' ? AGENDA_WINDOW_DAYS : opt.days;
+  // phones: stack the day board vertically and collapse all but today
+  const narrow = useMediaQuery('(max-width: 699px)');
+  // Tiles layout: a 2x2 tile (and a 4x2 on a phone) is too small for a day
+  // board, so it lists what's next; a 4x2 shows 3 days; full width the week.
+  // Text is a fraction of the tile unit instead of a size step.
+  const tile = useTile();
+  const mode = tile === 'l' || (tile === 'xl' && narrow) ? 'agenda' : opt.mode;
+  const days = tile === 'xl' ? Math.min(opt.days, 3) : opt.days;
+  const tileFont = tile
+    ? `calc(var(--tu) * ${(mode === 'agenda' ? 0.105 : tile === 'xl' ? 0.095 : 0.12) * scale})`
+    : undefined;
+  const windowDays = mode === 'agenda' ? AGENDA_WINDOW_DAYS : days;
   const { events, loading, error, lastFetched, refresh } = useCalendarEvents(
     windowDays,
     opt.calendars,
   );
-  // phones: stack the day board vertically and collapse all but today
-  const narrow = useMediaQuery('(max-width: 699px)');
 
   return (
     <section
       class={`${styles.week}${
-        opt.mode === 'agenda' && opt.agendaCard ? ` ${styles.weekAgendaCard}` : ''
+        mode === 'agenda' && opt.agendaCard ? ` ${styles.weekAgendaCard}` : ''
       }`}
     >
       <header class={styles.weekHeader}>
@@ -216,7 +226,10 @@ export function WeekCalendar({ element }: ElementProps) {
               <path d={pageIcons[opt.icon]} fill="currentColor" />
             </svg>
           )}
-          {opt.title}
+          {/* a tile that switched to the list says so, unless titled by hand */}
+          {mode !== opt.mode && !(element.options as CalendarOptions | undefined)?.title?.trim()
+            ? 'Upcoming'
+            : opt.title}
         </h2>
         <div class={styles.weekTools}>
           {error && lastFetched !== null && <span class={styles.offline}>offline</span>}
@@ -233,7 +246,7 @@ export function WeekCalendar({ element }: ElementProps) {
             : `Could not load calendars (${error.message}).`}{' '}
           <button onClick={refresh}>Retry</button>
         </div>
-      ) : opt.mode === 'agenda' ? (
+      ) : mode === 'agenda' ? (
         <AgendaList
           events={events}
           count={opt.count}
@@ -241,16 +254,18 @@ export function WeekCalendar({ element }: ElementProps) {
           marker={opt.marker}
           fill={opt.agendaFill}
           scale={scale}
+          tileFont={tileFont}
         />
       ) : (
         <WeekBoard
           events={events}
-          days={opt.days}
+          days={days}
           vertical={opt.vertical}
           loading={loading}
           marker={opt.marker}
           narrow={narrow}
           scale={scale}
+          tileFont={tileFont}
         />
       )}
     </section>
@@ -275,6 +290,7 @@ function WeekBoard({
   marker,
   narrow,
   scale,
+  tileFont,
 }: {
   events: CalendarEvent[];
   days: number;
@@ -283,6 +299,8 @@ function WeekBoard({
   marker: EntryMarker;
   narrow: boolean;
   scale: number;
+  /** Tiles layout: font size from the tile unit (replaces the size steps) */
+  tileFont?: string;
 }) {
   const board = buildDays(events, days);
   const stacked = vertical || narrow;
@@ -302,7 +320,7 @@ function WeekBoard({
       : gridSize.width;
   const bucket = dayBucket(perDayWidth);
   const fontPx = Math.round(DEFAULT_DAY_FONT_SIZES[bucket] * scale);
-  const dayStyle = { fontSize: `calc(${fontPx}px * var(--ui-scale, 1))` };
+  const dayStyle = { fontSize: tileFont ?? `calc(${fontPx}px * var(--ui-scale, 1))` };
 
   const dayEventItems = (day: Day) =>
     day.events.map((ev, i) => (
@@ -333,7 +351,8 @@ function WeekBoard({
             .join(' '),
         }
       : undefined
-    : { gridTemplateColumns: `repeat(${days}, minmax(158px, 1fr))` };
+    : // a tile's width is fixed, so its days share it instead of scrolling
+      { gridTemplateColumns: `repeat(${days}, minmax(${tileFont ? '0' : '158px'}, 1fr))` };
 
   return (
     <div class={stacked ? styles.weekStack : styles.weekScroll}>
@@ -395,6 +414,7 @@ function AgendaList({
   marker,
   fill,
   scale,
+  tileFont,
 }: {
   events: CalendarEvent[];
   count: number;
@@ -402,6 +422,7 @@ function AgendaList({
   marker: EntryMarker;
   fill: boolean;
   scale: number;
+  tileFont?: string;
 }) {
   const now = new Date();
   const upcoming = events.filter((ev) => ev.end > now).slice(0, count);
@@ -409,7 +430,7 @@ function AgendaList({
   const [width, setWidth] = useState(0);
   const bucket = dayBucket(width);
   const fontPx = Math.round(DEFAULT_AGENDA_FONT_SIZES[bucket] * scale);
-  const agendaStyle = { fontSize: `calc(${fontPx}px * var(--ui-scale, 1))` };
+  const agendaStyle = { fontSize: tileFont ?? `calc(${fontPx}px * var(--ui-scale, 1))` };
 
   if (loading && events.length === 0) {
     return (

@@ -28,6 +28,8 @@ import {
   type TrafficData,
 } from './trafficApi';
 import styles from './trafficMatrix.module.css';
+import { useTile } from '../grid/tileContext';
+import { useElementSize } from '../lib/useElementSize';
 import { deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
 /* MDI paths, inlined: importing them from '@mdi/js' pulls the whole 2.8 MB set into this tile */
 const mdiCancel =
@@ -128,6 +130,15 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     });
   };
   const [busy, setBusy] = useState(false);
+
+  // Tiles layout: show only the app columns that fit the tile's width, so a
+  // tile never scrolls sideways. Widths are in em of the table text (device,
+  // now and 24 h columns ~21em, each app ~5.8em).
+  const tile = useTile();
+  const { ref: cardRef, size: cardSize } = useElementSize<HTMLDivElement>();
+  const cardEl = (cardRef as { current: HTMLDivElement | null }).current;
+  const em = cardEl ? parseFloat(getComputedStyle(cardEl).fontSize) || 16 : 16;
+  const appFit = tile && cardSize.width > 0 ? Math.max(2, Math.floor((cardSize.width - 21 * em) / (5.8 * em))) : 0;
   const [allNames, setAllNames] = useState<NameList | null>(null);
   const [dayData, setDayData] = useState<TrafficData | null>(null);
   const showLive = o.showLive !== false;
@@ -272,6 +283,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
         .slice(0, Math.max(1, o.appCount ?? 8))
         .map(([id]) => id);
     }
+    if (appFit) cols = cols.slice(0, appFit);
     const colInfo = cols.map((id) => {
       const cat = Math.floor(id / 65536);
       const a = appById.get(id) ?? {
@@ -319,6 +331,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     o.deviceTypes,
     o.appLabels,
     o.hideUnidentified,
+    appFit,
   ]);
 
   const toggle = async (cell: Cell, block: boolean) => {
@@ -388,7 +401,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
   const span = 1 + (seenMode ? 1 : 0) + (showLive ? 1 : 0) + (showDay ? 1 : 0) + (view?.colInfo.length ?? 0);
 
   return (
-    <div class={styles.card} style={cardScale}>
+    <div class={styles.card} style={cardScale} ref={cardRef} data-tile={tile ?? undefined}>
       <div class={styles.head}>
         <h2 class={`${styles.title} card-title`}>
           <Ico d={mdiShieldOutline} class={styles.titleIcon} />

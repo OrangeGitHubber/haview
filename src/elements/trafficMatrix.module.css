@@ -550,3 +550,12 @@
 .seenStale {
   color: var(--yellow);
 }
+
+/* Tiles layout: a data table wants smaller type than the tile ramp gives
+   big tiles, so the tokens are re-bound here (no large-tile step) */
+.card[data-tile] {
+  --fs-2xs: calc(var(--tile-u) * 0.08);
+  --fs-xs: calc(var(--tile-u) * 0.09);
+  --fs-sm: calc(var(--tile-u) * 0.105);
+  --fs-title: calc(var(--tile-u) * 0.125);
+}
