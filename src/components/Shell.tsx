@@ -1,5 +1,6 @@
 import { settings } from '../lib/settings';
 import { currentRoute, pageOfRoute } from '../lib/router';
+import { PageHeader } from './PageHeader';
 import { haBase } from '../lib/config';
 import { minuteTick } from '../lib/clock';
 import { useIdle } from '../lib/useIdle';
@@ -33,10 +34,15 @@ export function Shell() {
   let bg: string | null = null;
   let aurora = false;
   let glass = 50;
+  let header: string | null = null;
   if (route === 'settings') {
     content = <AsyncView key="settings" load={settingsLoader} />;
   } else {
     const page = pages.find((p) => p.id === pageOfRoute(route)) ?? pages[0];
+    // optional header (Appearance → Page header); floor tabs have their own
+    const hdr = settings.value.pageHeader;
+    if (page.kind !== 'floor' && (hdr === 'all' || (hdr === 'main' && page.id === pages[0]?.id)))
+      header = page.title;
     // 'aurora' is the reserved value for the animated gradient background
     aurora = page.background === 'aurora';
     bg = aurora ? null : backgroundUrl(page.background);
@@ -98,7 +104,10 @@ export function Shell() {
       {!bg && !aurora && s.lookBg === 'photo' && <LookBackground />}
       <StatusBanner />
       <Nav />
-      <main class="shell-main">{content}</main>
+      <main class="shell-main">
+        {header && <PageHeader title={header} />}
+        {content}
+      </main>
       {nightDim && (
         <div
           class="night-overlay"

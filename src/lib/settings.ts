@@ -117,6 +117,10 @@ export interface AppSettings {
   /** entity cards tint by state (amber on, green locked, red open...):
       'soft' a light wash, 'strong' a bolder one with a glowing icon */
   stateCards: 'off' | 'soft' | 'strong';
+  /** sidebar (original) or a floating dock at the bottom of the screen */
+  navStyle: 'sidebar' | 'dock';
+  /** greeting, big clock, date, weather and house status above grid pages */
+  pageHeader: 'off' | 'main' | 'all';
   /** card surface style: 'solid' flat panels, or 'glass' frosted translucent
       cards that blur the background. backdrop-blur is GPU work, so it defaults
       to 'solid' and is opt-in (fine on the wall TV, heavy on a Raspberry Pi) */
@@ -242,6 +246,8 @@ function defaults(): AppSettings {
     lookPhotos: {},
     entityNames: {},
     stateCards: 'soft',
+    navStyle: 'sidebar',
+    pageHeader: 'off',
     cardStyle: 'solid',
     glassBlur: 60,
     showTitles: true,
@@ -491,6 +497,8 @@ function normalize(raw: unknown): AppSettings {
     lookPhotos: normalizeLookPhotos(r.lookPhotos),
     entityNames: normalizeEntityNames(r.entityNames),
     stateCards: r.stateCards === 'off' || r.stateCards === 'strong' ? r.stateCards : 'soft',
+    navStyle: r.navStyle === 'dock' ? 'dock' : 'sidebar',
+    pageHeader: r.pageHeader === 'main' || r.pageHeader === 'all' ? r.pageHeader : 'off',
     cardStyle: r.cardStyle === 'glass' ? 'glass' : 'solid',
     glassBlur:
       typeof r.glassBlur === 'number' && Number.isFinite(r.glassBlur)
@@ -922,6 +930,8 @@ settings.subscribe((s) => {
   if (s.lookBg === 'photo') root.dataset.lookBg = 'photo';
   else delete root.dataset.lookBg;
   root.dataset.stateCards = s.stateCards;
+  if (s.navStyle === 'dock') root.dataset.nav = 'dock';
+  else delete root.dataset.nav;
   document.documentElement.style.setProperty('--card-alpha', `${s.cardOpacity}%`);
   document.documentElement.style.setProperty('--nav-width', `${s.navWidth}px`);
   document.documentElement.style.setProperty('--ui-scale', String(s.uiScale / 100));

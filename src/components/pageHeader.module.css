@@ -1,0 +1,134 @@
+/* Page header (Settings → Appearance → Page header). Sized in rem so it
+   follows Display scale like the tiles. */
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+  padding: 0 2px;
+}
+
+.left {
+  min-width: 0;
+}
+
+.greet {
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+  font-weight: 500;
+}
+
+.title {
+  margin: 2px 0 0;
+  font-size: 2.3rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: 999px;
+  background: var(--surface-2-card, var(--surface-2));
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chipIcon {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.warm {
+  color: var(--tone-on, var(--accent));
+  background: color-mix(in srgb, var(--tone-on, var(--accent)) 16%, transparent);
+  border-color: color-mix(in srgb, var(--tone-on, var(--accent)) 30%, transparent);
+}
+
+.warn {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+  border-color: color-mix(in srgb, var(--red) 30%, transparent);
+}
+
+.ok {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+  border-color: color-mix(in srgb, var(--green) 26%, transparent);
+}
+
+.wx {
+  display: inline-grid;
+}
+
+.wx svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.right {
+  margin-left: auto;
+  text-align: right;
+}
+
+.time {
+  font-size: 3.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.time small {
+  margin-left: 4px;
+  font-size: 0.32em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-dim);
+}
+
+.date {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+/* phones: smaller, and the clock sits under the title */
+@media (max-width: 767px) {
+  .title {
+    font-size: 1.7rem;
+  }
+
+  .time {
+    font-size: 2.4rem;
+  }
+
+  .right {
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .date {
+    justify-content: flex-start;
+  }
+}

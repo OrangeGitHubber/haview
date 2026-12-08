@@ -181,7 +181,7 @@ export function LookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
       </Row>
       <Row
         label="State colours"
-        hint="Cards tint by state: amber on, green locked, red open, orange heating, blue cooling, purple playing, yellow motion"
+        hint="Cards tint by state: accent colour on, green locked, red open, orange heating, blue cooling, purple playing, yellow motion"
       >
         <div class={styles.modeRow}>
           {(
@@ -195,6 +195,43 @@ export function LookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
               key={v}
               class={`${styles.modeBtn}${s.stateCards === v ? ` ${styles.modeActive}` : ''}`}
               onClick={() => updateSettings({ stateCards: v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Row>
+      <Row label="Navigation" hint="Sidebar on the left, or a floating dock at the bottom of the screen">
+        <div class={styles.modeRow}>
+          {(
+            [
+              ['sidebar', 'Sidebar'],
+              ['dock', 'Floating dock'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              class={`${styles.modeBtn}${s.navStyle === v ? ` ${styles.modeActive}` : ''}`}
+              onClick={() => updateSettings({ navStyle: v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Row>
+      <Row label="Page header" hint="Greeting, big clock, date, weather and house status (lights on, locks, open doors) above the page">
+        <div class={styles.modeRow}>
+          {(
+            [
+              ['off', 'Off'],
+              ['main', 'Main page'],
+              ['all', 'All pages'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              class={`${styles.modeBtn}${s.pageHeader === v ? ` ${styles.modeActive}` : ''}`}
+              onClick={() => updateSettings({ pageHeader: v })}
             >
               {label}
             </button>

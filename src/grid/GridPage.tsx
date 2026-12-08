@@ -132,7 +132,9 @@ export default function GridPage({
       const r = el.getBoundingClientRect();
       setWidth(r.width);
       // space from the grid's top to the bottom of the viewport (for fit mode)
-      setAvailH(Math.max(window.innerHeight - r.top - 16, 120));
+      // (the floating dock covers the bottom ~5.5rem)
+      const dock = document.documentElement.dataset.nav === 'dock' ? 88 : 0;
+      setAvailH(Math.max(window.innerHeight - r.top - 16 - dock, 120));
     };
     measure();
     const ro = new ResizeObserver(measure);
