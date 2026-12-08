@@ -13,6 +13,7 @@ import { Screensaver } from './Screensaver';
 import { IdleDebugOverlay } from './IdleDebugOverlay';
 import { ToastHost } from './Toast';
 import { KeyboardHost } from './OnScreenKeyboard';
+import { LookBackground } from './LookBackground';
 
 const gridPageLoader = () => import('../grid/GridPage');
 const floorPageLoader = () => import('../views/floor/FloorPage');
@@ -90,6 +91,8 @@ export function Shell() {
         />
       )}
       {aurora && <div class="page-aurora" aria-hidden="true" />}
+      {/* a page's own background wins; otherwise the look's photo/sky */}
+      {!bg && !aurora && s.lookBg === 'photo' && <LookBackground />}
       <StatusBanner />
       <Nav />
       <main class="shell-main">{content}</main>

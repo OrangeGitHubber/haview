@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import { applyTheme, applyColorMode } from './themes';
+import { isLookId, normalizeLookPhotos, type LookId, type LookPhotos } from './looks';
 import type { GridElement, GridRect, TileSize } from '../grid/types';
 import { GRID_COLS } from '../grid/types';
 import { findFreeSlot } from '../grid/layout';
@@ -87,6 +88,17 @@ export interface AppSettings {
   colorMode: 'auto' | 'dark' | 'light';
   /** card/container background opacity in percent (30–100) */
   cardOpacity: number;
+  /** look preset (src/lib/looks.ts); 'classic' = the original orange look */
+  look: LookId;
+  /** page background when a page has none of its own: plain colour, or a
+      photo (or built-in sky) that follows HA's sun phase */
+  lookBg: 'flat' | 'photo';
+  /** background blur: 'off' shows the sharp photo, 'bg' the copy blurred at
+      upload time (no blur work on the device). Live frosted cards are
+      cardStyle 'glass' on top of this */
+  lookBlur: 'off' | 'bg';
+  /** uploaded photos per sun phase, served from /config/media */
+  lookPhotos: LookPhotos;
   /** card surface style: 'solid' flat panels, or 'glass' frosted translucent
       cards that blur the background. backdrop-blur is GPU work, so it defaults
       to 'solid' and is opt-in (fine on the wall TV, heavy on a Raspberry Pi) */
@@ -206,6 +218,10 @@ function defaults(): AppSettings {
     accentColor: '',
     colorMode: 'auto',
     cardOpacity: 100,
+    look: 'classic',
+    lookBg: 'flat',
+    lookBlur: 'bg',
+    lookPhotos: {},
     cardStyle: 'solid',
     glassBlur: 60,
     showTitles: true,
@@ -429,6 +445,10 @@ function normalize(raw: unknown): AppSettings {
       typeof r.cardOpacity === 'number' && Number.isFinite(r.cardOpacity)
         ? Math.min(Math.max(Math.round(r.cardOpacity), 0), 100)
         : base.cardOpacity,
+    look: isLookId(r.look) ? r.look : base.look,
+    lookBg: r.lookBg === 'photo' ? 'photo' : 'flat',
+    lookBlur: r.lookBlur === 'off' ? 'off' : 'bg',
+    lookPhotos: normalizeLookPhotos(r.lookPhotos),
     cardStyle: r.cardStyle === 'glass' ? 'glass' : 'solid',
     glassBlur:
       typeof r.glassBlur === 'number' && Number.isFinite(r.glassBlur)
@@ -847,6 +867,18 @@ settings.subscribe((s) => {
 settings.subscribe((s) => {
   applyTheme(s.theme);
   applyColorMode(s.colorMode);
+  // look presets (theme.css): Classic sets nothing extra while its background
+  // is flat, so it stays exactly the original look. Other presets bring their
+  // own accent, so the accent family (data-theme) only applies to Classic;
+  // a custom accent colour still overrides either.
+  const root = document.documentElement;
+  if (s.look === 'classic') delete root.dataset.look;
+  else {
+    root.dataset.look = s.look;
+    delete root.dataset.theme;
+  }
+  if (s.lookBg === 'photo') root.dataset.lookBg = 'photo';
+  else delete root.dataset.lookBg;
   document.documentElement.style.setProperty('--card-alpha', `${s.cardOpacity}%`);
   document.documentElement.style.setProperty('--nav-width', `${s.navWidth}px`);
   document.documentElement.style.setProperty('--ui-scale', String(s.uiScale / 100));

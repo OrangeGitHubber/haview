@@ -54,9 +54,9 @@
 
   /* card surfaces honor the global card-opacity setting (--card-alpha is
      written to <html> at runtime); nav, modals and settings stay opaque */
-  --surface-card: color-mix(in srgb, var(--surface) var(--card-alpha, 100%), transparent);
-  --surface-2-card: color-mix(in srgb, var(--surface-2) var(--card-alpha, 100%), transparent);
-  --border-card: color-mix(in srgb, var(--border) var(--card-alpha, 100%), transparent);
+  --surface-card: color-mix(in srgb, var(--card-base, var(--surface)) calc(var(--card-alpha, 100%) * var(--card-fill, 1)), transparent);
+  --surface-2-card: color-mix(in srgb, var(--card-base-2, var(--surface-2)) calc(var(--card-alpha, 100%) * var(--card-fill-2, 1)), transparent);
+  --border-card: color-mix(in srgb, var(--card-edge, var(--border)) calc(var(--card-alpha, 100%) * var(--card-edge-fill, 1)), transparent);
 }
 
 /*
@@ -69,9 +69,9 @@
  * and a fully-transparent (opacity 0) card drops the blur inline (GridPage).
  */
 :root[data-card-style='glass'] {
-  --surface-card: color-mix(in srgb, var(--surface) calc(var(--card-alpha, 100%) * var(--glass-fill, 0.6)), transparent);
-  --surface-2-card: color-mix(in srgb, var(--surface-2) calc(var(--card-alpha, 100%) * var(--glass-fill, 0.6)), transparent);
-  --border-card: color-mix(in srgb, #ffffff calc(var(--card-alpha, 100%) * 0.5), transparent);
+  --surface-card: color-mix(in srgb, var(--card-base, var(--surface)) calc(var(--card-alpha, 100%) * var(--card-glass-fill, var(--glass-fill, 0.6))), transparent);
+  --surface-2-card: color-mix(in srgb, var(--card-base-2, var(--surface-2)) calc(var(--card-alpha, 100%) * var(--card-glass-fill-2, var(--glass-fill, 0.6))), transparent);
+  --border-card: color-mix(in srgb, var(--card-edge, #ffffff) calc(var(--card-alpha, 100%) * var(--card-edge-glass-fill, 0.5)), transparent);
   --card-blur: blur(var(--glass-blur, 16px)) saturate(1.25);
   --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
@@ -199,4 +199,136 @@
 :root[data-mode='light'][data-theme='white'] {
   --accent: #3a3a3c;
   --accent-dim: rgba(58, 58, 60, 0.12);
+}
+
+/*
+ * Look presets (Settings → Appearance → Look; src/lib/looks.ts). Classic has
+ * no block while its background is flat, so it stays the original look.
+ * html:root beats the light/dark blocks above, so a preset brings its own
+ * mode. Cards are translucent with a light top rim; --card-alpha (Card
+ * opacity) still scales them. Live blur is the separate glass card style.
+ */
+
+/* Classic over a photo: the same warm palette, as glass */
+html:root[data-look-bg='photo']:not([data-look]) {
+  /* inner boxes (forecast days, buttons) see through too, like the cards */
+  --surface-2: rgba(255, 240, 225, 0.08);
+  --card-base: rgb(32 27 24);
+  --card-fill: 0.55;
+  --card-glass-fill: 0.55;
+  --card-base-2: rgb(255 240 225);
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: rgb(255 235 215);
+  --card-edge-fill: 0.15;
+  --card-edge-glass-fill: 0.15;
+  --shadow-card: inset 0 1px 0 rgba(255, 235, 215, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+html:root[data-look='midnight'] {
+  --card-base: rgb(22 28 42);
+  --card-fill: 0.52;
+  --card-glass-fill: 0.52;
+  --card-base-2: #ffffff;
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: #ffffff;
+  --card-edge-fill: 0.14;
+  --card-edge-glass-fill: 0.14;
+  color-scheme: dark;
+  --bg: #0c1220;
+  --surface: #161d2c;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --border: #2b3446;
+  --text: #f4f7fb;
+  --text-dim: #c3cad6;
+  --text-3: #8f99ab;
+  --accent: #7cc4ff;
+  --accent-dim: rgba(124, 196, 255, 0.16);
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+html:root[data-look='dusk'] {
+  --card-base: rgb(40 26 20);
+  --card-fill: 0.5;
+  --card-glass-fill: 0.5;
+  --card-base-2: rgb(255 230 200);
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: rgb(255 220 190);
+  --card-edge-fill: 0.16;
+  --card-edge-glass-fill: 0.16;
+  color-scheme: dark;
+  --bg: #1a120d;
+  --surface: #2a1c15;
+  --surface-2: rgba(255, 230, 200, 0.08);
+  --border: #43312a;
+  --text: #fbf3ea;
+  --text-dim: #dccbb8;
+  --text-3: #a8927c;
+  --accent: #ffb36b;
+  --accent-dim: rgba(255, 179, 107, 0.16);
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 230, 210, 0.22), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+html:root[data-look='daylight'] {
+  --card-base: #ffffff;
+  --card-fill: 0.62;
+  --card-glass-fill: 0.62;
+  --card-base-2: rgb(20 40 70);
+  --card-fill-2: 0.06;
+  --card-glass-fill-2: 0.06;
+  --card-edge: #ffffff;
+  --card-edge-fill: 0.7;
+  --card-edge-glass-fill: 0.7;
+  color-scheme: light;
+  --bg: #e6ebf1;
+  --surface: #ffffff;
+  --surface-2: rgba(20, 40, 70, 0.06);
+  --border: #d3dbe5;
+  --text: #16202c;
+  --text-dim: #4b5867;
+  --text-3: #7a8696;
+  --accent: #1f7ae0;
+  --accent-dim: rgba(31, 122, 224, 0.14);
+  --on-accent: #ffffff;
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(20, 40, 70, 0.12);
+  --shadow: 0 4px 24px rgba(20, 40, 70, 0.14);
+  --shadow-sm: 0 2px 10px rgba(20, 40, 70, 0.08);
+}
+
+/* Classic over a photo in light mode: light glass (dark text stays legible) */
+html:root[data-look-bg='photo'][data-mode='light']:not([data-look]) {
+  --surface-2: rgba(60, 40, 20, 0.06);
+  --card-base: #ffffff;
+  --card-fill: 0.62;
+  --card-glass-fill: 0.62;
+  --card-base-2: rgb(60 40 20);
+  --card-fill-2: 0.06;
+  --card-glass-fill-2: 0.06;
+  --card-edge: #ffffff;
+  --card-edge-fill: 0.7;
+  --card-edge-glass-fill: 0.7;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(60, 40, 20, 0.12);
+}
+
+@media (prefers-color-scheme: light) {
+  html:root[data-look-bg='photo']:not([data-mode='dark']):not([data-look]) {
+    --surface-2: rgba(60, 40, 20, 0.06);
+    --card-base: #ffffff;
+    --card-fill: 0.62;
+    --card-glass-fill: 0.62;
+    --card-base-2: rgb(60 40 20);
+    --card-fill-2: 0.06;
+    --card-glass-fill-2: 0.06;
+    --card-edge: #ffffff;
+    --card-edge-fill: 0.7;
+    --card-edge-glass-fill: 0.7;
+    --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(60, 40, 20, 0.12);
+  }
 }

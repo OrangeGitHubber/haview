@@ -7,6 +7,7 @@ import { serverConfig, setupRequested } from '../../lib/config';
 import { PagesEditor } from './PagesEditor';
 import { ProfilesEditor } from './ProfilesEditor';
 import { ExportImport } from './ExportImport';
+import { LookRows } from './LookSettings';
 import styles from './settings.module.css';
 import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
 
@@ -144,29 +145,52 @@ export default function SettingsView() {
 
         {cat === 'appearance' && (
           <div class={styles.rows}>
-            <Row label="Mode">
-              <div class={styles.modeRow}>
-                {(['auto', 'dark', 'light'] as const).map((m) => (
-                  <button
-                    key={m}
-                    class={`${styles.modeBtn}${s.colorMode === m ? ` ${styles.modeActive}` : ''}`}
-                    onClick={() => updateSettings({ colorMode: m })}
-                  >
-                    {m === 'auto' ? 'Auto' : m === 'dark' ? 'Dark' : 'Light'}
-                  </button>
-                ))}
-              </div>
-            </Row>
+            <LookRows Row={Row} />
+            {s.look === 'classic' && (
+              <Row label="Mode">
+                <div class={styles.modeRow}>
+                  {(['auto', 'dark', 'light'] as const).map((m) => (
+                    <button
+                      key={m}
+                      class={`${styles.modeBtn}${s.colorMode === m ? ` ${styles.modeActive}` : ''}`}
+                      onClick={() => updateSettings({ colorMode: m })}
+                    >
+                      {m === 'auto' ? 'Auto' : m === 'dark' ? 'Dark' : 'Light'}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+            )}
             <Row label="Accent color">
               <div class={styles.swatchRow}>
+                {s.look !== 'classic' && (
+                  <button
+                    class={`${styles.swatchChip} ${styles.swatchPreset}${
+                      !s.accentColor ? ` ${styles.swatchActive}` : ''
+                    }`}
+                    onClick={() => updateSettings({ accentColor: '' })}
+                    aria-label="Accent: the look's own"
+                    aria-pressed={!s.accentColor}
+                    title="The look's own accent"
+                  />
+                )}
                 {themes.map((t) => {
-                  const active = !s.accentColor && s.theme === t.id;
+                  const active =
+                    s.look === 'classic'
+                      ? !s.accentColor && s.theme === t.id
+                      : s.accentColor.toLowerCase() === t.swatch;
                   return (
                     <button
                       key={t.id}
                       class={`${styles.swatchChip}${active ? ` ${styles.swatchActive}` : ''}`}
                       style={{ background: t.swatch }}
-                      onClick={() => updateSettings({ theme: t.id, accentColor: '' })}
+                      onClick={() =>
+                        updateSettings(
+                          s.look === 'classic'
+                            ? { theme: t.id, accentColor: '' }
+                            : { accentColor: t.swatch },
+                        )
+                      }
                       aria-label={`Accent: ${t.name}`}
                       aria-pressed={active}
                       title={t.name}
@@ -175,7 +199,9 @@ export default function SettingsView() {
                 })}
                 <label
                   class={`${styles.swatchChip} ${styles.swatchCustom}${
-                    s.accentColor ? ` ${styles.swatchActive}` : ''
+                    s.accentColor && !themes.some((t) => t.swatch === s.accentColor.toLowerCase())
+                      ? ` ${styles.swatchActive}`
+                      : ''
                   }`}
                   style={s.accentColor ? { background: s.accentColor } : undefined}
                   title="Custom color"
@@ -216,7 +242,7 @@ export default function SettingsView() {
                   class={`${styles.modeBtn}${!s.titleColor ? ` ${styles.modeActive}` : ''}`}
                   onClick={() => updateSettings({ titleColor: '' })}
                 >
-                  Accent
+                  {s.look === 'classic' ? 'Accent' : 'Look'}
                 </button>
               </div>
             </Row>
@@ -231,24 +257,6 @@ export default function SettingsView() {
                   updateSettings({ cardOpacity: Number((e.target as HTMLInputElement).value) })
                 }
               />
-            </Row>
-            <Row label="Card style" hint="Glass frosts cards over the background (uses the GPU)">
-              <div class={styles.modeRow}>
-                {(
-                  [
-                    ['solid', 'Solid'],
-                    ['glass', 'Glass'],
-                  ] as const
-                ).map(([v, label]) => (
-                  <button
-                    key={v}
-                    class={`${styles.modeBtn}${s.cardStyle === v ? ` ${styles.modeActive}` : ''}`}
-                    onClick={() => updateSettings({ cardStyle: v })}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
             </Row>
             {s.cardStyle === 'glass' && (
               <Row

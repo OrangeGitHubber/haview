@@ -253,7 +253,7 @@ video {
   border: none;
   cursor: pointer;
   background: var(--accent);
-  color: #1d1206;
+  color: var(--on-accent, #1d1206);
 }
 
 /* ---------- card titles ---------- */
@@ -576,7 +576,7 @@ video {
   border: none;
   border-radius: var(--radius-sm);
   background: var(--accent);
-  color: #1d1206;
+  color: var(--on-accent, #1d1206);
   font-weight: 650;
   cursor: pointer;
 }
@@ -613,4 +613,83 @@ video {
   background: var(--surface-2);
   padding: 1px 5px;
   border-radius: 4px;
+}
+
+/* ---------- look background (Appearance → Background: Photo) ---------- */
+
+/* No CSS blur here on purpose: photos are blurred once at upload time, so a
+   Raspberry Pi only ever paints a still image. */
+.look-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.look-bg-layer {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+
+.look-bg-layer[data-fade] {
+  animation: look-fade 2.4s ease both;
+}
+
+@keyframes look-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* built-in skies for phases without a photo */
+.look-sky-day {
+  background-image: linear-gradient(180deg, #4f9be0 0%, #a9d3f2 52%, #f1e3cc 74%, #7b8a5e 100%);
+}
+
+.look-sky-blue {
+  background-image: linear-gradient(180deg, #0b2456 0%, #23559c 42%, #5fa8d8 68%, #b9d9e6 78%, #1d2433 100%);
+}
+
+.look-sky-night {
+  background-image:
+    radial-gradient(ellipse at 75% 18%, #24345a 0%, transparent 40%),
+    linear-gradient(180deg, #03060e 0%, #0a1328 62%, #16223d 78%, #0b0e14 100%);
+}
+
+/* the preset's tint over the picture, so cards and text stay legible */
+.look-bg-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 8, 5, 0.3), rgba(8, 5, 3, 0.48));
+}
+
+:root[data-look='midnight'] .look-bg-shade {
+  background: rgba(4, 8, 16, 0.34);
+}
+
+:root[data-look='dusk'] .look-bg-shade {
+  background: linear-gradient(180deg, rgba(40, 15, 5, 0.28), rgba(10, 5, 2, 0.42));
+}
+
+:root[data-look='daylight'] .look-bg-shade,
+:root[data-mode='light']:not([data-look]) .look-bg-shade {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-mode='dark']):not([data-look]) .look-bg-shade {
+    background: rgba(255, 255, 255, 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .look-bg-layer[data-fade] {
+    animation: none;
+  }
 }

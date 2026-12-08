@@ -7,6 +7,7 @@ import {
   writeProfile,
   deleteProfile,
 } from './config-store.mjs';
+import { handleMedia } from './media.mjs';
 
 function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -31,6 +32,11 @@ function readJson(req) {
 /** /config/* API. Currently just the shared HA connection (profiles in C3). */
 export async function handleConfig(req, res) {
   const url = (req.url || '').split('?')[0];
+
+  if (url === '/config/media' || url.startsWith('/config/media/')) {
+    await handleMedia(req, res, url);
+    return;
+  }
 
   if (url === '/config/connection') {
     if (req.method === 'GET') {
