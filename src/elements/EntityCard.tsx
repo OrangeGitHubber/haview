@@ -142,6 +142,76 @@ function stateText(entity: HassEntity): string {
   return cap(state.replace(/_/g, ' '));
 }
 
+/** binary_sensor classes where "on" is something to look at (red) */
+const ALERT_DC = new Set([
+  'door',
+  'window',
+  'garage_door',
+  'opening',
+  'lock',
+  'moisture',
+  'smoke',
+  'gas',
+  'carbon_monoxide',
+  'problem',
+  'safety',
+  'tamper',
+  'vibration',
+  'battery',
+]);
+const MOTION_DC = new Set(['motion', 'occupancy', 'presence', 'sound']);
+
+export type StateTone = 'on' | 'safe' | 'alert' | 'heat' | 'cool' | 'media' | 'motion';
+
+/**
+ * Which state colour a card takes (null = none): amber for lights and
+ * switches that are on, green locked, red open or unlocked, orange heating,
+ * blue cooling, purple media playing, yellow motion.
+ */
+export function stateTone(entity: HassEntity): StateTone | null {
+  const { state } = entity;
+  if (state === 'unavailable' || state === 'unknown') return null;
+  const domain = entity.entity_id.split('.')[0];
+  const dc = entity.attributes.device_class;
+  switch (domain) {
+    case 'light':
+    case 'switch':
+    case 'input_boolean':
+    case 'fan':
+    case 'siren':
+      return state === 'on' ? 'on' : null;
+    case 'lock':
+      return state === 'locked' ? 'safe' : state === 'locking' ? null : 'alert';
+    case 'binary_sensor':
+      if (state !== 'on') return null;
+      if (typeof dc === 'string' && ALERT_DC.has(dc)) return 'alert';
+      if (typeof dc === 'string' && MOTION_DC.has(dc)) return 'motion';
+      // classes where "on" is routine (connected, plugged in, running...)
+      // stay plain; a sensor without a class tints like a switch
+      return dc ? null : 'on';
+    case 'cover': {
+      if (state !== 'open' && state !== 'opening') return null;
+      // an open garage or door is worth noticing; open blinds are just on
+      return dc === 'garage' || dc === 'garage_door' || dc === 'door' || dc === 'gate'
+        ? 'alert'
+        : 'on';
+    }
+    case 'climate': {
+      const act = entity.attributes.hvac_action;
+      if (act === 'heating' || act === 'preheating') return 'heat';
+      if (act === 'cooling') return 'cool';
+      if (typeof act === 'string') return null;
+      return state === 'heat' ? 'heat' : state === 'cool' ? 'cool' : null;
+    }
+    case 'media_player':
+      return state === 'playing' ? 'media' : null;
+    case 'alarm_control_panel':
+      return state === 'triggered' ? 'alert' : state.startsWith('armed') ? 'safe' : null;
+    default:
+      return null;
+  }
+}
+
 export default function EntityCard({ element }: ElementProps) {
   const rawId = element.options?.entityId;
   const entityId = typeof rawId === 'string' ? rawId : '';
@@ -228,6 +298,23 @@ export default function EntityCard({ element }: ElementProps) {
     }
   }
 
+  const tone = stateTone(entity);
+  // dimmable light: a bar along the bottom shows the brightness
+  const bri = entity.attributes.brightness;
+  const briPct =
+    domain === 'light' && isOn && typeof bri === 'number'
+      ? Math.max(2, Math.round((bri / 255) * 100))
+      : null;
+  // a coloured light tints its card with its own colour
+  const rgb = entity.attributes.rgb_color;
+  const toneColor =
+    domain === 'light' && isOn && Array.isArray(rgb) && rgb.length >= 3
+      ? `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
+      : tone
+        ? `var(--tone-${tone})`
+        : undefined;
+  const cardStyle = toneColor ? { ...cardScale, '--tone': toneColor } : cardScale;
+
   const cls = [
     styles.card,
     onTap ? styles.tappable : '',
@@ -292,7 +379,8 @@ export default function EntityCard({ element }: ElementProps) {
     <>
     <div
       class={cls}
-      style={cardScale}
+      style={cardStyle}
+      data-tone={tone ?? undefined}
       onClick={onTap ?? undefined}
       role={onTap ? 'button' : undefined}
       aria-label={name}
@@ -309,6 +397,10 @@ export default function EntityCard({ element }: ElementProps) {
           />
           <span class={styles.state}>{mainText}</span>
           {stateWord && !mainText && <span class={styles.stateWord}>{stateWord}</span>}
+          {stateWord && !mainText && (
+            // with state colours on, small cards say the state too
+            <span class={`${styles.state} ${styles.toneWord}`}>{stateWord}</span>
+          )}
           {hasDetails && domain !== 'climate' && domain !== 'media_player' && (
             <button
               class={styles.chevron}
@@ -346,6 +438,11 @@ export default function EntityCard({ element }: ElementProps) {
           )}
         </div>
       </div>
+      {briPct !== null && (
+        <span class={styles.briBar} aria-hidden="true">
+          <span style={{ width: `${briPct}%` }} />
+        </span>
+      )}
     </div>
     {/* outside the card div: its clicks must not bubble into onTap */}
     {details && <EntityDetailsModal entityId={entityId} onClose={() => setDetails(false)} />}

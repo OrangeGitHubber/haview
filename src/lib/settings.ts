@@ -99,6 +99,9 @@ export interface AppSettings {
   lookBlur: 'off' | 'bg';
   /** uploaded photos per sun phase, served from /config/media */
   lookPhotos: LookPhotos;
+  /** entity cards tint by state (amber on, green locked, red open...):
+      'soft' a light wash, 'strong' a bolder one with a glowing icon */
+  stateCards: 'off' | 'soft' | 'strong';
   /** card surface style: 'solid' flat panels, or 'glass' frosted translucent
       cards that blur the background. backdrop-blur is GPU work, so it defaults
       to 'solid' and is opt-in (fine on the wall TV, heavy on a Raspberry Pi) */
@@ -222,6 +225,7 @@ function defaults(): AppSettings {
     lookBg: 'flat',
     lookBlur: 'bg',
     lookPhotos: {},
+    stateCards: 'soft',
     cardStyle: 'solid',
     glassBlur: 60,
     showTitles: true,
@@ -449,6 +453,7 @@ function normalize(raw: unknown): AppSettings {
     lookBg: r.lookBg === 'photo' ? 'photo' : 'flat',
     lookBlur: r.lookBlur === 'off' ? 'off' : 'bg',
     lookPhotos: normalizeLookPhotos(r.lookPhotos),
+    stateCards: r.stateCards === 'off' || r.stateCards === 'strong' ? r.stateCards : 'soft',
     cardStyle: r.cardStyle === 'glass' ? 'glass' : 'solid',
     glassBlur:
       typeof r.glassBlur === 'number' && Number.isFinite(r.glassBlur)
@@ -879,6 +884,7 @@ settings.subscribe((s) => {
   }
   if (s.lookBg === 'photo') root.dataset.lookBg = 'photo';
   else delete root.dataset.lookBg;
+  root.dataset.stateCards = s.stateCards;
   document.documentElement.style.setProperty('--card-alpha', `${s.cardOpacity}%`);
   document.documentElement.style.setProperty('--nav-width', `${s.navWidth}px`);
   document.documentElement.style.setProperty('--ui-scale', String(s.uiScale / 100));

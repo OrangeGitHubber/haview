@@ -752,3 +752,99 @@
   min-width: 0;
   min-height: 0;
 }
+
+/* ---------- state colours (look refresh phase 2) ----------
+   A card whose entity is in an interesting state mixes its tone (--tone,
+   set inline from stateTone) into its own surface. Soft is a light wash and
+   a tinted edge; Strong is a bolder wash with a glowing icon. Off (or no
+   data-state-cards yet) leaves every card exactly as before. */
+:global(html[data-state-cards='soft']) .card[data-tone],
+:global(html[data-state-cards='strong']) .card[data-tone] {
+  position: relative;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--tone) var(--tone-wash), transparent),
+      color-mix(in srgb, var(--tone) calc(var(--tone-wash) * 0.45), transparent)
+    ),
+    var(--surface-card, var(--surface));
+  border-color: color-mix(in srgb, var(--tone) var(--tone-edge), var(--border-card, var(--border)));
+}
+
+:global(html[data-state-cards='soft']) .card[data-tone] {
+  --tone-wash: 16%;
+  --tone-edge: 40%;
+}
+
+:global(html[data-state-cards='strong']) .card[data-tone] {
+  --tone-wash: 50%;
+  --tone-edge: 90%;
+  box-shadow:
+    var(--shadow-card, var(--shadow-sm)),
+    0 0 calc(var(--tu, 8rem) * 0.12) color-mix(in srgb, var(--tone) 35%, transparent);
+}
+
+:global(html[data-state-cards='soft']) .card[data-tone] .glyph,
+:global(html[data-state-cards='strong']) .card[data-tone] .glyph {
+  color: var(--tone);
+}
+
+:global(html[data-state-cards='strong']) .card[data-tone] .glyph {
+  /* on a strong wash the plain tone would melt into it: lean toward the text */
+  color: color-mix(in srgb, var(--tone) 70%, var(--text));
+}
+
+/* the state in words on 2x1 tiles (l/xl have .stateWord; a 1x1 has no
+   room, and Free layout cards keep their old text) */
+.toneWord {
+  display: none;
+}
+
+:global(html[data-state-cards='soft'] [data-tile='m']) .toneWord,
+:global(html[data-state-cards='soft'] [data-tile='w']) .toneWord,
+:global(html[data-state-cards='strong'] [data-tile='m']) .toneWord,
+:global(html[data-state-cards='strong'] [data-tile='w']) .toneWord {
+  display: block;
+}
+
+.alertItem .toneWord {
+  display: none !important;
+}
+
+/* 1x1 tile: the chevron moves to the top corner so the reading ("80%")
+   gets the bottom row */
+:global([data-tile='s']) .card:has(> .cardBottom .chevron) > .name {
+  padding-right: calc(var(--tu, 8rem) * 0.16);
+}
+
+:global([data-tile='s']) .card:has(> .cardBottom .chevron) {
+  position: relative;
+}
+
+:global([data-tile='s']) .cardTop > .chevron {
+  position: absolute;
+  top: calc(var(--card-pad) * 0.6);
+  right: calc(var(--card-pad) * 0.4);
+}
+
+/* brightness of a dimmable light along the card's bottom edge */
+.briBar {
+  display: none;
+}
+
+:global(html[data-state-cards='soft']) .briBar,
+:global(html[data-state-cards='strong']) .briBar {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: max(3px, calc(var(--tu, 8rem) * 0.03));
+  background: color-mix(in srgb, var(--tone, var(--tone-on)) 18%, transparent);
+}
+
+.briBar > span {
+  display: block;
+  height: 100%;
+  background: var(--tone, var(--tone-on));
+  transition: width 0.3s ease;
+}

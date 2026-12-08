@@ -179,6 +179,28 @@ export function LookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
           ))}
         </div>
       </Row>
+      <Row
+        label="State colours"
+        hint="Cards tint by state: amber on, green locked, red open, orange heating, blue cooling, purple playing, yellow motion"
+      >
+        <div class={styles.modeRow}>
+          {(
+            [
+              ['off', 'Off'],
+              ['soft', 'Soft'],
+              ['strong', 'Strong'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              class={`${styles.modeBtn}${s.stateCards === v ? ` ${styles.modeActive}` : ''}`}
+              onClick={() => updateSettings({ stateCards: v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Row>
     </>
   );
 }
