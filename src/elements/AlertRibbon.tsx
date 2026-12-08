@@ -3,6 +3,7 @@ import { useEntity } from '../lib/ha/entities';
 import EntityCard from './EntityCard';
 import { fontScaleOf } from '../lib/fontSizePresets';
 import type { ElementProps } from '../grid/elements';
+import { useTile } from '../grid/tileContext';
 import type { GridElement } from '../grid/types';
 import styles from './elements.module.css';
 
@@ -97,6 +98,8 @@ export default function AlertRibbon({ element, editing }: ElementProps) {
   const title = o.title?.trim() || 'Alerts';
   const size = alertCardSize(o);
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
+  // Tiles layout: the alert cards are sized from the tile cell (CSS), not px
+  const tile = useTile();
 
   // useEntity is a plain signal getter (not a hook), safe in a loop
   const active = items.filter((it) => {
@@ -120,7 +123,11 @@ export default function AlertRibbon({ element, editing }: ElementProps) {
   if (active.length === 0) {
     if (!editing) return null;
     return (
-      <div class={`${styles.card} ${styles.alertRibbon}`} style={cardScale}>
+      <div
+        class={`${styles.card} ${styles.alertRibbon}`}
+        style={cardScale}
+        data-tile={tile ?? undefined}
+      >
         <div class={styles.graphHead}>
           <span class={`${styles.name} card-title`}>{title}</span>
         </div>
@@ -132,7 +139,11 @@ export default function AlertRibbon({ element, editing }: ElementProps) {
   }
 
   return (
-    <div class={`${styles.card} ${styles.alertRibbon}`} style={cardScale}>
+    <div
+        class={`${styles.card} ${styles.alertRibbon}`}
+        style={cardScale}
+        data-tile={tile ?? undefined}
+      >
       <div class={styles.graphHead}>
         <span class={`${styles.name} card-title`}>{title}</span>
       </div>
@@ -148,7 +159,7 @@ export default function AlertRibbon({ element, editing }: ElementProps) {
             // it overflowed and got clipped ("severely cut off"). rem keeps the
             // card-to-content ratio constant at every display size, and is a
             // no-op on normal screens where the root font sits at its 16px min.
-            style={{ width: `${size.w / 16}rem`, height: `${size.h / 16}rem` }}
+            style={tile ? undefined : { width: `${size.w / 16}rem`, height: `${size.h / 16}rem` }}
           >
             <EntityCard pageId="" element={syntheticFor(it.entityId)} editing={false} />
           </div>

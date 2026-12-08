@@ -5,6 +5,7 @@ import { PersonCard } from '../../people/PersonCard';
 import { useElementSize } from '../../../lib/useElementSize';
 import { fontScaleOf } from '../../../lib/fontSizePresets';
 import type { ElementProps } from '../../../grid/elements';
+import { useTile } from '../../../grid/tileContext';
 import styles from './presence.module.css';
 
 /** Discrete size preset for the title/count header — see weatherBucket()
@@ -74,6 +75,18 @@ export default function PresenceWidget({ element }: ElementProps) {
   const titlePx = Math.round(DEFAULT_PRESENCE_TITLE_FONT_SIZES[bucket] * scale);
   const countPx = Math.round(DEFAULT_PRESENCE_COUNT_FONT_SIZES[bucket] * scale);
 
+  // Tiles layout: faces on m (2x1), l (2x2) and w (4x1); full cards on xl
+  const tile = useTile();
+  const faces = tile === 'm' || tile === 'l' || tile === 'w';
+  const faceRows = tile === 'l' && shown.length > 2 ? 2 : 1;
+  const faceCols = Math.max(1, Math.ceil(shown.length / faceRows));
+  // photo size as a share of one tile cell, so it fits the tile's height
+  const faceShare = tile === 'l' ? (faceRows === 2 ? 0.5 : 0.85) : tile === 'w' ? 0.5 : 0.42;
+  const titleSize = tile
+    ? `calc(var(--fs-title) * ${scale})`
+    : `calc(${titlePx}px * var(--ui-scale, 1))`;
+  const countSize = tile ? `calc(var(--fs-sm) * ${scale})` : `calc(${countPx}px * var(--ui-scale, 1))`;
+
   return (
     <div
       class={styles.card}
@@ -83,13 +96,13 @@ export default function PresenceWidget({ element }: ElementProps) {
     >
       <h2
         class={`${styles.title} card-title`}
-        style={{ fontSize: `calc(${titlePx}px * var(--ui-scale, 1))` }}
+        style={{ fontSize: titleSize }}
       >
         Family
         {shown.length > 0 && (
           <span
             class={styles.count}
-            style={{ fontSize: `calc(${countPx}px * var(--ui-scale, 1))` }}
+            style={{ fontSize: countSize }}
           >
             {home}/{shown.length} home
           </span>
@@ -104,8 +117,25 @@ export default function PresenceWidget({ element }: ElementProps) {
           </p>
           {people.length > 0 && <button onClick={() => navigate('settings')}>Open Settings</button>}
         </div>
+      ) : faces ? (
+        <div
+          class={`${styles.faces}${tile === 'w' ? ` ${styles.facesRow}` : ''}`}
+          style={{
+            gridTemplateColumns: `repeat(${faceCols}, minmax(0, 1fr))`,
+            '--face': `calc(var(--tile-cell) * ${faceShare})`,
+          }}
+        >
+          {shown.map((p) => (
+            <PersonCard
+              key={p.entity_id}
+              entity={p}
+              activityEntityId={o.activity?.[p.entity_id]}
+              variant="face"
+            />
+          ))}
+        </div>
       ) : (
-        <div class={o.horizontal ? styles.listH : styles.list}>
+        <div class={o.horizontal || tile ? styles.listH : styles.list}>
           {shown.map((p) => (
             <PersonCard
               key={p.entity_id}

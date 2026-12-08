@@ -83,7 +83,7 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/WeatherOptionsEditor'),
     defaultSize: { w: 12, h: 6 },
     minSize: { w: 8, h: 6 },
-    tiles: ['l', 'w', 'xl'],
+    tiles: ['m', 'l', 'w', 'xl'],
     defaultTile: 'xl',
   },
   alerts: {

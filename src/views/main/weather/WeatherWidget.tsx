@@ -7,6 +7,8 @@ import { fmtDate, fmtTime } from '../../../lib/datetime';
 import { fontScaleOf } from '../../../lib/fontSizePresets';
 import type { ForecastItem } from '../../../lib/ha/forecast';
 import type { ElementProps } from '../../../grid/elements';
+import { useTile } from '../../../grid/tileContext';
+import type { TileSize } from '../../../grid/types';
 import styles from './weather.module.css';
 
 const SUPPORTS_DAILY = 1;
@@ -53,6 +55,15 @@ export const DEFAULT_WEATHER_FONT_SIZES: Record<WeatherBucket, number> = {
   lg: 20,
 };
 
+/**
+ * Tiles layout: one layout per tile size instead of size buckets. The card's
+ * font is a fixed fraction of the tile unit (--tu), so every size keeps its
+ * proportions on any screen. l = current + 3 days, w = one row (current and
+ * 4 days; m is the same with 3 days, for a strip on a phone), xl = current with details, the daily row and the next hours.
+ */
+const TILE_FONT: Partial<Record<TileSize, number>> = { m: 0.085, l: 0.105, w: 0.1, xl: 0.09 };
+const TILE_DAYS: Partial<Record<TileSize, number>> = { m: 3, l: 3, w: 4 };
+
 function fmt(n: number | undefined, digits = 0): string {
   return n === undefined || n === null || isNaN(n) ? '–' : n.toFixed(digits);
 }
@@ -95,9 +106,15 @@ export default function WeatherWidget({ element }: ElementProps) {
   );
   const { ref, size } = useElementSize<HTMLDivElement>();
   const bucket = weatherBucket(size.width, size.height);
+  const tile = useTile();
+  const tileFont = tile ? TILE_FONT[tile] : undefined;
+  const scale = fontScaleOf(element.options?.fontScale);
 
-  const fontPx = Math.round(DEFAULT_WEATHER_FONT_SIZES[bucket] * fontScaleOf(element.options?.fontScale));
-  const cardStyle = { fontSize: `calc(${fontPx}px * var(--ui-scale, 1))` };
+  const fontPx = Math.round(DEFAULT_WEATHER_FONT_SIZES[bucket] * scale);
+  const cardStyle = tileFont
+    ? { fontSize: `calc(var(--tu) * ${tileFont * scale})` }
+    : { fontSize: `calc(${fontPx}px * var(--ui-scale, 1))` };
+  const days = (tile && TILE_DAYS[tile]) || forecastDays;
 
   // xs is tight enough that even the smallest readable text can't fit all
   // three sections (see the calibration notes in weather.module.css) — drop
@@ -105,11 +122,13 @@ export default function WeatherWidget({ element }: ElementProps) {
   // custom (larger) xs font size actually does have room for it.
   const rawDropHourly = element.options?.dropHourlyAtXs;
   const dropHourlyAtXs = typeof rawDropHourly === 'boolean' ? rawDropHourly : true;
-  const showHourly = bucket !== 'xs' || !dropHourlyAtXs;
+  const showHourly = tileFont ? tile === 'xl' : bucket !== 'xs' || !dropHourlyAtXs;
+  const showDetails = !tileFont || tile === 'xl';
+  const layout = tileFont ? tile! : undefined;
 
   if (!entityId) {
     return (
-      <div class={styles.card} ref={ref} data-bucket={bucket} style={cardStyle}>
+      <div class={styles.card} ref={ref} data-bucket={bucket} data-tile={layout} style={cardStyle}>
         <h2 class={`${styles.title} card-title`}>Weather</h2>
         <div class={styles.hint}>
           <p>No weather entity selected — tap this card in page edit mode to pick one.</p>
@@ -120,7 +139,7 @@ export default function WeatherWidget({ element }: ElementProps) {
 
   if (!entity) {
     return (
-      <div class={styles.card} ref={ref} data-bucket={bucket} style={cardStyle}>
+      <div class={styles.card} ref={ref} data-bucket={bucket} data-tile={layout} style={cardStyle}>
         <h2 class={`${styles.title} card-title`}>Weather</h2>
         <p class={styles.hintText}>
           Entity <code>{entityId}</code> was not found in Home Assistant.
@@ -134,7 +153,7 @@ export default function WeatherWidget({ element }: ElementProps) {
   const windUnit = (a.wind_speed_unit as string | undefined) ?? '';
 
   return (
-    <div class={styles.card} ref={ref} data-bucket={bucket} style={cardStyle}>
+    <div class={styles.card} ref={ref} data-bucket={bucket} data-tile={layout} style={cardStyle}>
       <h2 class={`${styles.title} card-title`}>Weather</h2>
 
       <div class={styles.current}>
@@ -146,39 +165,43 @@ export default function WeatherWidget({ element }: ElementProps) {
           </span>
           <span class={styles.condition}>
             {a.apparent_temperature !== undefined &&
+              tile !== 'l' &&
+              tile !== 'm' &&
               `Feels like ${fmt(a.apparent_temperature as number)}${unit} · `}
             {conditionLabel(entity.state)}
           </span>
         </div>
-        <dl class={styles.details}>
-          {a.humidity !== undefined && (
-            <div>
-              <dt>Humidity</dt>
-              <dd>{fmt(a.humidity as number)}%</dd>
-            </div>
-          )}
-          {a.wind_speed !== undefined && (
-            <div>
-              <dt>Wind</dt>
-              <dd>
-                {fmt(a.wind_speed as number)} {windUnit}
-              </dd>
-            </div>
-          )}
-          {a.pressure !== undefined && (
-            <div>
-              <dt>Pressure</dt>
-              <dd>
-                {fmt(a.pressure as number)} {(a.pressure_unit as string | undefined) ?? ''}
-              </dd>
-            </div>
-          )}
-        </dl>
+        {showDetails && (
+          <dl class={styles.details}>
+            {a.humidity !== undefined && (
+              <div>
+                <dt>Humidity</dt>
+                <dd>{fmt(a.humidity as number)}%</dd>
+              </div>
+            )}
+            {a.wind_speed !== undefined && (
+              <div>
+                <dt>Wind</dt>
+                <dd>
+                  {fmt(a.wind_speed as number)} {windUnit}
+                </dd>
+              </div>
+            )}
+            {a.pressure !== undefined && (
+              <div>
+                <dt>Pressure</dt>
+                <dd>
+                  {fmt(a.pressure as number)} {(a.pressure_unit as string | undefined) ?? ''}
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
       </div>
 
       {daily.length > 0 && (
         <div class={styles.dailyRow}>
-          {daily.slice(0, forecastDays).map((d, i) => (
+          {daily.slice(0, days).map((d, i) => (
             <div key={d.datetime} class={styles.dailyItem}>
               <span class={styles.dailyDay}>{dayLabel(d, i)}</span>
               {conditionIcon(d.condition, 26)}
@@ -198,7 +221,7 @@ export default function WeatherWidget({ element }: ElementProps) {
       {showHourly && hourly.length > 0 && (
         <div class={styles.hourlyScroll}>
           <div class={styles.hourlyRow}>
-            {hourly.slice(0, 12).map((h) => (
+            {hourly.slice(0, tile === 'xl' ? 8 : 12).map((h) => (
               <div key={h.datetime} class={styles.hourlyItem}>
                 <span class={styles.hourlyHour}>{hourLabel(h)}</span>
                 {conditionIcon(h.condition, 20)}

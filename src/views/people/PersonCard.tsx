@@ -71,6 +71,7 @@ export function PersonCard({
   geocodedEntityId,
   showAddress,
   showLastSeen,
+  variant,
 }: {
   entity: HassEntity;
   activityEntityId?: string;
@@ -78,6 +79,9 @@ export function PersonCard({
   showAddress?: boolean;
   /** show when the person's device last reported in */
   showLastSeen?: boolean;
+  /** 'face': just the photo (ringed by state), first name and state, for
+      small presence tiles */
+  variant?: 'face';
 }) {
   const name = (entity.attributes.friendly_name as string | undefined) ?? entity.entity_id;
   const avatar = usePersonAvatar(entity);
@@ -124,6 +128,40 @@ export function PersonCard({
   const lastSeen = showLastSeen
     ? agoLabel(sourceEntity?.last_updated ?? entity.last_updated, now)
     : '';
+
+  const map = mapOpen && (
+    <PersonMapModal entity={entity} address={address} onClose={() => setMapOpen(false)} />
+  );
+
+  if (variant === 'face') {
+    const ring = driving
+      ? styles.faceDriving
+      : isHome
+        ? styles.faceHome
+        : isAway
+          ? styles.faceAway
+          : styles.faceZone;
+    return (
+      <>
+        <button
+          class={`${styles.face} ${ring}`}
+          onClick={() => setMapOpen(true)}
+          aria-label={`${name}: ${driving ? 'Driving' : label}. Show on the map`}
+        >
+          {avatar ? (
+            <img class={styles.faceImg} src={avatar} alt="" />
+          ) : (
+            <span class={`${styles.faceImg} ${styles.faceInitials}`}>{initials(name)}</span>
+          )}
+          <span class={styles.faceText}>
+            <span class={styles.faceName}>{name.split(/\s+/)[0]}</span>
+            <span class={styles.faceState}>{driving ? 'Driving' : label}</span>
+          </span>
+        </button>
+        {map}
+      </>
+    );
+  }
 
   return (
     <>
@@ -180,9 +218,7 @@ export function PersonCard({
           </div>
         )}
       </div>
-      {mapOpen && (
-        <PersonMapModal entity={entity} address={address} onClose={() => setMapOpen(false)} />
-      )}
+      {map}
     </>
   );
 }

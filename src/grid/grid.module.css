@@ -892,3 +892,8 @@
   border: 2px dashed var(--accent);
   border-radius: var(--radius);
 }
+
+/* a widget that draws nothing (an alert ribbon with no alerts) leaves no hole */
+.tileItem:has(> .itemContent:empty) {
+  display: none;
+}

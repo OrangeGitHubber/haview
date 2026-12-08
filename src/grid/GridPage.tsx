@@ -23,6 +23,7 @@ import { useMediaQuery } from '../lib/useMediaQuery';
 import { GRID_COLS, type GridElement, type GridRect, type TileSize } from './types';
 import { collides, stackOrder } from './layout';
 import { TILE_GAP, nearestTile, spanOf, tileGeometry, tileOf } from './tiles';
+import { TileContext } from './tileContext';
 import opt from '../components/options.module.css';
 import styles from './grid.module.css';
 
@@ -56,6 +57,14 @@ interface TileDrag {
   before?: string | null;
   /** resize: the tile size the handle currently points at */
   size?: TileSize;
+}
+
+/**
+ * The layout a widget should draw for a tile: on a phone (2 columns) a 4x1
+ * strip is only 2 cells wide, so it gets the 2x1 layout.
+ */
+function layoutTile(size: TileSize, cols: number): TileSize {
+  return size === 'w' && cols < 4 ? 'm' : size;
 }
 
 /** Tile unit in px: 8rem, so it follows Display scale and the root font size. */
@@ -431,6 +440,7 @@ export default function GridPage({
             gridAutoRows: `${cell}px`,
             gap: `${TILE_GAP}px`,
             '--tile-u': `${type}px`,
+            '--tile-cell': `${cell}px`,
           }}
         >
           {width > 0 &&
@@ -481,11 +491,13 @@ export default function GridPage({
                   }
                   onEditInside={editInsideOf(el)}
                 >
-                  {def ? (
-                    <AsyncView load={def.load} props={{ pageId, element: el, editing }} />
-                  ) : (
-                    <UnknownCard type={el.type} />
-                  )}
+                  <TileContext.Provider value={layoutTile(size, cols)}>
+                    {def ? (
+                      <AsyncView load={def.load} props={{ pageId, element: el, editing }} />
+                    ) : (
+                      <UnknownCard type={el.type} />
+                    )}
+                  </TileContext.Provider>
                 </GridItem>
               );
             })}

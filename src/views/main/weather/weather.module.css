@@ -204,3 +204,69 @@
 .hourlyHour {
   white-space: nowrap;
 }
+
+/* ---------- Tiles layout (data-tile set only on a Tiles page) ---------- */
+
+.card[data-tile] {
+  gap: 0.6em;
+  overflow: hidden;
+}
+
+/* the days share the width, however many there are */
+.card[data-tile] .dailyRow {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.card[data-tile] .current {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.card[data-tile] .currentMain {
+  min-width: 0;
+}
+
+.card[data-tile] .condition {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* l (2x2) and w (4x1): the current weather says "weather" well enough */
+.card[data-tile='l'] .title,
+.card[data-tile='m'] .title,
+.card[data-tile='w'] .title {
+  display: none;
+}
+
+.card[data-tile='l'] .currentIcon svg {
+  width: 3.8em;
+  height: 3.8em;
+}
+
+.card[data-tile='l'] .temp {
+  font-size: 2.9em;
+}
+
+/* w (and m, a strip on a phone): one row, current on the left and the
+   days on the right */
+.card[data-tile='m'],
+.card[data-tile='w'] {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: 1.2em;
+}
+
+.card[data-tile='m'] .currentIcon svg,
+.card[data-tile='w'] .currentIcon svg {
+  width: 3em;
+  height: 3em;
+}
+
+.card[data-tile='m'] .dailyItem,
+.card[data-tile='w'] .dailyItem {
+  padding: 0.35em 2px;
+}

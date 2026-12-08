@@ -283,3 +283,94 @@
   color: var(--text-dim);
   text-align: center;
 }
+
+/* ---------- face (small presence tiles): photo ringed by state ---------- */
+
+.face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  --ring: var(--text-3);
+}
+
+.faceImg {
+  flex: 0 1 auto;
+  width: min(100%, var(--face, 3rem));
+  aspect-ratio: 1;
+  min-height: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 2px var(--surface-card, var(--surface)),
+    0 0 0 4px var(--ring);
+}
+
+.faceInitials {
+  display: grid;
+  place-items: center;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: calc(var(--face, 3rem) * 0.34);
+}
+
+.faceText {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.15;
+}
+
+.faceName,
+.faceState {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faceName {
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+
+.faceState {
+  font-size: var(--fs-2xs);
+  color: var(--ring);
+}
+
+.faceHome {
+  --ring: var(--green);
+}
+
+.faceZone {
+  --ring: var(--accent);
+}
+
+.faceDriving {
+  --ring: var(--yellow);
+}
+
+.faceAway .faceImg {
+  filter: grayscale(0.7);
+  opacity: 0.75;
+}
+
+.faceAway .faceState {
+  color: var(--text-dim);
+}
+
+/* full person cards on a large presence tile: text from the tile's type ramp */
+:global([data-tile]) .card > * {
+  font-size: calc(var(--fs-sm) * var(--card-scale, 1));
+}

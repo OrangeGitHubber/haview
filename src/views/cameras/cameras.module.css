@@ -298,3 +298,19 @@
   color: var(--yellow);
   font-size: 0.78rem;
 }
+
+/* ---------- Tiles layout ---------- */
+
+/* a 2x1 camera tile is all picture; the feed names say what it is */
+.container[data-tile='m'] .containerTitle {
+  display: none;
+}
+
+.container[data-tile] {
+  gap: calc(var(--tile-u) * 0.06);
+}
+
+.container[data-tile] .name {
+  font-size: var(--fs-xs);
+  padding: 1.6em 0.8em 0.5em;
+}
