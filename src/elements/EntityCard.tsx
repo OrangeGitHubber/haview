@@ -161,12 +161,13 @@ const ALERT_DC = new Set([
 ]);
 const MOTION_DC = new Set(['motion', 'occupancy', 'presence', 'sound']);
 
-export type StateTone = 'on' | 'safe' | 'alert' | 'heat' | 'cool' | 'media' | 'motion';
+export type StateTone = 'on' | 'off' | 'safe' | 'alert' | 'heat' | 'cool' | 'motion';
 
 /**
- * Which state colour a card takes (null = none): amber for lights and
- * switches that are on, green locked, red open or unlocked, orange heating,
- * blue cooling, purple media playing, yellow motion.
+ * Which state colour a card takes (null = none). On and off follow the
+ * look's accent (bright when on, a faint shade when off); only states with a
+ * meaning of their own get a fixed colour: green locked, red open, unlocked
+ * or a warning, orange heating, blue cooling, yellow motion.
  */
 export function stateTone(entity: HassEntity): StateTone | null {
   const { state } = entity;
@@ -179,17 +180,18 @@ export function stateTone(entity: HassEntity): StateTone | null {
     case 'input_boolean':
     case 'fan':
     case 'siren':
-      return state === 'on' ? 'on' : null;
+      return state === 'on' ? 'on' : state === 'off' ? 'off' : null;
     case 'lock':
       return state === 'locked' ? 'safe' : state === 'locking' ? null : 'alert';
     case 'binary_sensor':
+      if (state === 'off') return 'off';
       if (state !== 'on') return null;
       if (typeof dc === 'string' && ALERT_DC.has(dc)) return 'alert';
       if (typeof dc === 'string' && MOTION_DC.has(dc)) return 'motion';
-      // classes where "on" is routine (connected, plugged in, running...)
-      // stay plain; a sensor without a class tints like a switch
-      return dc ? null : 'on';
+      // routine "on" (connected, plugged in, running...) counts as on
+      return 'on';
     case 'cover': {
+      if (state === 'closed' || state === 'closing') return 'off';
       if (state !== 'open' && state !== 'opening') return null;
       // an open garage or door is worth noticing; open blinds are just on
       return dc === 'garage' || dc === 'garage_door' || dc === 'door' || dc === 'gate'
@@ -200,11 +202,11 @@ export function stateTone(entity: HassEntity): StateTone | null {
       const act = entity.attributes.hvac_action;
       if (act === 'heating' || act === 'preheating') return 'heat';
       if (act === 'cooling') return 'cool';
-      if (typeof act === 'string') return null;
-      return state === 'heat' ? 'heat' : state === 'cool' ? 'cool' : null;
+      if (typeof act === 'string') return 'off';
+      return state === 'heat' ? 'heat' : state === 'cool' ? 'cool' : 'off';
     }
     case 'media_player':
-      return state === 'playing' ? 'media' : null;
+      return state === 'playing' ? 'on' : 'off';
     case 'alarm_control_panel':
       return state === 'triggered' ? 'alert' : state.startsWith('armed') ? 'safe' : null;
     default:

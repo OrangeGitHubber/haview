@@ -775,12 +775,35 @@
   --tone-edge: 40%;
 }
 
+/* on: the accent, a step brighter and bolder than the fixed colours */
+:global(html[data-state-cards='soft']) .card[data-tone='on'] {
+  --tone-wash: 26%;
+  --tone-edge: 70%;
+}
+
+/* off: a faint shade of the accent, so the card still belongs to the look */
+:global(html[data-state-cards='soft']) .card[data-tone='off'] {
+  --tone-wash: 7%;
+  --tone-edge: 18%;
+}
+
 :global(html[data-state-cards='strong']) .card[data-tone] {
   --tone-wash: 50%;
   --tone-edge: 90%;
   box-shadow:
     var(--shadow-card, var(--shadow-sm)),
     0 0 calc(var(--tu, 8rem) * 0.12) color-mix(in srgb, var(--tone) 35%, transparent);
+}
+
+:global(html[data-state-cards='strong']) .card[data-tone='on'] {
+  --tone-wash: 55%;
+  --tone-edge: 100%;
+}
+
+:global(html[data-state-cards='strong']) .card[data-tone='off'] {
+  --tone-wash: 14%;
+  --tone-edge: 30%;
+  box-shadow: var(--shadow-card, var(--shadow-sm));
 }
 
 :global(html[data-state-cards='soft']) .card[data-tone] .glyph,
@@ -847,4 +870,12 @@
   height: 100%;
   background: var(--tone, var(--tone-on));
   transition: width 0.3s ease;
+}
+
+/* an "off" icon is the accent, faded: dimmer than "on" on light and dark
+   looks alike (last, so it beats the Strong icon rule of the same weight) */
+:global(html[data-state-cards='soft']) .card[data-tone='off'] .glyph,
+:global(html[data-state-cards='strong']) .card[data-tone='off'] .glyph {
+  color: var(--tone);
+  opacity: 0.5;
 }

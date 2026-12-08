@@ -38,13 +38,14 @@
   --yellow: #e6b84c;
   --red: #e05d5d;
   /* state colours for entity cards (phase 2); a card mixes its tone into its
-     own surface, so these work on every look, light or dark */
-  --tone-on: #f0a432;
+     own surface, so these work on every look, light or dark. On and off are
+     the look's accent (or the custom accent colour) */
+  --tone-on: var(--accent);
+  --tone-off: var(--accent);
   --tone-safe: var(--green);
   --tone-alert: var(--red);
   --tone-heat: #ee7a36;
   --tone-cool: #4b9be6;
-  --tone-media: #a07ce6;
   --tone-motion: #e2c440;
 
   --radius: 12px;
