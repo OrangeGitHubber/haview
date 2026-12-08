@@ -5,7 +5,7 @@ import type { GridElement, GridRect, TileSize } from '../grid/types';
 import { GRID_COLS } from '../grid/types';
 import { findFreeSlot } from '../grid/layout';
 
-const TILE_KEYS: TileSize[] = ['s', 'm', 'l', 'w', 'xl', 'full'];
+const TILE_KEYS: TileSize[] = ['s', 'm', 'l', 'w', 'bar', 'xl', 'full'];
 import {
   listProfiles,
   loadProfile,

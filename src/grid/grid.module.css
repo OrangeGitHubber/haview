@@ -862,7 +862,8 @@
 }
 
 .tileItem[data-tile='m'] .itemContent,
-.tileItem[data-tile='w'] .itemContent {
+.tileItem[data-tile='w'] .itemContent,
+.tileItem[data-tile='bar'] .itemContent {
   --tk: 1.06;
 }
 

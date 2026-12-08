@@ -738,8 +738,9 @@
   display: none;
 }
 
-/* xl (4x2): rows of alert cards */
-.alertRibbon[data-tile='xl'] .alertRow {
+/* xl (4x2) and full: rows of alert cards */
+.alertRibbon[data-tile='xl'] .alertRow,
+.alertRibbon[data-tile='full'] .alertRow {
   grid-auto-flow: row;
   grid-template-columns: repeat(auto-fill, minmax(calc(var(--tile-cell) * 1.3), 1fr));
   /* as many rows as needed, sharing the height (one tall row for up to 3) */

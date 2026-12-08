@@ -21,6 +21,6 @@ export interface GridElement extends GridRect {
 
 /** Fixed tile footprints for the Tiles page layout: s 1×1, m 2×1 (wide),
     l 2×2, w 4×1 (strip), xl 4×2, full = whole row × 3. */
-export type TileSize = 's' | 'm' | 'l' | 'w' | 'xl' | 'full';
+export type TileSize = 's' | 'm' | 'l' | 'w' | 'bar' | 'xl' | 'full';
 
 export const GRID_COLS = 24;

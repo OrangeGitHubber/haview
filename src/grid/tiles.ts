@@ -9,14 +9,15 @@ import { elementDefs } from './elements';
  * same proportions at any screen size instead of each widget guessing.
  */
 
-export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'xl', 'full'];
+export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'bar', 'xl', 'full'];
 
-/** [columns, rows]; 'full' spans every column (0 = all). */
+/** [columns, rows]; 'bar' and 'full' span every column (0 = all). */
 export const TILE_SPAN: Record<TileSize, [number, number]> = {
   s: [1, 1],
   m: [2, 1],
   l: [2, 2],
   w: [4, 1],
+  bar: [0, 1],
   xl: [4, 2],
   full: [0, 3],
 };
@@ -26,6 +27,7 @@ export const TILE_LABEL: Record<TileSize, string> = {
   m: 'Wide 2×1',
   l: 'Large 2×2',
   w: 'Strip 4×1',
+  bar: 'Full-width strip',
   xl: 'Extra large 4×2',
   full: 'Full width',
 };

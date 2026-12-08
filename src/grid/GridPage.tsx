@@ -61,10 +61,12 @@ interface TileDrag {
 
 /**
  * The layout a widget should draw for a tile: on a phone (2 columns) a 4x1
- * strip is only 2 cells wide, so it gets the 2x1 layout.
+ * strip is only 2 cells wide, so it gets the 2x1 layout. A full-width strip
+ * draws the 4x1 strip layout, just wider.
  */
 function layoutTile(size: TileSize, cols: number): TileSize {
-  return size === 'w' && cols < 4 ? 'm' : size;
+  const s = size === 'bar' ? 'w' : size;
+  return s === 'w' && cols < 4 ? 'm' : s;
 }
 
 /** Tile unit in px: 8rem, so it follows Display scale and the root font size. */

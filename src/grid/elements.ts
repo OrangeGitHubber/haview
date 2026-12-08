@@ -93,7 +93,7 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/AlertRibbonOptionsEditor'),
     defaultSize: { w: 24, h: 4 },
     minSize: { w: 4, h: 2 },
-    tiles: ['m', 'w', 'xl'],
+    tiles: ['m', 'w', 'bar', 'xl', 'full'],
     defaultTile: 'w',
   },
   graph: {
@@ -104,7 +104,7 @@ export const elementDefs: Record<string, ElementDef> = {
     defaultSize: { w: 8, h: 6 },
     // low floor so the compact tile layout can be made small
     minSize: { w: 3, h: 2 },
-    tiles: ['s', 'm', 'l', 'w', 'xl'],
+    tiles: ['s', 'm', 'l', 'w', 'bar', 'xl'],
     defaultTile: 'm',
   },
   presence: {
@@ -114,7 +114,7 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../views/main/presence/PresenceOptionsEditor'),
     defaultSize: { w: 12, h: 6 },
     minSize: { w: 4, h: 4 },
-    tiles: ['m', 'l', 'w', 'xl'],
+    tiles: ['m', 'l', 'w', 'bar', 'xl'],
     defaultTile: 'w',
   },
   calendar: {
