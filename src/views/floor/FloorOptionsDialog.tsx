@@ -35,6 +35,7 @@ export function FloorOptionsDialog({
   const ordered = orderedAreas(o, areas);
   const domains = o.domains ?? CARD_DOMAINS;
   const max = o.maxCards ?? DEFAULT_MAX_CARDS;
+  const style = o.style ?? 'rooms';
   const custom = (o.pinnedEntities?.length ?? 0) + (o.hiddenEntities?.length ?? 0);
 
   const move = (i: number, dir: -1 | 1) => {
@@ -65,9 +66,36 @@ export function FloorOptionsDialog({
       </header>
       <div class={opt.form}>
         <section class={opt.sec}>
+          <h3 class={opt.secTitle}>Layout</h3>
+          <div class={opt.field}>
+            <span class={opt.fieldLabel}>Areas show as</span>
+            <span class={opt.seg}>
+              {(
+                [
+                  ['rooms', 'Room cards'],
+                  ['panels', 'Panels'],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  class={`${opt.segBtn}${style === v ? ` ${opt.segActive}` : ''}`}
+                  onClick={() => set({ style: v })}
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
+          </div>
+          <p class={opt.dim}>
+            Room cards: one card per area (add a photo from the room's page); tap to open the room.
+            Panels: each area's controls right on the floor tab.
+          </p>
+        </section>
+
+        <section class={opt.sec}>
           <h3 class={opt.secTitle}>Areas</h3>
           <p class={opt.dim}>
-            Untick to hide an area's panel (it stays reachable from the line at the bottom of the
+            Untick to hide an area's card (it stays reachable from the line at the bottom of the
             page). Areas and floors themselves come from Home Assistant.
           </p>
           <ul class={styles.optList}>
@@ -103,7 +131,7 @@ export function FloorOptionsDialog({
         </section>
 
         <section class={opt.sec}>
-          <h3 class={opt.secTitle}>Cards on each area panel</h3>
+          <h3 class={opt.secTitle}>Controls in each room</h3>
           <div class={styles.domainGrid}>
             {Object.entries(DOMAIN_LABELS).map(([d, label]) => (
               <label key={d} class={styles.optLabel}>
@@ -116,30 +144,32 @@ export function FloorOptionsDialog({
               </label>
             ))}
           </div>
-          <div class={opt.field}>
-            <span class={opt.fieldLabel}>Cards per area</span>
-            <span class={opt.seg}>
-              {MAX_CHOICES.map((n) => (
-                <button
-                  key={n}
-                  class={`${opt.segBtn}${max === n ? ` ${opt.segActive}` : ''}`}
-                  onClick={() => set({ maxCards: n })}
-                >
-                  {n === 0 ? 'All' : n}
-                </button>
-              ))}
-            </span>
-          </div>
+          {style === 'panels' && (
+            <div class={opt.field}>
+              <span class={opt.fieldLabel}>Cards per panel</span>
+              <span class={opt.seg}>
+                {MAX_CHOICES.map((n) => (
+                  <button
+                    key={n}
+                    class={`${opt.segBtn}${max === n ? ` ${opt.segActive}` : ''}`}
+                    onClick={() => set({ maxCards: n })}
+                  >
+                    {n === 0 ? 'All' : n}
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
           <label class={styles.optLabel}>
             <input
               type="checkbox"
               checked={o.chips !== false}
               onChange={(e) => set({ chips: (e.target as HTMLInputElement).checked })}
             />
-            Summary in area headers (lights on, temperature, motion, open doors, locks)
+            Summary chips (lights on, temperature, motion, open doors, locks)
           </label>
           <p class={opt.dim}>
-            To pick individual devices, tap an area's name and use <strong>Choose cards</strong>.
+            To pick individual devices, open a room and use <strong>Choose cards</strong>.
             {custom > 0 && ` ${custom} device choice${custom > 1 ? 's' : ''} made so far.`}
           </p>
         </section>

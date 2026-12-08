@@ -162,8 +162,9 @@ export function areaIconNames(a: AreaInfo): string[] {
   const n = a.name.toLowerCase();
   const guess: [RegExp, string][] = [
     [/kitchen/, 'mdi:silverware-fork-knife'],
-    [/dining/, 'mdi:silverware-variant'],
     [/bath/, 'mdi:shower'],
+    [/living|lounge|family/, 'mdi:sofa'],
+    [/dining/, 'mdi:silverware-variant'],
     [/bed|room$/, 'mdi:bed'],
     [/office|study/, 'mdi:desk'],
     [/garage/, 'mdi:garage'],
@@ -171,7 +172,6 @@ export function areaIconNames(a: AreaInfo): string[] {
     [/cinema|theat|tv/, 'mdi:theater'],
     [/laundry/, 'mdi:washing-machine'],
     [/workshop|tool/, 'mdi:tools'],
-    [/living|lounge|family/, 'mdi:sofa'],
     [/foyer|entry|hall/, 'mdi:door'],
     [/passage|open space|landing|stair/, 'mdi:floor-plan'],
     [/server|rack|unraid/, 'mdi:server'],
@@ -183,4 +183,76 @@ export function areaIconNames(a: AreaInfo): string[] {
   for (const [re, icon] of guess) if (re.test(n)) names.push(icon);
   names.push('mdi:floor-plan', 'mdi:home');
   return names;
+}
+
+export interface AreaChip {
+  text: string;
+  icon: string;
+  tone?: 'warm' | 'warn';
+}
+
+export interface AreaSummary {
+  /** temperature · humidity, for the room card's summary line */
+  climate: string[];
+  /** lights on, motion, open, locks, playing */
+  chips: AreaChip[];
+  lightsOn: number;
+}
+
+/** What is going on in an area, from the states of its entities. */
+export function areaSummary(
+  ids: string[],
+  c: FloorContents,
+  state: (id: string) => { state: string; attributes: Record<string, unknown> } | undefined,
+): AreaSummary {
+  let lightsOn = 0;
+  let temp: string | null = null;
+  let hum: string | null = null;
+  let motion = false;
+  let open = 0;
+  let locks = 0;
+  let unlocked = 0;
+  let playing = 0;
+  for (const id of ids) {
+    const d = domainOf(id);
+    if (!['light', 'sensor', 'binary_sensor', 'lock', 'media_player', 'cover'].includes(d))
+      continue;
+    if (!usable(id, c)) continue;
+    const e = state(id);
+    if (!e || e.state === 'unavailable' || e.state === 'unknown') continue;
+    const dc = e.attributes.device_class;
+    if (d === 'light' && e.state === 'on') lightsOn++;
+    else if (d === 'sensor' && dc === 'temperature' && temp === null) {
+      const n = Number(e.state);
+      if (Number.isFinite(n)) temp = `${Math.round(n)}°`;
+    } else if (d === 'sensor' && dc === 'humidity' && hum === null) {
+      const n = Number(e.state);
+      if (Number.isFinite(n)) hum = `${Math.round(n)}% RH`;
+    } else if (d === 'binary_sensor' && e.state === 'on') {
+      if (dc === 'motion' || dc === 'occupancy' || dc === 'presence') motion = true;
+      else if (dc === 'door' || dc === 'window' || dc === 'garage_door' || dc === 'opening') open++;
+    } else if (d === 'cover' && (dc === 'garage' || dc === 'door') && e.state === 'open') open++;
+    else if (d === 'lock') {
+      locks++;
+      if (e.state !== 'locked') unlocked++;
+    } else if (d === 'media_player' && e.state === 'playing') playing++;
+  }
+  const chips: AreaChip[] = [];
+  if (lightsOn)
+    chips.push({
+      text: `${lightsOn} light${lightsOn > 1 ? 's' : ''} on`,
+      icon: 'mdi:lightbulb-on',
+      tone: 'warm',
+    });
+  if (motion) chips.push({ text: 'Motion', icon: 'mdi:motion-sensor', tone: 'warm' });
+  if (open) chips.push({ text: `${open} open`, icon: 'mdi:door-open', tone: 'warn' });
+  if (locks)
+    chips.push(
+      unlocked
+        ? { text: 'Unlocked', icon: 'mdi:lock-open-variant', tone: 'warn' }
+        : { text: 'Locked', icon: 'mdi:lock' },
+    );
+  if (playing) chips.push({ text: 'Playing', icon: 'mdi:play' });
+  const climate = [temp, hum].filter((x): x is string => !!x);
+  return { climate, chips, lightsOn };
 }

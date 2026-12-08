@@ -1,5 +1,5 @@
 import { settings } from '../lib/settings';
-import { currentRoute } from '../lib/router';
+import { currentRoute, pageOfRoute } from '../lib/router';
 import { haBase } from '../lib/config';
 import { minuteTick } from '../lib/clock';
 import { useIdle } from '../lib/useIdle';
@@ -36,7 +36,7 @@ export function Shell() {
   if (route === 'settings') {
     content = <AsyncView key="settings" load={settingsLoader} />;
   } else {
-    const page = pages.find((p) => p.id === route) ?? pages[0];
+    const page = pages.find((p) => p.id === pageOfRoute(route)) ?? pages[0];
     // 'aurora' is the reserved value for the animated gradient background
     aurora = page.background === 'aurora';
     bg = aurora ? null : backgroundUrl(page.background);
@@ -68,8 +68,11 @@ export function Shell() {
   const idle = useIdle(s.nightDimResume * 60_000);
   // kiosk: drift back to the primary (first) page when left elsewhere
   const primaryId = pages[0]?.id;
+  // a room opened from a floor tab (page/room) counts as elsewhere
   const onPrimary =
-    route !== 'settings' && (pages.find((p) => p.id === route) ?? pages[0])?.id === primaryId;
+    route !== 'settings' &&
+    !route.includes('/') &&
+    (pages.find((p) => p.id === route) ?? pages[0])?.id === primaryId;
   useReturnHome(onPrimary, primaryId, s.returnHomeMinutes);
   useFloorTabsSync();
   const nightIdle = inWindow && idle;

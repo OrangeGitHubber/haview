@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { settings, updateFloorOptions, type FloorOptions } from '../../lib/settings';
 import {
+  areaList,
   areasOfFloor,
   ensureFloorStructure,
   floors,
@@ -9,32 +10,41 @@ import {
   type FloorContents,
 } from '../../lib/ha/floors';
 import { useEntity } from '../../lib/ha/entities';
+import { currentRoute, navigate, subOfRoute } from '../../lib/router';
+import { deleteMedia, preparePhoto, uploadMedia } from '../../lib/lookPhotos';
 import EntityCard from '../../elements/EntityCard';
 import { MdiIcon } from '../../components/MdiIcon';
-import { Modal } from '../../components/Modal';
 import { Spinner } from '../../components/Spinner';
+import { showToast } from '../../components/Toast';
 import { GEAR_ICON } from '../../lib/icons';
 import { FloorOptionsDialog } from './FloorOptionsDialog';
 import {
   areaCards,
   areaGroups,
   areaIconNames,
-  domainOf,
+  areaSummary,
   hiddenAreas,
   orderedAreas,
   shownOnFloor,
   usable,
+  type AreaChip,
 } from './floorModel';
 import popup from '../../elements/popup.module.css';
 import styles from './floor.module.css';
 
 const CHEVRON = 'M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z';
+const BACK = 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z';
+/** room photos never fill the screen: a smaller sharp copy is enough */
+const ROOM_PHOTO_EDGE = 1280;
+
+const stateOf = (id: string) => useEntity(id).value;
 
 /**
- * A nav tab built live from one Home Assistant floor: a panel per area with
- * its devices as normal (interactive) entity cards, summary chips, and a
- * popup with everything in the area. Nothing here is stored except the
- * per-floor display options (settings.floorOptions).
+ * A nav tab built live from one Home Assistant floor. Room style (default):
+ * a 2×2 card per area (photo or accent tint, icon, climate, state chips)
+ * that opens the room's own page at #/<page>/<area_id>. Panel style: the
+ * area's cards inline. Nothing is stored except the per-floor display
+ * options and room photos (settings.floorOptions).
  */
 export default function FloorPage({ pageId }: { pageId: string }) {
   const page = settings.value.pages.find((p) => p.id === pageId);
@@ -44,14 +54,21 @@ export default function FloorPage({ pageId }: { pageId: string }) {
   const areas = areasOfFloor(floorId);
   const opts: FloorOptions = settings.value.floorOptions[floorId] ?? {};
   const { data, error } = useFloorContents(floorId);
-  const [openArea, setOpenArea] = useState<AreaInfo | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const roomId = subOfRoute(currentRoute.value);
 
   if (!page) return null;
+
+  // a room page (an unknown or deleted area falls back to the floor)
+  const room = roomId ? (areaList.value.find((a) => a.area_id === roomId) ?? null) : null;
+  if (room && data)
+    return <RoomPage area={room} floorId={floorId} pageId={pageId} opts={opts} data={data} />;
 
   const hidden = hiddenAreas(opts, areas);
   const shown = orderedAreas(opts, areas).filter((a) => !hidden.has(a.area_id));
   const hiddenList = orderedAreas(opts, areas).filter((a) => hidden.has(a.area_id));
+  const open = (a: AreaInfo) => navigate(`${pageId}/${encodeURIComponent(a.area_id)}`);
+  const rooms = opts.style !== 'panels';
 
   return (
     <div class={styles.page}>
@@ -84,16 +101,20 @@ export default function FloorPage({ pageId }: { pageId: string }) {
         </div>
       ) : (
         <>
-          <div class={styles.areas}>
-            {shown.map((a) => (
-              <AreaPanel
-                key={a.area_id}
-                area={a}
-                opts={opts}
-                data={data}
-                onOpen={() => setOpenArea(a)}
-              />
-            ))}
+          <div class={rooms ? styles.rooms : styles.areas}>
+            {shown.map((a) =>
+              rooms ? (
+                <RoomCard key={a.area_id} area={a} opts={opts} data={data} onOpen={() => open(a)} />
+              ) : (
+                <AreaPanel
+                  key={a.area_id}
+                  area={a}
+                  opts={opts}
+                  data={data}
+                  onOpen={() => open(a)}
+                />
+              ),
+            )}
           </div>
           {hiddenList.length > 0 && (
             <p class={styles.hiddenLine}>
@@ -101,7 +122,7 @@ export default function FloorPage({ pageId }: { pageId: string }) {
               {hiddenList.map((a, i) => (
                 <>
                   {i > 0 && ' · '}
-                  <button class={styles.linkBtn} onClick={() => setOpenArea(a)}>
+                  <button class={styles.linkBtn} onClick={() => open(a)}>
                     {a.name}
                   </button>
                 </>
@@ -111,16 +132,6 @@ export default function FloorPage({ pageId }: { pageId: string }) {
         </>
       )}
 
-      {openArea && data && (
-        <AreaModal
-          area={openArea}
-          floorId={floorId}
-          pageId={pageId}
-          opts={opts}
-          data={data}
-          onClose={() => setOpenArea(null)}
-        />
-      )}
       {optionsOpen && (
         <FloorOptionsDialog
           floorId={floorId}
@@ -143,6 +154,74 @@ function card(pageId: string, id: string) {
   );
 }
 
+function Chips({ chips, extra }: { chips: AreaChip[]; extra?: string[] }) {
+  const all: AreaChip[] = [...(extra ?? []).map((text) => ({ text, icon: '' })), ...chips];
+  if (!all.length) return null;
+  return (
+    <span class={styles.chips}>
+      {all.map((c) => (
+        <span
+          key={c.text}
+          class={`${styles.chip}${c.tone === 'warm' ? ` ${styles.chipWarm}` : ''}${
+            c.tone === 'warn' ? ` ${styles.chipWarn}` : ''
+          }`}
+        >
+          {c.icon && <MdiIcon names={[c.icon]} class={styles.chipIcon} />}
+          {c.text}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A 2×2 room card: photo (or accent tint), icon badge, climate, chips. */
+function RoomCard({
+  area,
+  opts,
+  data,
+  onOpen,
+}: {
+  area: AreaInfo;
+  opts: FloorOptions;
+  data: FloorContents;
+  onOpen: () => void;
+}) {
+  const ids = data.areas[area.area_id] ?? [];
+  const sum = areaSummary(ids, data, stateOf);
+  const photo = opts.areaPhotos?.[area.area_id];
+  const isDead = (id: string) => stateOf(id)?.state === 'unavailable';
+  const controls = areaCards(area.area_id, { ...opts, maxCards: 0 }, data, isDead).cards.length;
+  const line = sum.climate.length
+    ? sum.climate.join(' · ')
+    : controls
+      ? `${controls} control${controls === 1 ? '' : 's'}`
+      : 'No controls';
+  return (
+    <button
+      class={`${styles.room}${photo ? ` ${styles.roomPhoto}` : ''}${sum.lightsOn ? ` ${styles.lit}` : ''}`}
+      style={photo ? { '--room-photo': `url("${photo.src}")` } : undefined}
+      onClick={onOpen}
+      aria-label={`Open ${area.name}`}
+    >
+      {!photo && <MdiIcon names={areaIconNames(area)} class={styles.roomWatermark} />}
+      <span class={styles.roomInner}>
+        <span class={styles.roomHead}>
+          <span class={styles.roomBadge}>
+            <MdiIcon names={areaIconNames(area)} />
+          </span>
+          <span class={styles.roomSum}>{line}</span>
+        </span>
+        <span class={styles.roomName}>{area.name}</span>
+        {opts.chips !== false && sum.chips.length > 0 && (
+          <span class={styles.roomChips}>
+            <Chips chips={sum.chips} />
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
 function AreaPanel({
   area,
   opts,
@@ -154,9 +233,11 @@ function AreaPanel({
   data: FloorContents;
   onOpen: () => void;
 }) {
-  const isDead = (id: string) => useEntity(id).value?.state === 'unavailable';
+  const isDead = (id: string) => stateOf(id)?.state === 'unavailable';
   const { cards, more } = areaCards(area.area_id, opts, data, isDead);
-  const total = (data.areas[area.area_id] ?? []).filter((id) => usable(id, data)).length;
+  const ids = data.areas[area.area_id] ?? [];
+  const total = ids.filter((id) => usable(id, data)).length;
+  const sum = areaSummary(ids, data, stateOf);
 
   return (
     <section class={styles.panel}>
@@ -167,7 +248,7 @@ function AreaPanel({
           <path d={CHEVRON} fill="currentColor" />
         </svg>
       </button>
-      {opts.chips !== false && <AreaChips ids={data.areas[area.area_id] ?? []} data={data} />}
+      {opts.chips !== false && <Chips chips={sum.chips} extra={sum.climate} />}
       {cards.length > 0 ? (
         <div class={styles.cards}>
           {cards.map((id) => (
@@ -179,7 +260,7 @@ function AreaPanel({
       ) : (
         <button class={styles.emptyArea} onClick={onOpen}>
           {total > 0
-            ? `No controls here · ${total} more in the area view`
+            ? `No controls here · ${total} more in the room view`
             : 'Nothing in this area yet'}
         </button>
       )}
@@ -192,85 +273,40 @@ function AreaPanel({
   );
 }
 
-/** Small state summary for an area header. */
-function AreaChips({ ids, data }: { ids: string[]; data: FloorContents }) {
-  const chips: { text: string; tone?: 'warm' | 'warn' }[] = [];
-  let lightsOn = 0;
-  let temp: string | null = null;
-  let hum: string | null = null;
-  let motion = false;
-  let open = 0;
-  let locks = 0;
-  let unlocked = 0;
-  let playing = 0;
-  for (const id of ids) {
-    const d = domainOf(id);
-    if (!['light', 'sensor', 'binary_sensor', 'lock', 'media_player', 'cover'].includes(d))
-      continue;
-    if (!usable(id, data)) continue;
-    const e = useEntity(id).value;
-    if (!e || e.state === 'unavailable' || e.state === 'unknown') continue;
-    const dc = e.attributes.device_class;
-    if (d === 'light' && e.state === 'on') lightsOn++;
-    else if (d === 'sensor' && dc === 'temperature' && temp === null) {
-      const n = Number(e.state);
-      if (Number.isFinite(n)) temp = `${Math.round(n)}°`;
-    } else if (d === 'sensor' && dc === 'humidity' && hum === null) {
-      const n = Number(e.state);
-      if (Number.isFinite(n)) hum = `${Math.round(n)}% RH`;
-    } else if (d === 'binary_sensor' && e.state === 'on') {
-      if (dc === 'motion' || dc === 'occupancy' || dc === 'presence') motion = true;
-      else if (dc === 'door' || dc === 'window' || dc === 'garage_door' || dc === 'opening') open++;
-    } else if (d === 'cover' && (dc === 'garage' || dc === 'door') && e.state === 'open') open++;
-    else if (d === 'lock') {
-      locks++;
-      if (e.state !== 'locked') unlocked++;
-    } else if (d === 'media_player' && e.state === 'playing') playing++;
-  }
-  if (lightsOn)
-    chips.push({ text: `${lightsOn} light${lightsOn > 1 ? 's' : ''} on`, tone: 'warm' });
-  if (temp) chips.push({ text: temp });
-  if (hum) chips.push({ text: hum });
-  if (motion) chips.push({ text: 'Motion', tone: 'warm' });
-  if (open) chips.push({ text: `${open} open`, tone: 'warn' });
-  if (locks) chips.push(unlocked ? { text: 'Unlocked', tone: 'warn' } : { text: 'Locked' });
-  if (playing) chips.push({ text: 'Playing' });
-  if (!chips.length) return null;
-  return (
-    <div class={styles.chips}>
-      {chips.map((c) => (
-        <span
-          key={c.text}
-          class={`${styles.chip}${c.tone === 'warm' ? ` ${styles.chipWarm}` : ''}${
-            c.tone === 'warn' ? ` ${styles.chipWarn}` : ''
-          }`}
-        >
-          {c.text}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Everything in one area, grouped by device; also where cards are chosen. */
-function AreaModal({
+/**
+ * One room as a page: header (photo or tint, back button, climate, chips),
+ * the room's controls, then everything else in the room grouped by device.
+ * "Choose cards" picks which entities count as the room's controls (the
+ * same per-floor pins the panels use).
+ */
+function RoomPage({
   area,
   floorId,
   pageId,
   opts,
   data,
-  onClose,
 }: {
   area: AreaInfo;
   floorId: string;
   pageId: string;
   opts: FloorOptions;
   data: FloorContents;
-  onClose: () => void;
 }) {
   const [choosing, setChoosing] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const groups = areaGroups(area.area_id, data, showAll);
+  const [busy, setBusy] = useState(false);
+  const ids = data.areas[area.area_id] ?? [];
+  const sum = areaSummary(ids, data, stateOf);
+  const photo = opts.areaPhotos?.[area.area_id];
+  const isDead = (id: string) => stateOf(id)?.state === 'unavailable';
+  const { cards } = areaCards(area.area_id, { ...opts, maxCards: 0 }, data, isDead);
+  const inControls = new Set(cards);
+  const groups = areaGroups(area.area_id, data, showAll)
+    .map((g) => ({ ...g, ids: g.ids.filter((id) => !inControls.has(id)) }))
+    .filter((g) => g.ids.length);
+  const moreCount = groups.reduce((n, g) => n + g.ids.length, 0);
+  const moreOpen = showMore || choosing || cards.length === 0;
 
   const toggle = (id: string) => {
     const pinned = new Set(opts.pinnedEntities ?? []);
@@ -285,58 +321,142 @@ function AreaModal({
     updateFloorOptions(floorId, { pinnedEntities: [...pinned], hiddenEntities: [...hidden] });
   };
 
-  return (
-    <Modal onClose={onClose} maxWidth={1100} label={area.name}>
-      <header class={popup.popupHeader}>
-        <MdiIcon names={areaIconNames(area)} class={popup.popupHeaderIcon} />
-        <span class={popup.popupHeaderTitle}>{area.name}</span>
-        <button
-          class={`${styles.modeBtn}${choosing ? ` ${styles.modeOn}` : ''}`}
-          onClick={() => setChoosing(!choosing)}
-          aria-pressed={choosing}
-        >
-          {choosing ? 'Done' : 'Choose cards'}
-        </button>
-        <button class={popup.popupClose} onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-      </header>
-      <div class={`${popup.popupBody} ${styles.modalBody}`}>
+  const setPhoto = (next: { src: string; blur: string } | null) => {
+    const all = { ...(settings.peek().floorOptions[floorId]?.areaPhotos ?? {}) };
+    const old = all[area.area_id];
+    if (next) all[area.area_id] = next;
+    else delete all[area.area_id];
+    updateFloorOptions(floorId, { areaPhotos: Object.keys(all).length ? all : undefined });
+    if (old) {
+      void deleteMedia(old.src);
+      void deleteMedia(old.blur);
+    }
+  };
+
+  const upload = async (file: File) => {
+    setBusy(true);
+    try {
+      const { sharp, blur } = await preparePhoto(file, ROOM_PHOTO_EDGE);
+      const src = await uploadMedia(sharp);
+      const blurUrl = await uploadMedia(blur);
+      setPhoto({ src, blur: blurUrl });
+    } catch (e) {
+      showToast({ message: (e as Error).message, duration: 8000 });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cell = (id: string) => {
+    const on = shownOnFloor(id, opts, data);
+    return (
+      <div key={id} class={`${styles.cardCell}${choosing ? ` ${styles.choosing}` : ''}`}>
+        {card(pageId, id)}
         {choosing && (
-          <p class={styles.hint}>
-            Tick what shows on the {area.name} panel. Ticked cards come first; the rest stay in this
-            popup.
-          </p>
+          <button
+            class={`${styles.pick}${on ? ` ${styles.pickOn}` : ''}`}
+            onClick={() => toggle(id)}
+            aria-pressed={on}
+            aria-label={`${on ? 'Remove from' : 'Add to'} the ${area.name} controls`}
+          >
+            <span class={styles.pickBadge}>{on ? '✓' : '+'}</span>
+          </button>
         )}
-        {groups.length === 0 && <p class={styles.hint}>Nothing in this area.</p>}
-        {groups.map((g) => (
-          <section key={g.name} class={styles.group}>
-            <h3 class={styles.groupTitle}>{g.name}</h3>
-            <div class={styles.groupCards} style={{ '--n': String(Math.min(g.ids.length, 6)) }}>
-              {g.ids.map((id) => {
-                const on = shownOnFloor(id, opts, data);
-                return (
-                  <div
-                    key={id}
-                    class={`${styles.cardCell}${choosing ? ` ${styles.choosing}` : ''}`}
-                  >
-                    {card(pageId, id)}
-                    {choosing && (
-                      <button
-                        class={`${styles.pick}${on ? ` ${styles.pickOn}` : ''}`}
-                        onClick={() => toggle(id)}
-                        aria-pressed={on}
-                        aria-label={`${on ? 'Remove from' : 'Add to'} the ${area.name} panel`}
-                      >
-                        <span class={styles.pickBadge}>{on ? '✓' : '+'}</span>
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div class={styles.page}>
+      <header
+        class={`${styles.roomHero}${photo ? ` ${styles.roomPhoto}` : ''}${sum.lightsOn ? ` ${styles.lit}` : ''}`}
+        style={photo ? { '--room-photo': `url("${photo.blur}")` } : undefined}
+      >
+        <button
+          class={styles.back}
+          onClick={() => navigate(pageId)}
+          aria-label="Back to the floor"
+          title="Back"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={BACK} fill="currentColor" />
+          </svg>
+        </button>
+        <span class={styles.roomBadge}>
+          <MdiIcon names={areaIconNames(area)} />
+        </span>
+        <span class={styles.heroText}>
+          <h1 class={styles.heroName}>{area.name}</h1>
+          <Chips chips={sum.chips} extra={sum.climate} />
+        </span>
+        <span class={styles.heroBtns}>
+          <label class={`${styles.modeBtn}${busy ? ` ${styles.busy}` : ''}`}>
+            {busy ? 'Uploading…' : photo ? 'Change photo' : 'Add photo'}
+            <input
+              type="file"
+              accept="image/*"
+              hidden
+              disabled={busy}
+              onChange={(e) => {
+                const input = e.target as HTMLInputElement;
+                const f = input.files?.[0];
+                input.value = '';
+                if (f) void upload(f);
+              }}
+            />
+          </label>
+          {photo && (
+            <button
+              class={styles.modeBtn}
+              onClick={() => {
+                if (confirm(`Remove the ${area.name} photo?`)) setPhoto(null);
+              }}
+            >
+              Remove photo
+            </button>
+          )}
+          <button
+            class={`${styles.modeBtn}${choosing ? ` ${styles.modeOn}` : ''}`}
+            onClick={() => setChoosing(!choosing)}
+            aria-pressed={choosing}
+          >
+            {choosing ? 'Done' : 'Choose cards'}
+          </button>
+        </span>
+      </header>
+
+      {choosing && (
+        <p class={styles.hint}>
+          Tick what shows as {area.name}'s controls (also on the panel layout). The rest stays under
+          More in this room.
+        </p>
+      )}
+
+      {cards.length > 0 && <div class={styles.roomCards}>{cards.map(cell)}</div>}
+      {cards.length === 0 && !choosing && (
+        <p class={styles.hint}>
+          {moreCount > 0 ? 'No controls chosen for this room.' : 'Nothing in this room yet.'}
+        </p>
+      )}
+
+      {moreCount > 0 && !moreOpen && (
+        <button class={styles.more} onClick={() => setShowMore(true)}>
+          More in this room ({moreCount})
+        </button>
+      )}
+      {moreOpen && moreCount > 0 && (
+        <div class={styles.modalBody}>
+          {groups.map((g) => (
+            <section key={g.name} class={styles.group}>
+              <h3 class={styles.groupTitle}>{g.name}</h3>
+              <div class={styles.groupCards} style={{ '--n': String(Math.min(g.ids.length, 6)) }}>
+                {g.ids.map(cell)}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+      {moreOpen && (
         <label class={styles.allToggle}>
           <input
             type="checkbox"
@@ -345,7 +465,7 @@ function AreaModal({
           />
           Also show hidden, config and diagnostic entities
         </label>
-      </div>
-    </Modal>
+      )}
+    </div>
   );
 }

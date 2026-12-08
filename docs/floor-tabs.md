@@ -1,11 +1,26 @@
 # Floor tabs (Home Assistant floors → nav tabs)
 
 Settings → Pages → **Floor tabs from Home Assistant** adds one nav tab per HA
-floor (page `kind: 'floor'`, id `floor-<floor_id>`). Each tab shows a panel per
-area on that floor, with the area's devices as normal entity cards, a summary
-line (lights on, temperature, humidity, motion, open doors, locks, playing),
-and an area popup (tap the area name) with everything in the area grouped by
-device.
+floor (page `kind: 'floor'`, id `floor-<floor_id>`).
+
+Each tab shows its areas in one of two layouts (⚙ → Layout):
+
+- **Room cards** (default): a 2×2 card per area with an icon badge, a climate
+  line (temperature · humidity, else the number of controls), state chips
+  (lights on, motion, open, locks, playing) and an optional **photo**. Without
+  a photo the card is tinted with the look's accent. The badge glows while a
+  light is on.
+- **Panels**: the area's devices as entity cards right on the tab, up to
+  *Cards per panel*.
+
+Tapping a room (or a panel's name) opens the **room page** at
+`#/floor-<floor_id>/<area_id>`: back button (the browser/phone back works
+too), the room's controls, and **More in this room** with everything else
+grouped by device. **Add photo** uploads a picture for the room card; the
+browser makes a 1280 px copy and a pre-blurred copy (the room page header
+uses the blurred one), stored like look photos in `/data/media`, saved per
+profile in `floorOptions[floor_id].areaPhotos`. A room page counts as
+"away from the main page" for Return to main page.
 
 ## Where the data comes from
 
@@ -33,15 +48,15 @@ open whenever HA's area/device/entity registries change.
 - Not a *secondary* switch: a switch on a device that already has a main
   control (e.g. an Echo's Do not disturb / Repeat / Shuffle).
 - Not unavailable (dead devices), unless pinned.
-- Up to *Cards per area* (default 6), then "+N more".
+- Panels: up to *Cards per panel* (default 6), then "+N more". The room page shows all of them.
 
 Areas named like server gear (unRAID, Server Rack, Home Assistant, network) are
 hidden by default and listed under the panels.
 
 ## Options (⚙ on the floor tab, stored in `settings.floorOptions[floor_id]`)
 
-Show/hide and reorder areas, card types, cards per area, summary on/off, reset.
-Individual devices: area popup → **Choose cards** (pins / hides per entity).
+Layout (room cards / panels), show/hide and reorder areas, card types, cards per panel, summary chips on/off, reset.
+Individual devices: room page → **Choose cards** (pins / hides per entity).
 Options survive turning floor tabs off and on; a tab rename does not.
 
 Code: `src/lib/ha/floors.ts`, `src/views/floor/`.

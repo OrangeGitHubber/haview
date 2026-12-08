@@ -1,6 +1,13 @@
 import { signal } from '@preact/signals';
 import { applyTheme, applyColorMode } from './themes';
-import { isLookId, normalizeLookPhotos, type LookId, type LookPhotos } from './looks';
+import {
+  isLookId,
+  isMediaUrl,
+  normalizeLookPhotos,
+  type LookId,
+  type LookPhoto,
+  type LookPhotos,
+} from './looks';
 import type { GridElement, GridRect, TileSize } from '../grid/types';
 import { GRID_COLS } from '../grid/types';
 import { findFreeSlot } from '../grid/layout';
@@ -72,6 +79,11 @@ export interface FloorOptions {
   maxCards?: number;
   /** summary chips (lights on, temperature, motion…) in area headers */
   chips?: boolean;
+  /** 'rooms' (default): a photo card per area that opens the room's page;
+      'panels': the older panel per area with its cards inline */
+  style?: 'rooms' | 'panels';
+  /** room card photos per area id (uploaded, see lookPhotos.ts) */
+  areaPhotos?: Record<string, LookPhoto>;
 }
 
 export interface AppSettings {
@@ -330,6 +342,15 @@ function normalizeFloorOptions(raw: unknown): Record<string, FloorOptions> {
     if (typeof o.maxCards === 'number' && Number.isFinite(o.maxCards))
       f.maxCards = Math.min(Math.max(Math.round(o.maxCards), 0), 60);
     if (typeof o.chips === 'boolean') f.chips = o.chips;
+    if (o.style === 'rooms' || o.style === 'panels') f.style = o.style;
+    if (o.areaPhotos && typeof o.areaPhotos === 'object') {
+      const photos: Record<string, LookPhoto> = {};
+      for (const [aid, ph] of Object.entries(o.areaPhotos as Record<string, unknown>)) {
+        const q = ph as Partial<LookPhoto> | null;
+        if (q && isMediaUrl(q.src) && isMediaUrl(q.blur)) photos[aid] = { src: q.src, blur: q.blur };
+      }
+      if (Object.keys(photos).length) f.areaPhotos = photos;
+    }
     out[id] = f;
   }
   return out;

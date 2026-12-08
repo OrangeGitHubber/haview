@@ -1,4 +1,4 @@
-import { currentRoute, navigate } from '../lib/router';
+import { currentRoute, navigate, pageOfRoute } from '../lib/router';
 import { settings, setNavWidth } from '../lib/settings';
 import { currentProfileName } from '../lib/profiles';
 import { iconPath, GEAR_ICON } from '../lib/icons';
@@ -56,7 +56,7 @@ function startNavResize(e: PointerEvent) {
 
 export function Nav() {
   const s = settings.value;
-  const route = currentRoute.value;
+  const route = pageOfRoute(currentRoute.value);
   // unknown routes render the first page (see Shell) — highlight it too
   const activeId =
     route === 'settings' || s.pages.some((p) => p.id === route) ? route : s.pages[0]?.id;

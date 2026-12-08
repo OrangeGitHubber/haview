@@ -46,6 +46,9 @@ export type LookPhotos = Partial<Record<SunPhase, LookPhoto>>;
 
 const MEDIA_URL = /^\/config\/media\/[a-f0-9]{24}\.(jpg|webp|png)$/;
 
+/** an uploaded file's URL (served by server/media.mjs) */
+export const isMediaUrl = (v: unknown): v is string => typeof v === 'string' && MEDIA_URL.test(v);
+
 export function normalizeLookPhotos(v: unknown): LookPhotos {
   const out: LookPhotos = {};
   if (!v || typeof v !== 'object') return out;

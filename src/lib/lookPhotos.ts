@@ -31,13 +31,17 @@ function fit(w: number, h: number, edge: number): [number, number] {
   return [Math.round(w * k), Math.round(h * k)];
 }
 
-/** the sharp and blurred JPEG copies of an image file */
-export async function preparePhoto(file: File): Promise<{ sharp: Blob; blur: Blob }> {
+/** the sharp and blurred JPEG copies of an image file; `sharpEdge` is
+    smaller for room card photos, which never fill the screen */
+export async function preparePhoto(
+  file: File,
+  sharpEdge = SHARP_EDGE,
+): Promise<{ sharp: Blob; blur: Blob }> {
   const img = await createImageBitmap(file).catch(() => {
     throw new Error('That file is not an image this browser can read.');
   });
   try {
-    const [sw, sh] = fit(img.width, img.height, SHARP_EDGE);
+    const [sw, sh] = fit(img.width, img.height, sharpEdge);
     const [sc, sctx] = canvasOf(sw, sh);
     sctx.drawImage(img, 0, 0, sw, sh);
     const sharp = await toJpeg(sc, 0.85);
