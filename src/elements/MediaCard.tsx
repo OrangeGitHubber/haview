@@ -1,3 +1,4 @@
+import { displayName } from '../lib/names';
 import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { useEntity } from '../lib/ha/entities';
@@ -61,7 +62,7 @@ export default function MediaCard({ element }: ElementProps) {
     );
   }
 
-  const name = (entity.attributes.friendly_name as string | undefined) ?? entityId;
+  const name = displayName(entity, entityId);
   const title = typeof entity.attributes.media_title === 'string' ? entity.attributes.media_title : null;
   const artist =
     typeof entity.attributes.media_artist === 'string'

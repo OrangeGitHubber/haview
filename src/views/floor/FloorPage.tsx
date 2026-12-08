@@ -428,7 +428,7 @@ function RoomPage({
       {choosing && (
         <p class={styles.hint}>
           Tick what shows as {area.name}'s controls (also on the panel layout). The rest stays under
-          More in this room.
+          More in this room. Hold any card to give it a nickname.
         </p>
       )}
 

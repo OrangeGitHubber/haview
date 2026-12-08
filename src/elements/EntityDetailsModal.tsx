@@ -4,6 +4,7 @@ import { Modal } from '../components/Modal';
 import { useEntity } from '../lib/ha/entities';
 import { callSvc } from '../lib/ha/service';
 import { lightCaps } from './lightCaps';
+import { displayName } from '../lib/names';
 import styles from './elements.module.css';
 
 /**
@@ -25,9 +26,7 @@ export function EntityDetailsModal({
     <Modal onClose={onClose} maxWidth={420}>
       <header class={styles.detailHeader}>
         <span>
-          {entity && typeof entity.attributes.friendly_name === 'string'
-            ? entity.attributes.friendly_name
-            : entityId}
+          {displayName(entity, entityId)}
         </span>
         <button class={styles.closeBtn} onClick={onClose} aria-label="Close">
           ✕

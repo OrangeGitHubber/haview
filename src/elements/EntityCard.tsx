@@ -4,6 +4,9 @@ import { useEntity } from '../lib/ha/entities';
 import { callSvc } from '../lib/ha/service';
 import { hasExtraControls } from './lightCaps';
 import { EntityDetailsModal } from './EntityDetailsModal';
+import { NameDialog } from './NameDialog';
+import { displayName, haName, nicknameOf } from '../lib/names';
+import { useLongPress } from '../lib/useLongPress';
 import { MdiIcon } from '../components/MdiIcon';
 import { domainIconNames } from '../lib/entityIcons';
 import { fontScaleOf } from '../lib/fontSizePresets';
@@ -41,9 +44,9 @@ const ACTIVATE: Record<string, [string, string]> = {
   button: ['button', 'press'],
 };
 
+/** the name cards show: the profile's nickname, else HA's name */
 export function friendlyName(entity: HassEntity): string {
-  const n = entity.attributes.friendly_name;
-  return typeof n === 'string' && n ? n : entity.entity_id;
+  return displayName(entity, entity.entity_id);
 }
 
 function cap(s: string): string {
@@ -214,11 +217,14 @@ export function stateTone(entity: HassEntity): StateTone | null {
   }
 }
 
-export default function EntityCard({ element }: ElementProps) {
+export default function EntityCard({ element, editing }: ElementProps) {
   const rawId = element.options?.entityId;
   const entityId = typeof rawId === 'string' ? rawId : '';
   const entity = useEntity(entityId).value;
   const [details, setDetails] = useState(false);
+  const [naming, setNaming] = useState(false);
+  // hold a card to give it a nickname (not while the page is being edited)
+  const press = useLongPress(entityId && !editing ? () => setNaming(true) : null);
   const [flash, setFlash] = useState(false);
   // --card-scale is read by the text classes in elements.module.css (see the
   // Text size knob in EntityOptionsEditor); when unset it defaults to 1
@@ -241,6 +247,7 @@ export default function EntityCard({ element }: ElementProps) {
   const isOn = entity.state === 'on';
   const locked = entity.state === 'locked';
   const name = friendlyName(entity);
+  const renamed = nicknameOf(entityId) !== undefined;
 
   // state-aware icon + color: the icon (not the card shade) signals state.
   // Icon source order: HA's configured icon (attributes.icon), then a
@@ -386,8 +393,16 @@ export default function EntityCard({ element }: ElementProps) {
       onClick={onTap ?? undefined}
       role={onTap ? 'button' : undefined}
       aria-label={name}
+      {...press}
     >
-      <span class={`${styles.name} card-title`}>{name}</span>
+      <span class={`${styles.name} card-title`}>
+        {name}
+        {renamed && (
+          <span class={styles.renamed} title={`Home Assistant: ${haName(entity, entityId)}`}>
+            {' '}✎
+          </span>
+        )}
+      </span>
       <div class={styles.cardBottom}>
         {subText && <span class={styles.sub}>{subText}</span>}
         <div class={styles.cardTop}>
@@ -448,6 +463,7 @@ export default function EntityCard({ element }: ElementProps) {
     </div>
     {/* outside the card div: its clicks must not bubble into onTap */}
     {details && <EntityDetailsModal entityId={entityId} onClose={() => setDetails(false)} />}
+    {naming && <NameDialog entityId={entityId} onClose={() => setNaming(false)} />}
     </>
   );
 }

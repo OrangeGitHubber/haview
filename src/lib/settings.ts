@@ -111,6 +111,9 @@ export interface AppSettings {
   lookBlur: 'off' | 'bg';
   /** uploaded photos per sun phase, served from /config/media */
   lookPhotos: LookPhotos;
+  /** haview nicknames per entity id; HA's own name stays the source and
+      shows wherever no nickname is set (src/lib/names.ts) */
+  entityNames: Record<string, string>;
   /** entity cards tint by state (amber on, green locked, red open...):
       'soft' a light wash, 'strong' a bolder one with a glowing icon */
   stateCards: 'off' | 'soft' | 'strong';
@@ -237,6 +240,7 @@ function defaults(): AppSettings {
     lookBg: 'flat',
     lookBlur: 'bg',
     lookPhotos: {},
+    entityNames: {},
     stateCards: 'soft',
     cardStyle: 'solid',
     glassBlur: 60,
@@ -326,6 +330,17 @@ function normalizeElements(raw: unknown): GridElement[] {
         ? { tile: el.tile as TileSize }
         : {}),
     });
+  }
+  return out;
+}
+
+function normalizeEntityNames(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^[a-z_]+\.[a-z0-9_]+$/.test(id) || typeof v !== 'string') continue;
+    const name = v.trim().slice(0, 60);
+    if (name) out[id] = name;
   }
   return out;
 }
@@ -474,6 +489,7 @@ function normalize(raw: unknown): AppSettings {
     lookBg: r.lookBg === 'photo' ? 'photo' : 'flat',
     lookBlur: r.lookBlur === 'off' ? 'off' : 'bg',
     lookPhotos: normalizeLookPhotos(r.lookPhotos),
+    entityNames: normalizeEntityNames(r.entityNames),
     stateCards: r.stateCards === 'off' || r.stateCards === 'strong' ? r.stateCards : 'soft',
     cardStyle: r.cardStyle === 'glass' ? 'glass' : 'solid',
     glassBlur:

@@ -1,7 +1,10 @@
 import { OptionsDialog, Section, Field } from '../components/OptionsDialog';
 import { updateElementOptions } from '../lib/settings';
 import { useEntity } from '../lib/ha/entities';
+import { useState } from 'preact/hooks';
 import { EntityChooser } from './EntityChooser';
+import { NameDialog } from './NameDialog';
+import { haName, nicknameOf } from '../lib/names';
 import { TextSizeRow } from './TextSizeRow';
 import EntityCard from './EntityCard';
 import { DEFAULT_FONT_SCALE } from '../lib/fontSizePresets';
@@ -23,6 +26,8 @@ export default function EntityOptionsEditor({ pageId, element, onClose }: Editor
   // light or a lock was just noise
   const entity = useEntity(current).value;
   const numeric = !!entity && entity.state !== '' && Number.isFinite(Number(entity.state));
+  const [naming, setNaming] = useState(false);
+  const nick = current ? nicknameOf(current) : undefined;
 
   return (
     <OptionsDialog
@@ -43,6 +48,14 @@ export default function EntityOptionsEditor({ pageId, element, onClose }: Editor
       </Section>
 
       <Section title="Display">
+        {current && (
+          <Field label="Name">
+            <button class={opt.linkBtn} onClick={() => setNaming(true)}>
+              {nick ? `${nick} ✎ (HA: ${haName(entity, current)})` : 'From Home Assistant · Rename…'}
+            </button>
+          </Field>
+        )}
+        {naming && <NameDialog entityId={current} onClose={() => setNaming(false)} />}
         {numeric && (
           <Field label="Decimals">
             <div class={opt.seg}>

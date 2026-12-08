@@ -57,6 +57,9 @@ hidden by default and listed under the panels.
 
 Layout (room cards / panels), show/hide and reorder areas, card types, cards per panel, summary chips on/off, reset.
 Individual devices: room page → **Choose cards** (pins / hides per entity).
+Hold any entity card (here or on a grid page) to give it a haview nickname
+(`settings.entityNames`, per profile; HA's name stays the source, a ✎ marks
+renamed cards and its tooltip shows HA's name). Code: `src/lib/names.ts`.
 Options survive turning floor tabs off and on; a tab rename does not.
 
 Code: `src/lib/ha/floors.ts`, `src/views/floor/`.
