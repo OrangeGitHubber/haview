@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Fragment } from 'preact';
 import { Modal } from '../components/Modal';
 import { showToast } from '../components/Toast';
+import { updateElementOptions } from '../lib/settings';
 import { fontScaleOf } from '../lib/fontSizePresets';
 import type { ElementProps } from '../grid/elements';
 import {
@@ -36,6 +37,8 @@ const mdiCancel =
   'M12 2C17.5 2 22 6.5 22 12S17.5 22 12 22 2 17.5 2 12 6.5 2 12 2M12 4C10.1 4 8.4 4.6 7.1 5.7L18.3 16.9C19.3 15.5 20 13.8 20 12C20 7.6 16.4 4 12 4M16.9 18.3L5.7 7.1C4.6 8.4 4 10.1 4 12C4 16.4 7.6 20 12 20C13.9 20 15.6 19.4 16.9 18.3Z';
 const mdiLockOpenVariantOutline =
   'M10 13C11.1 13 12 13.89 12 15C12 16.11 11.11 17 10 17S8 16.11 8 15 8.9 13 10 13M18 1C15.24 1 13 3.24 13 6V8H4C2.9 8 2 8.9 2 10V20C2 21.1 2.9 22 4 22H16C17.1 22 18 21.1 18 20V10C18 8.9 17.1 8 16 8H15V6C15 4.34 16.34 3 18 3S21 4.34 21 6V8H23V6C23 3.24 20.76 1 18 1M16 10V20H4V10H16Z';
+const mdiSync =
+  'M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z';
 const mdiShieldOutline =
   'M21,11C21,16.55 17.16,21.74 12,23C6.84,21.74 3,16.55 3,11V5L12,1L21,5V11M12,21C15.75,20 19,15.54 19,11.22V6.3L12,3.18L5,6.3V11.22C5,15.54 8.25,20 12,21Z';
 const mdiTrophyOutline =
@@ -96,7 +99,7 @@ const LIVE_MS = 15000;
 const DAY_MS = 5 * 60000;
 const DAY = 86400;
 
-export default function TrafficMatrix({ element, editing }: ElementProps) {
+export default function TrafficMatrix({ pageId, element, editing }: ElementProps) {
   const o = (element.options ?? {}) as TrafficMatrixOptions;
   const [win, setWin] = useState<number>(
     WINDOWS.some((w) => w.seconds === o.window) ? (o.window as number) : 1800,
@@ -130,6 +133,7 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     });
   };
   const [busy, setBusy] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
 
   // Tiles layout: show only the app columns that fit the tile's width, so a
   // tile never scrolls sideways. Widths are in em of the table text (device,
@@ -159,8 +163,26 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
     if (WINDOWS.some((w) => w.seconds === o.window)) setWin(o.window as number);
   }, [o.window]);
 
-  // devices picked in the settings: ask the server for their names too
-  const chosenMacs = [...(o.devices ?? []), ...(o.infraDevices ?? []), ...(o.mediaDevices ?? [])];
+  // devices picked in the settings (and renamed ones, for "Sync names"):
+  // ask the server for their UniFi names too
+  const chosenMacs = [
+    ...new Set([
+      ...(o.devices ?? []),
+      ...(o.infraDevices ?? []),
+      ...(o.mediaDevices ?? []),
+      ...Object.keys(o.deviceLabels ?? {}),
+    ]),
+  ];
+
+  /** renamed devices whose name here differs from the one UniFi has now */
+  const nameDiffs = useMemo(() => {
+    if (!data) return [];
+    return Object.entries(o.deviceLabels ?? {})
+      .map(([mac, label]) => ({ mac, label: label.trim(), unifi: (data.deviceNames?.[mac] ?? '').trim() }))
+      .filter((d) => d.label && d.unifi && d.label !== d.unifi)
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [data, o.deviceLabels]);
+  const hasLabels = Object.keys(o.deviceLabels ?? {}).length > 0;
   const load = async () => {
     try {
       const d = await fetchTraffic(win, chosenMacs);
@@ -412,6 +434,16 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
             <Ico d={mdiLockOpenVariantOutline} /> {Math.max(0, Math.ceil((until - Date.now()) / 1000))} s · Lock
           </button>
         )}
+        {hasLabels && !editing && data && (
+          <button
+            class={styles.syncBtn}
+            onClick={() => setSyncOpen(true)}
+            title="Compare the names you gave devices here with their names in UniFi"
+          >
+            <Ico d={mdiSync} /> Names
+            {nameDiffs.length > 0 && <span class={styles.syncBadge}>{nameDiffs.length}</span>}
+          </button>
+        )}
         <div class={styles.seg} role="group" aria-label="Time window">
           {WINDOWS.map((w) => (
             <button
@@ -614,7 +646,96 @@ export default function TrafficMatrix({ element, editing }: ElementProps) {
           onClose={() => setOpen(null)}
         />
       )}
+
+      {syncOpen && (
+        <SyncNamesDialog
+          diffs={nameDiffs}
+          onApply={(macs) => {
+            const next = { ...(o.deviceLabels ?? {}) };
+            for (const m of macs) delete next[m];
+            updateElementOptions(pageId, element.id, { deviceLabels: next });
+            setSyncOpen(false);
+            showToast({
+              message: `${macs.length} device${macs.length === 1 ? '' : 's'} now use${macs.length === 1 ? 's' : ''} the UniFi name`,
+              duration: 4000,
+            });
+          }}
+          onClose={() => setSyncOpen(false)}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * Names given here win over UniFi's, so a device renamed in UniFi later keeps
+ * the old name on this tile. This lists those and lets you drop the local
+ * name, after which the tile follows UniFi (including future renames).
+ * Nothing is ticked up front: some local names are on purpose.
+ */
+function SyncNamesDialog({
+  diffs,
+  onApply,
+  onClose,
+}: {
+  diffs: { mac: string; label: string; unifi: string }[];
+  onApply: (macs: string[]) => void;
+  onClose: () => void;
+}) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const flip = (mac: string) =>
+    setPicked((p) => (p.includes(mac) ? p.filter((m) => m !== mac) : [...p, mac]));
+  const all = picked.length === diffs.length;
+  return (
+    <Modal onClose={onClose} maxWidth={520} labelledBy="tm-sync-title">
+      <div class={styles.dialog}>
+        <h2 id="tm-sync-title" class={styles.dialogTitle}>
+          Sync names with UniFi
+        </h2>
+        {diffs.length === 0 ? (
+          <p class={styles.dialogNote}>
+            Every device you renamed here already has the same name in UniFi. Devices you did not rename always
+            show their UniFi name.
+          </p>
+        ) : (
+          <>
+            <p class={styles.dialogNote}>
+              These devices have a name on this tile that differs from their name in UniFi. Tick the ones that
+              should use the UniFi name from now on (and follow later UniFi renames). Unticked ones keep their name
+              here.
+            </p>
+            <div class={styles.syncList}>
+              {diffs.map((d) => (
+                <label key={d.mac} class={styles.syncRow}>
+                  <input type="checkbox" checked={picked.includes(d.mac)} onChange={() => flip(d.mac)} />
+                  <span class={styles.syncNames}>
+                    <span class={picked.includes(d.mac) ? styles.syncOld : styles.syncKeep}>{d.label}</span>
+                    <span aria-hidden="true"> → </span>
+                    <strong>{d.unifi}</strong>
+                    <span class={styles.mac}>{d.mac}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </>
+        )}
+        <div class={styles.dialogButtons}>
+          {diffs.length > 1 && (
+            <button class={styles.btn} onClick={() => setPicked(all ? [] : diffs.map((d) => d.mac))}>
+              {all ? 'Untick all' : 'Tick all'}
+            </button>
+          )}
+          {diffs.length > 0 && (
+            <button class={`${styles.btn} ${styles.btnPrimary}`} disabled={!picked.length} onClick={() => onApply(picked)}>
+              Use UniFi name{picked.length === 1 ? '' : 's'}
+            </button>
+          )}
+          <button class={styles.btn} onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
