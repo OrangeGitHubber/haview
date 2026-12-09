@@ -90,7 +90,7 @@ export function Shell() {
   const showSaver = s.screensaver && nightIdle;
 
   return (
-    <div class="shell">
+    <div class={aurora ? 'shell on-aurora' : 'shell'}>
       {bg && (
         <div
           class="page-bg"

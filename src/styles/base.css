@@ -375,6 +375,19 @@ video {
   pointer-events: none;
 }
 
+/* Live blur over the aurora: every redraw would make each glass card and
+   the nav re-blur the whole screen (measured: ~26 % of the Pi, ~7 fps).
+   Blurring a soft gradient shows almost nothing, so glass cards keep their
+   translucent fill and rim but skip the blur while the aurora is showing. */
+.shell.on-aurora {
+  --card-blur: none;
+}
+
+.shell.on-aurora .nav {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* lighter theme: keep the colour from washing out the page */
 @media (prefers-color-scheme: light) {
   :root:not([data-mode='dark']) .page-aurora {
