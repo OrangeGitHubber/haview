@@ -78,7 +78,7 @@ export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: (
         {lightsOn && ids.length > 1 && (
           <button
             class={styles.allOff}
-            onClick={() => callSvc('light', 'turn_off', undefined, { entity_id: ids })}
+            onClick={() => callSvc('homeassistant', 'turn_off', undefined, { entity_id: ids })}
           >
             <MdiIcon names={['mdi:lightbulb-group-off', 'mdi:lightbulb-off']} />
             Turn all off
@@ -117,6 +117,9 @@ function Row({
   if (!e) return null;
   const on = e.state === 'on';
   const icon = entityIcon(e);
+  // a light on a wall switch or plug: a bulb, not a toggle
+  if (kind === 'lights' && id.startsWith('switch.') && typeof e.attributes.icon !== 'string')
+    icon.names = on ? ['mdi:lightbulb-on', 'mdi:lightbulb'] : ['mdi:lightbulb-outline'];
   const bri = e.attributes.brightness;
   const state =
     kind === 'lights' && on && typeof bri === 'number'
@@ -145,7 +148,7 @@ function Row({
       {kind === 'lights' && (
         <button
           class={`${styles.listToggle}${on ? ` ${styles.listToggleOn}` : ''}`}
-          onClick={() => callSvc('light', 'toggle', undefined, { entity_id: id })}
+          onClick={() => callSvc('homeassistant', 'toggle', undefined, { entity_id: id })}
           aria-label={`${on ? 'Turn off' : 'Turn on'} ${displayName(e, id)}`}
           aria-pressed={on}
         >

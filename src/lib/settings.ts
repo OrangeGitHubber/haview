@@ -154,7 +154,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     lightCount: Object.fromEntries(
       Object.entries(
         r.lightCount && typeof r.lightCount === 'object' ? (r.lightCount as object) : {},
-      ).filter(([k, v]) => /^light\.[a-z0-9_]+$/.test(k) && typeof v === 'boolean'),
+      ).filter(([k, v]) => /^(light|switch)\.[a-z0-9_]+$/.test(k) && typeof v === 'boolean'),
     ),
     alerts,
     ...(w

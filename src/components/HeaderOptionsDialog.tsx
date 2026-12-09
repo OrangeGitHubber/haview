@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { useEntitiesByDomain } from '../lib/ha/entities';
 import { isSettingEntity } from '../lib/ha/registryFlags';
+import { isLightEntity, isLightSwitch } from '../lib/lightish';
 import { displayName } from '../lib/names';
 import { useCountedLights } from './PageHeader';
 import { Section, Field } from './OptionsDialog';
@@ -26,9 +27,10 @@ import opt from './options.module.css';
 function LightChooser() {
   const [open, setOpen] = useState(false);
   const h = settings.value.header;
-  const all = useEntitiesByDomain('light').value.filter(
-    (l) => !Array.isArray(l.attributes.entity_id),
-  );
+  const all = [
+    ...useEntitiesByDomain('light').value.filter(isLightEntity),
+    ...useEntitiesByDomain('switch').value.filter(isLightSwitch),
+  ];
   const counted = new Set(useCountedLights(h).map((l) => l.entity_id));
   const sorted = [...all].sort((a, b) =>
     displayName(a, a.entity_id).localeCompare(displayName(b, b.entity_id)),
@@ -46,7 +48,8 @@ function LightChooser() {
         <span class={opt.summaryText}>
           <span class={opt.summaryName}>Lights counted</span>
           <span class={opt.dim}>
-            {counted.size} of {all.length} (status LEDs and backlights are left out)
+            {counted.size} of {all.length}: lights, and switches named light or lamp (status LEDs
+            and backlights are left out)
           </span>
         </span>
         <button class={opt.segBtn} aria-expanded={open} onClick={() => setOpen(!open)}>

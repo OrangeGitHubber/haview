@@ -1,4 +1,6 @@
 import type { FloorOptions } from '../../lib/settings';
+import type { HassEntity } from '../../lib/types';
+import { isLightSwitch } from '../../lib/lightish';
 import type { AreaInfo, FloorContents } from '../../lib/ha/floors';
 
 /** Entity domains shown as cards on a floor page unless changed per floor. */
@@ -249,13 +251,18 @@ export function areaSummary(
   let playing = 0;
   for (const id of ids) {
     const d = domainOf(id);
-    if (!['light', 'sensor', 'binary_sensor', 'lock', 'media_player', 'cover'].includes(d))
+    if (
+      !['light', 'switch', 'sensor', 'binary_sensor', 'lock', 'media_player', 'cover'].includes(d)
+    )
       continue;
     if (!usable(id, c)) continue;
     const e = state(id);
     if (!e || e.state === 'unavailable' || e.state === 'unknown') continue;
     const dc = e.attributes.device_class;
-    if (d === 'light' && e.state === 'on') lightsOn++;
+    if (d === 'switch') {
+      // a wall switch or lamp plug named "… light" / "… lamp" is a light
+      if (e.state === 'on' && isLightSwitch({ entity_id: id, ...e } as HassEntity)) lightsOn++;
+    } else if (d === 'light' && e.state === 'on') lightsOn++;
     else if (d === 'sensor' && dc === 'temperature' && temp === null) {
       const n = Number(e.state);
       if (Number.isFinite(n)) temp = `${Math.round(n)}°`;

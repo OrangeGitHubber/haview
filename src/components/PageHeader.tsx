@@ -5,6 +5,7 @@ import { AlertPill } from '../elements/AlertPill';
 import { DevicePopup } from '../elements/DevicePopup';
 import { HouseListDialog, type HouseList } from './HouseListDialog';
 import { WeatherPopup } from './WeatherPopup';
+import { isLightEntity, isLightSwitch } from '../lib/lightish';
 import { ensureRegFlags, isSettingEntity, regFlags } from '../lib/ha/registryFlags';
 import { useEntitiesByDomain, useEntity } from '../lib/ha/entities';
 import { fmtDate, fmtTime } from '../lib/datetime';
@@ -63,9 +64,11 @@ const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
  * header options (header.lightCount).
  */
 export function useCountedLights(h: HeaderOptions): HassEntity[] {
-  const lights = useEntitiesByDomain('light').value.filter(
-    (l) => !Array.isArray(l.attributes.entity_id),
-  );
+  const lights = [
+    ...useEntitiesByDomain('light').value.filter(isLightEntity),
+    // smart wall switches and lamp plugs named "… light" / "… lamp"
+    ...useEntitiesByDomain('switch').value.filter(isLightSwitch),
+  ];
   const ids = lights.map((l) => l.entity_id).join(',');
   useEffect(() => ensureRegFlags(ids ? ids.split(',') : []), [ids]);
   const flags = regFlags.value;
