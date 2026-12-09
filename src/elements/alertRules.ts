@@ -11,14 +11,38 @@ export interface AlertItem {
   value?: string;
 }
 
+/** states that mean "off" for devices without a plain on/off state */
+const OFF_STATES: Record<string, string[]> = {
+  media_player: ['off', 'standby'],
+  climate: ['off'],
+  cover: ['closed'],
+  lock: ['locked'],
+  vacuum: ['docked', 'off'],
+  alarm_control_panel: ['disarmed'],
+};
+
+/**
+ * "Is on" in the everyday sense: on for switches and sensors; for a TV or
+ * player anything but off/standby (idle, playing, paused), a thermostat
+ * not off, a cover open, a lock unlocked.
+ */
+function isOn(entity: HassEntity): boolean {
+  const s = entity.state;
+  const off = OFF_STATES[entity.entity_id.split('.')[0]];
+  return off ? !off.includes(s) : s === 'on';
+}
+
 export function alertActive(entity: HassEntity, it: AlertItem): boolean {
   const s = entity.state;
   if (s === 'unavailable' || s === 'unknown') return false;
   switch (it.op) {
     case 'on':
-      return s === 'on';
-    case 'off':
-      return s === 'off';
+      return isOn(entity);
+    case 'off': {
+      // for plain on/off devices only "off" counts (not every other state)
+      const off = OFF_STATES[entity.entity_id.split('.')[0]];
+      return off ? off.includes(s) : s === 'off';
+    }
     case 'gt': {
       const a = Number(s);
       const b = Number(it.value);
