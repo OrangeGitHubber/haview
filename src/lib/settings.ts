@@ -109,6 +109,9 @@ export interface HeaderOptions {
   lights: boolean;
   locks: boolean;
   open: boolean;
+  /** per light: true = count it in "lights on", false = never; unset = count
+      real lights, not device settings (status LEDs, backlights) */
+  lightCount: Record<string, boolean>;
   /** pills shown only while their rule holds (replaces the alert ribbon) */
   alerts: HeaderAlert[];
   /** weather popup on tapping the clock/weather; unset = copy the first
@@ -122,6 +125,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   lights: true,
   locks: true,
   open: true,
+  lightCount: {},
   alerts: [],
   weatherClose: 30,
 };
@@ -147,6 +151,11 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     lights: r.lights !== false,
     locks: r.locks !== false,
     open: r.open !== false,
+    lightCount: Object.fromEntries(
+      Object.entries(
+        r.lightCount && typeof r.lightCount === 'object' ? (r.lightCount as object) : {},
+      ).filter(([k, v]) => /^light\.[a-z0-9_]+$/.test(k) && typeof v === 'boolean'),
+    ),
     alerts,
     ...(w
       ? {

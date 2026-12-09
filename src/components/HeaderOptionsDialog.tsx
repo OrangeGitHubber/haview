@@ -1,4 +1,9 @@
+import { useState } from 'preact/hooks';
 import { Modal } from './Modal';
+import { useEntitiesByDomain } from '../lib/ha/entities';
+import { isSettingEntity } from '../lib/ha/registryFlags';
+import { displayName } from '../lib/names';
+import { useCountedLights } from './PageHeader';
 import { Section, Field } from './OptionsDialog';
 import {
   newId,
@@ -13,6 +18,65 @@ import { EntityChooser } from '../elements/EntityChooser';
 import { TextSizeRow } from '../elements/TextSizeRow';
 import { headerWeatherOf } from './WeatherPopup';
 import opt from './options.module.css';
+
+/**
+ * Which lights the "lights on" pill counts. Device settings (status LEDs,
+ * button backlights: HA's entity category) are left out unless ticked here.
+ */
+function LightChooser() {
+  const [open, setOpen] = useState(false);
+  const h = settings.value.header;
+  const all = useEntitiesByDomain('light').value.filter(
+    (l) => !Array.isArray(l.attributes.entity_id),
+  );
+  const counted = new Set(useCountedLights(h).map((l) => l.entity_id));
+  const sorted = [...all].sort((a, b) =>
+    displayName(a, a.entity_id).localeCompare(displayName(b, b.entity_id)),
+  );
+  const set = (id: string, on: boolean) => {
+    const next = { ...h.lightCount };
+    // back to the default when the choice matches it
+    if (on === !isSettingEntity(id)) delete next[id];
+    else next[id] = on;
+    updateHeader({ lightCount: next });
+  };
+  return (
+    <>
+      <div class={opt.summary}>
+        <span class={opt.summaryText}>
+          <span class={opt.summaryName}>Lights counted</span>
+          <span class={opt.dim}>
+            {counted.size} of {all.length} (status LEDs and backlights are left out)
+          </span>
+        </span>
+        <button class={opt.segBtn} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Done' : 'Choose…'}
+        </button>
+      </div>
+      {open && (
+        <ul class={opt.checklist}>
+          {sorted.map((l) => (
+            <li key={l.entity_id} class={opt.checkItem}>
+              <label style={{ display: 'contents' }}>
+                <input
+                  type="checkbox"
+                  checked={counted.has(l.entity_id)}
+                  onChange={(e) => set(l.entity_id, (e.target as HTMLInputElement).checked)}
+                />
+                <span class={opt.checkName} title={l.entity_id}>
+                  {displayName(l, l.entity_id)}
+                  {isSettingEntity(l.entity_id) && (
+                    <span class={opt.dim}> · device LED / setting</span>
+                  )}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
 
 const DAY_CHOICES = [3, 4, 5, 6, 7];
 const CLOSE_CHOICES = [0, 15, 30, 60, 120];
@@ -75,6 +139,7 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
           {pill('lights', 'Lights on (or "Lights off")')}
           {pill('locks', 'Locks (unlocked or locked)')}
           {pill('open', 'Doors and windows open')}
+          <LightChooser />
         </Section>
 
         <Section title="Alert pills">

@@ -12,7 +12,9 @@
 }
 
 .left {
-  min-width: 0;
+  /* pills wrap here instead of pushing the clock onto its own row */
+  flex: 1 1 0;
+  min-width: min(100%, 22rem);
 }
 
 .greet {
@@ -324,4 +326,29 @@
   to {
     transform: scaleX(0);
   }
+}
+
+/* lock switch: green + knob right when locked, red when unlocked */
+.lockOn {
+  background: var(--green);
+}
+
+.lockOn span {
+  transform: translateX(22px);
+}
+
+.lockOff {
+  background: var(--red);
+}
+
+.lockArm {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.lockAsk {
+  color: var(--red);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
 }

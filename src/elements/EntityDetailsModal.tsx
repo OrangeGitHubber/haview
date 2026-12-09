@@ -74,7 +74,7 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function LightControls({ entity }: { entity: HassEntity }) {
+export function LightControls({ entity }: { entity: HassEntity }) {
   const id = entity.entity_id;
   const caps = lightCaps(entity);
   const isOn = entity.state === 'on';
@@ -196,7 +196,7 @@ function LightControls({ entity }: { entity: HassEntity }) {
   );
 }
 
-function ClimateControls({ entity }: { entity: HassEntity }) {
+export function ClimateControls({ entity }: { entity: HassEntity }) {
   const id = entity.entity_id;
   const target = typeof entity.attributes.temperature === 'number' ? entity.attributes.temperature : null;
   const current =
@@ -249,7 +249,7 @@ function ClimateControls({ entity }: { entity: HassEntity }) {
   );
 }
 
-function MediaControls({ entity }: { entity: HassEntity }) {
+export function MediaControls({ entity }: { entity: HassEntity }) {
   const id = entity.entity_id;
   const title = typeof entity.attributes.media_title === 'string' ? entity.attributes.media_title : null;
   const artist =

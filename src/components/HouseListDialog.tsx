@@ -6,8 +6,8 @@ import { callSvc } from '../lib/ha/service';
 import { placesOf, type EntityPlace } from '../lib/ha/areaOf';
 import { ensureFloorStructure, floors } from '../lib/ha/floors';
 import { displayName } from '../lib/names';
-import { entityIcon, stateText } from '../elements/EntityCard';
-import { EntityDetailsModal } from '../elements/EntityDetailsModal';
+import { entityIcon, stateText, stateTone } from '../elements/EntityCard';
+import { DevicePopup } from '../elements/DevicePopup';
 import opt from './options.module.css';
 import styles from './pageHeader.module.css';
 
@@ -91,7 +91,7 @@ export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: (
             <section key={area} class={styles.listGroup}>
               <h3 class={styles.listArea}>
                 {area}
-                {g.floor && <span> · {g.floor}</span>}
+                {g.floor && g.floor !== area && <span> · {g.floor}</span>}
               </h3>
               {g.ids.map((id) => (
                 <Row key={id} id={id} kind={list.kind} onDetails={() => setDetails(id)} />
@@ -99,7 +99,7 @@ export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: (
             </section>
           ))}
       </div>
-      {details && <EntityDetailsModal entityId={details} onClose={() => setDetails(null)} />}
+      {details && <DevicePopup entityId={details} onClose={() => setDetails(null)} />}
     </Modal>
   );
 }
@@ -125,10 +125,23 @@ function Row({
   return (
     <div class={`${styles.listRow}${kind === 'lights' && !on ? ` ${styles.listOff}` : ''}`}>
       <button class={styles.listMain} onClick={onDetails}>
-        <MdiIcon names={icon.names} fallbackPath={icon.fallbackPath} class={styles.listIcon} />
+        <MdiIcon
+          names={icon.names}
+          fallbackPath={icon.fallbackPath}
+          class={styles.listIcon}
+          style={kind === 'lights' ? undefined : { color: `var(--tone-${stateTone(e) ?? 'off'})` }}
+        />
         <span class={styles.listName}>{displayName(e, id)}</span>
         <span class={styles.listState}>{state}</span>
       </button>
+      {kind === 'locks' && (
+        <LockSwitch
+          id={id}
+          locked={e.state === 'locked'}
+          name={displayName(e, id)}
+          state={e.state}
+        />
+      )}
       {kind === 'lights' && (
         <button
           class={`${styles.listToggle}${on ? ` ${styles.listToggleOn}` : ''}`}
@@ -140,5 +153,54 @@ function Row({
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Lock / unlock from the list. Locking is one tap; unlocking asks for a
+ * second tap within 4 s ("Tap to unlock"), so a stray touch on the kiosk
+ * can't open a door.
+ */
+function LockSwitch({
+  id,
+  locked,
+  name,
+  state,
+}: {
+  id: string;
+  locked: boolean;
+  name: string;
+  state: string;
+}) {
+  const [arm, setArm] = useState(false);
+  useEffect(() => {
+    if (!arm) return;
+    const t = setTimeout(() => setArm(false), 4000);
+    return () => clearTimeout(t);
+  }, [arm]);
+  useEffect(() => setArm(false), [state]);
+  const busy = state === 'locking' || state === 'unlocking';
+  const tap = () => {
+    if (busy) return;
+    if (!locked) {
+      callSvc('lock', 'lock', undefined, { entity_id: id });
+    } else if (arm) {
+      setArm(false);
+      callSvc('lock', 'unlock', undefined, { entity_id: id });
+    } else setArm(true);
+  };
+  return (
+    <>
+      {arm && <span class={styles.lockAsk}>Tap again to unlock</span>}
+      <button
+        class={`${styles.listToggle} ${locked ? styles.lockOn : styles.lockOff}${arm ? ` ${styles.lockArm}` : ''}`}
+        onClick={tap}
+        disabled={busy}
+        aria-label={locked ? `Unlock ${name}` : `Lock ${name}`}
+        aria-pressed={locked}
+      >
+        <span />
+      </button>
+    </>
   );
 }

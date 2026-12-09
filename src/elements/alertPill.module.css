@@ -1,0 +1,122 @@
+/* Alert pill (AlertPill.tsx): page header and alert ribbon. Sized in em so
+   it follows the text size of wherever it sits. */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.35em 1.1em 0.35em 0.35em;
+  border: 1px solid color-mix(in srgb, var(--tone, var(--red)) 38%, transparent);
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--tone, var(--red)) 24%, transparent),
+      color-mix(in srgb, var(--tone, var(--red)) 8%, transparent) 70%
+    ),
+    var(--surface-card, var(--surface));
+  box-shadow:
+    0 0.15em 0.9em color-mix(in srgb, var(--tone, var(--red)) 18%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    filter 0.15s ease;
+}
+
+.pill:hover {
+  filter: brightness(1.12);
+}
+
+.pill:active {
+  transform: scale(0.97);
+}
+
+/* alert ribbon: fill the card box it is given */
+.fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 1.4em;
+}
+
+.icon {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  color: #fff;
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--tone, var(--red)) 80%, #fff),
+    var(--tone, var(--red)) 70%
+  );
+  box-shadow: 0 0 0.8em color-mix(in srgb, var(--tone, var(--red)) 55%, transparent);
+}
+
+.icon svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+/* red alerts breathe: a soft ring that fades out (opacity/scale only, so the
+   Pi kiosk stays cheap) */
+.pill[data-tone='alert'] .icon::after {
+  content: '';
+  position: absolute;
+  inset: -0.25em;
+  border-radius: 50%;
+  border: 2px solid var(--tone, var(--red));
+  opacity: 0;
+  animation: ring 2.4s ease-out infinite;
+}
+
+@keyframes ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.85);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill[data-tone='alert'] .icon::after {
+    animation: none;
+  }
+}
+
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.name,
+.why {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: 650;
+  font-size: 0.95em;
+}
+
+.why {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--tone, var(--red)) 60%, var(--text));
+}

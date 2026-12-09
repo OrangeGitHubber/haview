@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { settings, type HeaderOptions } from '../lib/settings';
-import { displayName } from '../lib/names';
-import { alertActive, alertReason } from '../elements/AlertRibbon';
-import { entityIcon, stateTone } from '../elements/EntityCard';
-import { EntityDetailsModal } from '../elements/EntityDetailsModal';
+import { AlertPill } from '../elements/AlertPill';
+import { DevicePopup } from '../elements/DevicePopup';
 import { HouseListDialog, type HouseList } from './HouseListDialog';
 import { WeatherPopup } from './WeatherPopup';
+import { ensureRegFlags, isSettingEntity, regFlags } from '../lib/ha/registryFlags';
 import { useEntitiesByDomain, useEntity } from '../lib/ha/entities';
 import { fmtDate, fmtTime } from '../lib/datetime';
 import { conditionIcon, conditionLabel } from '../views/main/weather/weatherIcons';
@@ -57,13 +56,33 @@ interface Chip {
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
 
 /** lights on, locks, open doors and windows, across the whole house */
+/**
+ * The lights the "lights on" pill counts: not light groups (they would count
+ * their members twice) and not device settings such as status LEDs and
+ * button backlights (HA's entity category), unless changed per light in the
+ * header options (header.lightCount).
+ */
+export function useCountedLights(h: HeaderOptions): HassEntity[] {
+  const lights = useEntitiesByDomain('light').value.filter(
+    (l) => !Array.isArray(l.attributes.entity_id),
+  );
+  const ids = lights.map((l) => l.entity_id).join(',');
+  useEffect(() => ensureRegFlags(ids ? ids.split(',') : []), [ids]);
+  const flags = regFlags.value;
+  return lights.filter((l) => {
+    const own = h.lightCount[l.entity_id];
+    if (own !== undefined) return own;
+    // until the registry answers, leave unknown lights out (no 3 → 0 flicker)
+    return !!flags[l.entity_id] && !isSettingEntity(l.entity_id);
+  });
+}
+
 function useHouseChips(h: HeaderOptions): Chip[] {
-  const lights = useEntitiesByDomain('light').value;
   const locks = useEntitiesByDomain('lock').value;
   const binaries = useEntitiesByDomain('binary_sensor').value;
   const covers = useEntitiesByDomain('cover').value;
-  // a light group (attributes.entity_id) would count its members twice
-  const on = lights.filter((l) => l.state === 'on' && !Array.isArray(l.attributes.entity_id));
+  const real = useCountedLights(h);
+  const on = real.filter((l) => l.state === 'on');
   const live = locks.filter((l) => l.state !== 'unavailable' && l.state !== 'unknown');
   const unlocked = live.filter((l) => l.state !== 'locked');
   const open = [
@@ -118,25 +137,6 @@ function useHouseChips(h: HeaderOptions): Chip[] {
   return chips;
 }
 
-/** the header's "show while…" pills (the alert ribbon's rules, in the header) */
-function useAlertChips(h: HeaderOptions): Chip[] {
-  const chips: Chip[] = [];
-  for (const it of h.alerts) {
-    // useEntity is a plain signal getter (not a hook), safe in a loop
-    const e = useEntity(it.entityId).value;
-    if (!e || !alertActive(e, it)) continue;
-    const tone = stateTone(e);
-    chips.push({
-      key: `alert-${it.id}`,
-      text: `${displayName(e, it.entityId)} · ${alertReason(e, it)}`,
-      icon: entityIcon(e).names[0] ?? 'mdi:alert-circle',
-      tone: tone === 'on' ? 'warm' : tone === 'safe' ? 'ok' : 'warn',
-      entityId: it.entityId,
-    });
-  }
-  return chips;
-}
-
 function WeatherChip() {
   const all = useEntitiesByDomain('weather').value;
   const id = settings.value.weather.entityId ?? all[0]?.entity_id ?? '__none__';
@@ -159,7 +159,7 @@ function WeatherChip() {
 export function PageHeader({ title }: { title: string }) {
   const now = useMinute();
   const h = settings.value.header;
-  const chips = [...useAlertChips(h), ...useHouseChips(h)];
+  const chips = useHouseChips(h);
   const [list, setList] = useState<HouseList | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const [weather, setWeather] = useState(false);
@@ -171,6 +171,9 @@ export function PageHeader({ title }: { title: string }) {
         <div class={styles.greet}>{greeting(now)}</div>
         <h1 class={styles.title}>{title}</h1>
         <div class={styles.chips}>
+          {h.alerts.map((it) => (
+            <AlertPill key={it.id} item={it} />
+          ))}
           {chips.map((c) => {
             const cls = `${styles.chip}${c.tone ? ` ${styles[c.tone]}` : ''}`;
             const inner = (
@@ -212,7 +215,7 @@ export function PageHeader({ title }: { title: string }) {
         </div>
       </button>
       {list && <HouseListDialog list={list} onClose={() => setList(null)} />}
-      {details && <EntityDetailsModal entityId={details} onClose={() => setDetails(null)} />}
+      {details && <DevicePopup entityId={details} onClose={() => setDetails(null)} />}
       {weather && <WeatherPopup onClose={() => setWeather(false)} />}
     </header>
   );
