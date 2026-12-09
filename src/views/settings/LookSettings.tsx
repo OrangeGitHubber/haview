@@ -5,6 +5,7 @@ import { LOOKS, SUN_PHASES, previewPhase, type LookId, type SunPhase } from '../
 import { deleteMedia, preparePhoto, uploadMedia } from '../../lib/lookPhotos';
 import { useSunPhase } from '../../components/LookBackground';
 import { showToast } from '../../components/Toast';
+import { HeaderOptionsDialog } from '../../components/HeaderOptionsDialog';
 import styles from './settings.module.css';
 
 type RowProps = { label: string; hint?: string; children: ComponentChildren };
@@ -20,6 +21,7 @@ export function LookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
   const s = settings.value;
   const now = useSunPhase();
   const [busy, setBusy] = useState<SunPhase | null>(null);
+  const [headerOpts, setHeaderOpts] = useState(false);
   // a preview is only for while you are here
   useEffect(() => () => void (previewPhase.value = null), []);
   const blur: BlurLevel = s.cardStyle === 'glass' ? 'cards' : s.lookBlur === 'off' ? 'off' : 'bg';
@@ -219,7 +221,7 @@ export function LookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
           ))}
         </div>
       </Row>
-      <Row label="Page header" hint="Greeting, big clock, date, weather and house status (lights on, locks, open doors) above the page">
+      <Row label="Page header" hint="Greeting, big clock, date, weather and house status above the page. Tap a pill for the list behind it, tap the clock for the weather. The alert ribbon's rules can move here too.">
         <div class={styles.modeRow}>
           {(
             [
@@ -236,7 +238,11 @@ export function LookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
               {label}
             </button>
           ))}
+          <button class={styles.modeBtn} onClick={() => setHeaderOpts(true)}>
+            Pills, alerts & weather…
+          </button>
         </div>
+        {headerOpts && <HeaderOptionsDialog onClose={() => setHeaderOpts(false)} />}
       </Row>
     </>
   );

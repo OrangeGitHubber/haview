@@ -2,6 +2,21 @@ import type { ComponentChildren, JSX } from 'preact';
 import { GEAR_ICON } from '../lib/icons';
 import styles from './grid.module.css';
 
+/** mdi:resize */
+const SIZE_ICON =
+  'M10.59,12L14.59,8H11V6H18V13H16V9.41L12,13.41V16H20V4H8V12H10.59M22,2V18H12V22H2V12H6V2H22M10,14H4V20H10V14Z';
+
+/** short size names for the badge */
+const TILE_SHORT: Record<string, string> = {
+  s: '1×1',
+  m: '2×1',
+  l: '2×2',
+  w: '4×1',
+  bar: 'strip',
+  xl: '4×2',
+  full: 'full',
+};
+
 const X_ICON =
   'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z';
 
@@ -30,6 +45,7 @@ export function GridItem({
   onDelete,
   onOptions,
   onRelocate,
+  onSize,
   onEditInside,
   tile,
   tileId,
@@ -49,6 +65,8 @@ export function GridItem({
   onOptions?: () => void;
   /** opens the "move this card to another page/collection" picker */
   onRelocate?: () => void;
+  /** Tiles layout: open the size picker (touch screens can't always drag) */
+  onSize?: () => void;
   /** collections only: open the collection's own page, in edit mode, so the
       cards *inside* it can be edited (the gear edits the container itself) */
   onEditInside?: () => void;
@@ -114,6 +132,20 @@ export function GridItem({
               <path d={X_ICON} fill="currentColor" />
             </svg>
           </button>
+          {onSize && tile && (
+            <button
+              class={styles.sizeBadge}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onSize}
+              aria-label="Change tile size"
+              title="Change tile size"
+            >
+              <svg viewBox="0 0 24 24">
+                <path d={SIZE_ICON} fill="currentColor" />
+              </svg>
+              <span>{TILE_SHORT[tile] ?? tile}</span>
+            </button>
+          )}
           {onRelocate && (
             <button
               class={styles.moveBadge}

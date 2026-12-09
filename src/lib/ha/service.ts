@@ -10,7 +10,7 @@ export async function callSvc(
   domain: string,
   service: string,
   data?: Record<string, unknown>,
-  target?: { entity_id: string },
+  target?: { entity_id: string | string[] },
 ): Promise<void> {
   try {
     const conn = await getConnection();

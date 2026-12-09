@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
-import { settings } from '../lib/settings';
+import type { HassEntity } from '../lib/types';
+import { settings, type HeaderOptions } from '../lib/settings';
+import { displayName } from '../lib/names';
+import { alertActive, alertReason } from '../elements/AlertRibbon';
+import { entityIcon, stateTone } from '../elements/EntityCard';
+import { EntityDetailsModal } from '../elements/EntityDetailsModal';
+import { HouseListDialog, type HouseList } from './HouseListDialog';
+import { WeatherPopup } from './WeatherPopup';
 import { useEntitiesByDomain, useEntity } from '../lib/ha/entities';
 import { fmtDate, fmtTime } from '../lib/datetime';
 import { conditionIcon, conditionLabel } from '../views/main/weather/weatherIcons';
@@ -38,15 +45,19 @@ function greeting(d: Date): string {
 }
 
 interface Chip {
+  key: string;
   text: string;
   icon: string;
   tone?: 'warm' | 'warn' | 'ok';
+  /** tapping lists these (house pills) or opens this entity (alert pills) */
+  list?: HouseList;
+  entityId?: string;
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
 
 /** lights on, locks, open doors and windows, across the whole house */
-function useHouseChips(): Chip[] {
+function useHouseChips(h: HeaderOptions): Chip[] {
   const lights = useEntitiesByDomain('light').value;
   const locks = useEntitiesByDomain('lock').value;
   const binaries = useEntitiesByDomain('binary_sensor').value;
@@ -55,30 +66,74 @@ function useHouseChips(): Chip[] {
   const on = lights.filter((l) => l.state === 'on' && !Array.isArray(l.attributes.entity_id));
   const live = locks.filter((l) => l.state !== 'unavailable' && l.state !== 'unknown');
   const unlocked = live.filter((l) => l.state !== 'locked');
-  const open =
-    binaries.filter((b) => b.state === 'on' && OPEN_CLASSES.has(String(b.attributes.device_class)))
-      .length +
-    covers.filter((c) => {
+  const open = [
+    ...binaries.filter(
+      (b) => b.state === 'on' && OPEN_CLASSES.has(String(b.attributes.device_class)),
+    ),
+    ...covers.filter((c) => {
       const dc = c.attributes.device_class;
       return (dc === 'garage' || dc === 'door' || dc === 'gate') && c.state === 'open';
-    }).length;
+    }),
+  ];
+  const ids = (es: HassEntity[]) => es.map((e) => e.entity_id);
   const chips: Chip[] = [];
-  chips.push(
-    on.length
-      ? {
-          text: `${on.length} light${on.length > 1 ? 's' : ''} on`,
-          icon: 'mdi:lightbulb-on',
-          tone: 'warm',
-        }
-      : { text: 'Lights off', icon: 'mdi:lightbulb-outline' },
-  );
-  if (live.length)
+  if (h.lights)
+    chips.push(
+      on.length
+        ? {
+            key: 'lights',
+            text: `${on.length} light${on.length > 1 ? 's' : ''} on`,
+            icon: 'mdi:lightbulb-on',
+            tone: 'warm',
+            list: { kind: 'lights', title: 'Lights on', ids: ids(on) },
+          }
+        : { key: 'lights', text: 'Lights off', icon: 'mdi:lightbulb-outline' },
+    );
+  if (h.locks && live.length)
     chips.push(
       unlocked.length
-        ? { text: `${unlocked.length} unlocked`, icon: 'mdi:lock-open-variant', tone: 'warn' }
-        : { text: 'Locked', icon: 'mdi:lock', tone: 'ok' },
+        ? {
+            key: 'locks',
+            text: `${unlocked.length} unlocked`,
+            icon: 'mdi:lock-open-variant',
+            tone: 'warn',
+            list: { kind: 'locks', title: 'Unlocked', ids: ids(unlocked) },
+          }
+        : {
+            key: 'locks',
+            text: 'Locked',
+            icon: 'mdi:lock',
+            tone: 'ok',
+            list: { kind: 'locks', title: 'Locks', ids: ids(live) },
+          },
     );
-  if (open) chips.push({ text: `${open} open`, icon: 'mdi:door-open', tone: 'warn' });
+  if (h.open && open.length)
+    chips.push({
+      key: 'open',
+      text: `${open.length} open`,
+      icon: 'mdi:door-open',
+      tone: 'warn',
+      list: { kind: 'open', title: 'Open', ids: ids(open) },
+    });
+  return chips;
+}
+
+/** the header's "show while…" pills (the alert ribbon's rules, in the header) */
+function useAlertChips(h: HeaderOptions): Chip[] {
+  const chips: Chip[] = [];
+  for (const it of h.alerts) {
+    // useEntity is a plain signal getter (not a hook), safe in a loop
+    const e = useEntity(it.entityId).value;
+    if (!e || !alertActive(e, it)) continue;
+    const tone = stateTone(e);
+    chips.push({
+      key: `alert-${it.id}`,
+      text: `${displayName(e, it.entityId)} · ${alertReason(e, it)}`,
+      icon: entityIcon(e).names[0] ?? 'mdi:alert-circle',
+      tone: tone === 'on' ? 'warm' : tone === 'safe' ? 'ok' : 'warn',
+      entityId: it.entityId,
+    });
+  }
   return chips;
 }
 
@@ -103,7 +158,11 @@ function WeatherChip() {
  */
 export function PageHeader({ title }: { title: string }) {
   const now = useMinute();
-  const chips = useHouseChips();
+  const h = settings.value.header;
+  const chips = [...useAlertChips(h), ...useHouseChips(h)];
+  const [list, setList] = useState<HouseList | null>(null);
+  const [details, setDetails] = useState<string | null>(null);
+  const [weather, setWeather] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
   return (
@@ -112,15 +171,37 @@ export function PageHeader({ title }: { title: string }) {
         <div class={styles.greet}>{greeting(now)}</div>
         <h1 class={styles.title}>{title}</h1>
         <div class={styles.chips}>
-          {chips.map((c) => (
-            <span key={c.text} class={`${styles.chip}${c.tone ? ` ${styles[c.tone]}` : ''}`}>
-              <MdiIcon names={[c.icon]} class={styles.chipIcon} />
-              {c.text}
-            </span>
-          ))}
+          {chips.map((c) => {
+            const cls = `${styles.chip}${c.tone ? ` ${styles[c.tone]}` : ''}`;
+            const inner = (
+              <>
+                <MdiIcon names={[c.icon]} class={styles.chipIcon} />
+                {c.text}
+              </>
+            );
+            const onTap = c.list
+              ? () => setList(c.list ?? null)
+              : c.entityId
+                ? () => setDetails(c.entityId ?? null)
+                : null;
+            return onTap ? (
+              <button key={c.key} type="button" class={`${cls} ${styles.tap}`} onClick={onTap}>
+                {inner}
+              </button>
+            ) : (
+              <span key={c.key} class={cls}>
+                {inner}
+              </span>
+            );
+          })}
         </div>
       </div>
-      <div class={styles.right}>
+      <button
+        type="button"
+        class={styles.right}
+        onClick={() => setWeather(true)}
+        aria-label="Show the weather"
+      >
         <div class={styles.time}>
           {time}
           {ampm && <small>{ampm}</small>}
@@ -129,7 +210,10 @@ export function PageHeader({ title }: { title: string }) {
           <span>{fmtDate(now, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
           <WeatherChip />
         </div>
-      </div>
+      </button>
+      {list && <HouseListDialog list={list} onClose={() => setList(null)} />}
+      {details && <EntityDetailsModal entityId={details} onClose={() => setDetails(null)} />}
+      {weather && <WeatherPopup onClose={() => setWeather(false)} />}
     </header>
   );
 }

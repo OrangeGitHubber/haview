@@ -85,6 +85,19 @@
 .right {
   margin-left: auto;
   text-align: right;
+  /* a button: tap the clock or weather for the weather popup */
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.right:hover,
+.right:focus-visible {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 .time {
@@ -130,5 +143,185 @@
 
   .date {
     justify-content: flex-start;
+  }
+}
+
+/* pills that open a list or the device */
+.tap {
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tap:hover {
+  filter: brightness(1.15);
+}
+
+/* ---------- pill list (HouseListDialog) ---------- */
+
+.allOff {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.allOff svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.listGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.listArea {
+  margin: 6px 0 2px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.listArea span {
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  transition: opacity 0.2s ease;
+}
+
+.listOff {
+  opacity: 0.55;
+}
+
+.listMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.listIcon {
+  flex: 0 0 auto;
+  width: 1.4em;
+  height: 1.4em;
+  color: var(--tone-on, var(--accent));
+}
+
+.listOff .listIcon {
+  color: var(--text-dim);
+}
+
+.listName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.listState {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+/* a big, easy-to-hit switch */
+.listToggle {
+  flex: 0 0 auto;
+  position: relative;
+  width: 52px;
+  height: 30px;
+  margin-right: 10px;
+  border: 0;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--text-dim) 35%, transparent);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.listToggle span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s ease;
+}
+
+.listToggleOn {
+  background: var(--tone-on, var(--accent));
+}
+
+.listToggleOn span {
+  transform: translateX(22px);
+}
+
+/* ---------- weather popup ---------- */
+
+.wxPop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.wxBody {
+  /* the weather card picks its layout from its own size: this box lands in
+     its larger layouts (current, days and hours) on a TV, smaller on phones */
+  height: min(36rem, 76vh);
+  display: flex;
+}
+
+.wxBody > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.wxTimer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: wxCountdown linear forwards;
+  opacity: 0.7;
+}
+
+@keyframes wxCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }

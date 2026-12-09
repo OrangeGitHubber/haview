@@ -88,6 +88,79 @@ export interface FloorOptions {
   motionHold?: number;
 }
 
+/** One "show while…" rule (same shape as the alert ribbon's AlertItem). */
+export interface HeaderAlert {
+  id: string;
+  entityId: string;
+  op: 'on' | 'off' | 'gt' | 'lt' | 'eq' | 'ne';
+  value?: string;
+}
+
+export interface HeaderWeather {
+  /** '' = the profile's weather entity */
+  entityId: string;
+  forecastDays: number;
+  /** text size, percent */
+  fontScale: number;
+}
+
+export interface HeaderOptions {
+  /** built-in pills: lights on, locks, open doors/windows */
+  lights: boolean;
+  locks: boolean;
+  open: boolean;
+  /** pills shown only while their rule holds (replaces the alert ribbon) */
+  alerts: HeaderAlert[];
+  /** weather popup on tapping the clock/weather; unset = copy the first
+      weather card's settings */
+  weather?: HeaderWeather;
+  /** popup closes by itself after this many seconds (0 = stays open) */
+  weatherClose: number;
+}
+
+export const DEFAULT_HEADER: HeaderOptions = {
+  lights: true,
+  locks: true,
+  open: true,
+  alerts: [],
+  weatherClose: 30,
+};
+
+const ALERT_OPS = new Set(['on', 'off', 'gt', 'lt', 'eq', 'ne']);
+
+function normalizeHeader(raw: unknown): HeaderOptions {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const alerts = Array.isArray(r.alerts)
+    ? r.alerts.flatMap((a): HeaderAlert[] => {
+        const x = (a ?? {}) as Record<string, unknown>;
+        if (typeof x.id !== 'string' || typeof x.entityId !== 'string') return [];
+        const op = ALERT_OPS.has(String(x.op)) ? (x.op as HeaderAlert['op']) : 'on';
+        const out: HeaderAlert = { id: x.id, entityId: x.entityId, op };
+        if (typeof x.value === 'string') out.value = x.value;
+        return [out];
+      })
+    : [];
+  const w = r.weather && typeof r.weather === 'object' ? (r.weather as Record<string, unknown>) : null;
+  const num = (v: unknown, lo: number, hi: number, d: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), lo), hi) : d;
+  return {
+    lights: r.lights !== false,
+    locks: r.locks !== false,
+    open: r.open !== false,
+    alerts,
+    ...(w
+      ? {
+          weather: {
+            entityId: typeof w.entityId === 'string' ? w.entityId : '',
+            forecastDays: num(w.forecastDays, 1, 7, 5),
+            fontScale: num(w.fontScale, 50, 200, 100),
+          },
+        }
+      : {}),
+    weatherClose: num(r.weatherClose, 0, 600, DEFAULT_HEADER.weatherClose),
+  };
+}
+
 export interface AppSettings {
   version: 3;
   title: string;
@@ -123,6 +196,8 @@ export interface AppSettings {
   navStyle: 'sidebar' | 'dock';
   /** greeting, big clock, date, weather and house status above grid pages */
   pageHeader: 'off' | 'main' | 'all';
+  /** what the page header shows: house pills, alert pills, weather popup */
+  header: HeaderOptions;
   /** card surface style: 'solid' flat panels, or 'glass' frosted translucent
       cards that blur the background. backdrop-blur is GPU work, so it defaults
       to 'solid' and is opt-in (fine on the wall TV, heavy on a Raspberry Pi) */
@@ -250,6 +325,7 @@ function defaults(): AppSettings {
     stateCards: 'soft',
     navStyle: 'sidebar',
     pageHeader: 'off',
+    header: DEFAULT_HEADER,
     cardStyle: 'solid',
     glassBlur: 60,
     showTitles: true,
@@ -503,6 +579,7 @@ function normalize(raw: unknown): AppSettings {
     stateCards: r.stateCards === 'off' || r.stateCards === 'strong' ? r.stateCards : 'soft',
     navStyle: r.navStyle === 'dock' ? 'dock' : 'sidebar',
     pageHeader: r.pageHeader === 'main' || r.pageHeader === 'all' ? r.pageHeader : 'off',
+    header: normalizeHeader(r.header),
     cardStyle: r.cardStyle === 'glass' ? 'glass' : 'solid',
     glassBlur:
       typeof r.glassBlur === 'number' && Number.isFinite(r.glassBlur)
@@ -967,3 +1044,7 @@ settings.subscribe((s) => {
     document.documentElement.style.removeProperty('--accent-dim');
   }
 });
+
+export function updateHeader(patch: Partial<HeaderOptions>): void {
+  updateSettings({ header: { ...settings.peek().header, ...patch } });
+}

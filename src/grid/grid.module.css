@@ -898,3 +898,91 @@
 .tileItem:has(> .itemContent:empty) {
   display: none;
 }
+
+/* Tiles: size picker badge, bottom-left (tap instead of dragging the
+   corner; the top edge already holds delete/settings/move) */
+.sizeBadge {
+  position: absolute;
+  bottom: -12px;
+  left: -12px;
+  z-index: 4;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  touch-action: none;
+}
+
+.sizeBadge:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.sizeBadge svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sizeList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.sizeChoice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px;
+  min-height: 96px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sizeChoice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  color: var(--accent);
+}
+
+/* a little picture of the tile on a 4-column grid */
+.sizePic {
+  display: grid;
+  grid-template-columns: repeat(4, 12px);
+  grid-auto-rows: 12px;
+  gap: 2px;
+}
+
+.sizePic i {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-dim) 25%, transparent);
+}
+
+.sizePic i[data-on] {
+  background: currentColor;
+}
+
+/* 1x1 tiles are narrow: icon only */
+[data-tile='s'] > .sizeBadge span {
+  display: none;
+}
+
+[data-tile='s'] > .sizeBadge {
+  padding: 0 8px;
+}

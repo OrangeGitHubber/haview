@@ -22,7 +22,16 @@ import { editOnArrive, openPageForEditing } from './editMode';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { GRID_COLS, type GridElement, type GridRect, type TileSize } from './types';
 import { collides, stackOrder } from './layout';
-import { TILE_GAP, nearestTile, spanOf, tileGeometry, tileOf } from './tiles';
+import {
+  TILE_GAP,
+  TILE_LABEL,
+  TILE_SPAN,
+  nearestTile,
+  spanOf,
+  tileGeometry,
+  tileOf,
+  tileSizesOf,
+} from './tiles';
 import { TileContext } from './tileContext';
 import opt from '../components/options.module.css';
 import styles from './grid.module.css';
@@ -111,6 +120,7 @@ export default function GridPage({
   });
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const [moveFor, setMoveFor] = useState<string | null>(null);
+  const [sizeFor, setSizeFor] = useState<string | null>(null);
 
   useEffect(() => {
     if (!wantEdit) return;
@@ -313,6 +323,49 @@ export default function GridPage({
         </Modal>
       )}
 
+      {sizeFor &&
+        (() => {
+          const el = elements.find((e) => e.id === sizeFor);
+          if (!el) return null;
+          const cur = tileOf(el);
+          return (
+            <Modal onClose={() => setSizeFor(null)} maxWidth={560} label="Tile size">
+              <header class={opt.header}>
+                <span>Tile size</span>
+                <button class={opt.close} onClick={() => setSizeFor(null)} aria-label="Close">
+                  ✕
+                </button>
+              </header>
+              <div class={opt.form}>
+                <div class={styles.sizeList}>
+                  {tileSizesOf(el.type).map((t) => {
+                    const [c, r] = TILE_SPAN[t];
+                    const cc = c === 0 ? 4 : c;
+                    return (
+                      <button
+                        key={t}
+                        class={styles.sizeChoice}
+                        aria-pressed={t === cur}
+                        onClick={() => {
+                          setElementTile(pageId, el.id, t);
+                          setSizeFor(null);
+                        }}
+                      >
+                        <span class={styles.sizePic} aria-hidden="true">
+                          {Array.from({ length: 4 * Math.max(r, 1) }, (_, i) => (
+                            <i key={i} data-on={i % 4 < cc ? '' : undefined} />
+                          ))}
+                        </span>
+                        {TILE_LABEL[t]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </Modal>
+          );
+        })()}
+
       {moveFor && (
         <Modal onClose={() => setMoveFor(null)} maxWidth={380}>
           <header class={opt.header}>
@@ -432,7 +485,7 @@ export default function GridPage({
         )}
         {editing && (
           <p class={styles.tileHint}>
-            Drag a tile to move it. Drag its corner to change its size. Tap it for its settings.
+            Drag a tile to move it. To resize, drag its corner or tap the size button (bottom left). Tap ⚙ for its settings.
           </p>
         )}
 
@@ -493,6 +546,7 @@ export default function GridPage({
                   onRelocate={
                     settings.value.pages.length > 1 ? () => setMoveFor(el.id) : undefined
                   }
+                  onSize={tileSizesOf(el.type).length > 1 ? () => setSizeFor(el.id) : undefined}
                   onEditInside={editInsideOf(el)}
                 >
                   <TileContext.Provider value={layoutTile(size, cols)}>
