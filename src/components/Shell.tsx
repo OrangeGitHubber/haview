@@ -1,6 +1,7 @@
 import { settings } from '../lib/settings';
 import { currentRoute, pageOfRoute } from '../lib/router';
 import { PageHeader } from './PageHeader';
+import { AuroraBackground } from './AuroraBackground';
 import { haBase } from '../lib/config';
 import { minuteTick } from '../lib/clock';
 import { useIdle } from '../lib/useIdle';
@@ -99,7 +100,7 @@ export function Shell() {
           }}
         />
       )}
-      {aurora && <div class="page-aurora" aria-hidden="true" />}
+      {aurora && <AuroraBackground />}
       {/* a page's own background wins; otherwise the look's photo/sky */}
       {!bg && !aurora && s.lookBg === 'photo' && <LookBackground />}
       <StatusBanner />
