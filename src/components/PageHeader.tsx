@@ -131,32 +131,39 @@ function useHouseChips(h: HeaderOptions): Chip[] {
       list: { kind: 'lights', title: `${name} on`, ids: ids(gOn) },
     });
   }
-  if (h.locks && live.length)
-    chips.push(
-      unlocked.length
-        ? {
-            key: 'locks',
-            text: `${unlocked.length} unlocked`,
-            icon: 'mdi:lock-open-variant',
-            tone: 'warn',
-            list: { kind: 'locks', title: 'Unlocked', ids: ids(unlocked) },
-          }
-        : {
-            key: 'locks',
-            text: 'Locked',
-            icon: 'mdi:lock',
-            tone: 'ok',
-            list: { kind: 'locks', title: 'Locks', ids: ids(live) },
-          },
-    );
-  if (h.open && open.length)
+  // the lock itself (bolt out or not); only while one is unlocked. Whether
+  // the door is open is the door sensor's pill below.
+  if (h.locks && unlocked.length)
+    chips.push({
+      key: 'locks',
+      text: `${unlocked.length} unlocked`,
+      icon: 'mdi:lock-open-variant',
+      tone: 'warn',
+      list: { kind: 'locks', title: 'Unlocked', ids: ids(unlocked) },
+    });
+  if (h.open && open.length) {
+    const what = (e: HassEntity) => {
+      const dc = String(e.attributes.device_class);
+      return dc === 'window'
+        ? 'window'
+        : dc === 'garage_door' || dc === 'garage'
+          ? 'garage'
+          : 'door';
+    };
+    const kinds = new Set(open.map(what));
+    const noun = kinds.size === 1 ? [...kinds][0] : 'door';
+    const text =
+      kinds.size === 1
+        ? `${open.length} ${noun}${open.length > 1 ? 's' : ''} open`
+        : `${open.length} doors/windows open`;
     chips.push({
       key: 'open',
-      text: `${open.length} open`,
+      text,
       icon: 'mdi:door-open',
       tone: 'warn',
       list: { kind: 'open', title: 'Open', ids: ids(open) },
     });
+  }
   return chips;
 }
 

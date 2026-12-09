@@ -240,8 +240,8 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
         <Section title="House pills">
           <p class={opt.dim}>Tap a pill on the header to see the list (lights by room).</p>
           {pill('lights', 'Lights on (or "Lights off")')}
-          {pill('locks', 'Locks (unlocked or locked)')}
-          {pill('open', 'Doors and windows open')}
+          {pill('locks', 'Unlocked locks (only while a lock is unlocked)')}
+          {pill('open', 'Doors and windows open (door sensors)')}
           <LightLabels />
           <LightChooser />
         </Section>
