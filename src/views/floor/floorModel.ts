@@ -188,7 +188,7 @@ export function areaIconNames(a: AreaInfo): string[] {
 export interface AreaChip {
   text: string;
   icon: string;
-  tone?: 'warm' | 'warn';
+  tone?: 'warm' | 'warn' | 'motion';
 }
 
 export interface AreaSummary {
@@ -197,18 +197,52 @@ export interface AreaSummary {
   /** lights on, motion, open, locks, playing */
   chips: AreaChip[];
   lightsOn: number;
+  /** 'live': a sensor or camera sees movement now; 'recent': it stopped
+      less than the hold time ago; null: nothing */
+  motion: 'live' | 'recent' | null;
+}
+
+/** How long a room keeps showing motion after the sensor clears (seconds). */
+export const DEFAULT_MOTION_HOLD = 60;
+export const MOTION_HOLD_CHOICES = [0, 30, 60, 120, 300];
+
+/** UniFi Protect smart detections: on while the camera sees one. They have
+    no device class in HA, so they are found by their entity id. */
+const SMART_DETECT = /_(person|vehicle|animal)_detected$/;
+const MOTION_DC = new Set(['motion', 'occupancy', 'presence']);
+const STUCK_MS = 60 * 60 * 1000;
+
+type Who = 'person' | 'vehicle' | 'animal' | 'motion';
+const WHO_CHIP: Record<Who, [string, string]> = {
+  person: ['Person', 'mdi:walk'],
+  vehicle: ['Vehicle', 'mdi:car'],
+  animal: ['Animal', 'mdi:paw'],
+  motion: ['Motion', 'mdi:motion-sensor'],
+};
+const WHO_RANK: Who[] = ['person', 'vehicle', 'animal', 'motion'];
+
+interface SummaryState {
+  state: string;
+  attributes: Record<string, unknown>;
+  last_changed?: string;
 }
 
 /** What is going on in an area, from the states of its entities. */
 export function areaSummary(
   ids: string[],
   c: FloorContents,
-  state: (id: string) => { state: string; attributes: Record<string, unknown> } | undefined,
+  state: (id: string) => SummaryState | undefined,
+  /** keep showing motion this long after it clears (seconds) */
+  holdSec = DEFAULT_MOTION_HOLD,
+  now = Date.now(),
 ): AreaSummary {
   let lightsOn = 0;
   let temp: string | null = null;
   let hum: string | null = null;
-  let motion = false;
+  let live: Who | null = null;
+  let recent: Who | null = null;
+  const pick = (a: Who | null, b: Who) =>
+    a === null || WHO_RANK.indexOf(b) < WHO_RANK.indexOf(a) ? b : a;
   let open = 0;
   let locks = 0;
   let unlocked = 0;
@@ -228,9 +262,21 @@ export function areaSummary(
     } else if (d === 'sensor' && dc === 'humidity' && hum === null) {
       const n = Number(e.state);
       if (Number.isFinite(n)) hum = `${Math.round(n)}% RH`;
+    } else if (
+      d === 'binary_sensor' &&
+      ((typeof dc === 'string' && MOTION_DC.has(dc)) || SMART_DETECT.test(id))
+    ) {
+      const who = (SMART_DETECT.exec(id)?.[1] as Who | undefined) ?? 'motion';
+      const since = e.last_changed ? now - Date.parse(e.last_changed) : 0;
+      // a plain motion sensor "on" for over an hour is stuck (dead battery,
+      // lost power), not someone moving; occupancy/presence may stay on
+      if (e.state === 'on') {
+        if (!(dc === 'motion' && since > STUCK_MS)) live = pick(live, who);
+      } else if (holdSec > 0 && e.last_changed) {
+        if (since >= 0 && since < holdSec * 1000) recent = pick(recent, who);
+      }
     } else if (d === 'binary_sensor' && e.state === 'on') {
-      if (dc === 'motion' || dc === 'occupancy' || dc === 'presence') motion = true;
-      else if (dc === 'door' || dc === 'window' || dc === 'garage_door' || dc === 'opening') open++;
+      if (dc === 'door' || dc === 'window' || dc === 'garage_door' || dc === 'opening') open++;
     } else if (d === 'cover' && (dc === 'garage' || dc === 'door') && e.state === 'open') open++;
     else if (d === 'lock') {
       locks++;
@@ -244,7 +290,8 @@ export function areaSummary(
       icon: 'mdi:lightbulb-on',
       tone: 'warm',
     });
-  if (motion) chips.push({ text: 'Motion', icon: 'mdi:motion-sensor', tone: 'warm' });
+  const who = live ?? recent;
+  if (who) chips.push({ text: WHO_CHIP[who][0], icon: WHO_CHIP[who][1], tone: 'motion' });
   if (open) chips.push({ text: `${open} open`, icon: 'mdi:door-open', tone: 'warn' });
   if (locks)
     chips.push(
@@ -254,5 +301,5 @@ export function areaSummary(
     );
   if (playing) chips.push({ text: 'Playing', icon: 'mdi:play' });
   const climate = [temp, hum].filter((x): x is string => !!x);
-  return { climate, chips, lightsOn };
+  return { climate, chips, lightsOn, motion: live ? 'live' : recent ? 'recent' : null };
 }

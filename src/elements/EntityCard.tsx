@@ -128,7 +128,7 @@ const BINARY_DC_TEXT: Record<string, [string, string]> = {
   connectivity: ['Connected', 'Disconnected'],
 };
 
-function stateText(entity: HassEntity): string {
+export function stateText(entity: HassEntity): string {
   const { state } = entity;
   if (state === 'unavailable') return 'Unavailable';
   if (state === 'unknown') return '—';
@@ -215,6 +215,16 @@ export function stateTone(entity: HassEntity): StateTone | null {
     default:
       return null;
   }
+}
+
+/** The icon a card shows for this entity (HA's own, then a state-aware guess). */
+export function entityIcon(entity: HassEntity): { names: string[]; fallbackPath?: string } {
+  const domain = entity.entity_id.split('.')[0];
+  const haIcon = typeof entity.attributes.icon === 'string' ? [entity.attributes.icon] : [];
+  const names = [...haIcon, ...defaultIconNames(domain, entity), ...domainIconNames(entity.entity_id)];
+  const fallbackPath =
+    domain === 'lock' ? (entity.state === 'locked' ? LOCK_CLOSED : LOCK_OPEN) : GLYPHS[domain];
+  return { names, fallbackPath };
 }
 
 export default function EntityCard({ element, editing }: ElementProps) {

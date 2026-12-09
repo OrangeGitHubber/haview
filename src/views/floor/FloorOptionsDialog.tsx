@@ -9,6 +9,8 @@ import { Modal } from '../../components/Modal';
 import {
   CARD_DOMAINS,
   DEFAULT_MAX_CARDS,
+  DEFAULT_MOTION_HOLD,
+  MOTION_HOLD_CHOICES,
   DOMAIN_LABELS,
   hiddenAreas,
   orderedAreas,
@@ -36,6 +38,7 @@ export function FloorOptionsDialog({
   const domains = o.domains ?? CARD_DOMAINS;
   const max = o.maxCards ?? DEFAULT_MAX_CARDS;
   const style = o.style ?? 'rooms';
+  const hold = o.motionHold ?? DEFAULT_MOTION_HOLD;
   const custom = (o.pinnedEntities?.length ?? 0) + (o.hiddenEntities?.length ?? 0);
 
   const move = (i: number, dir: -1 | 1) => {
@@ -168,6 +171,25 @@ export function FloorOptionsDialog({
             />
             Summary chips (lights on, temperature, motion, open doors, locks)
           </label>
+          <div class={opt.field}>
+            <span class={opt.fieldLabel}>Motion stays on</span>
+            <span class={opt.seg}>
+              {MOTION_HOLD_CHOICES.map((n) => (
+                <button
+                  key={n}
+                  class={`${opt.segBtn}${hold === n ? ` ${opt.segActive}` : ''}`}
+                  onClick={() => set({ motionHold: n })}
+                >
+                  {n === 0 ? 'Live' : n < 60 ? `${n} s` : `${n / 60} min`}
+                </button>
+              ))}
+            </span>
+          </div>
+          <p class={opt.dim}>
+            Motion sensors and cameras (motion, person, vehicle, animal) make a room glow while
+            they see movement. Cameras report each movement for about 10–25 seconds; the room
+            keeps a softer glow for the time chosen here after that.
+          </p>
           <p class={opt.dim}>
             To pick individual devices, open a room and use <strong>Choose cards</strong>.
             {custom > 0 && ` ${custom} device choice${custom > 1 ? 's' : ''} made so far.`}

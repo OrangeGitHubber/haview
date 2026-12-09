@@ -63,3 +63,13 @@ renamed cards and its tooltip shows HA's name). Code: `src/lib/names.ts`.
 Options survive turning floor tabs off and on; a tab rename does not.
 
 Code: `src/lib/ha/floors.ts`, `src/views/floor/`.
+
+## Motion on room cards
+
+`areaSummary` (floorModel.ts) looks at every binary sensor in the area whose device class is motion, occupancy or presence, plus UniFi Protect smart detections (`*_person_detected`, `*_vehicle_detected`, `*_animal_detected`, which have no device class in HA).
+
+- **Live** (a sensor is on): the room card flashes once, then its edge pulses in the motion colour (`--tone-motion`). A corner icon and a chip show what was seen: Person, Vehicle, Animal or Motion, in that order of preference.
+- **Recent** (cleared less than `floorOptions.motionHold` seconds ago, default 60): a steady soft edge and a dimmed icon. 0 = live only. Set in the floor options under "Motion stays on".
+- A `motion` sensor that has been on for more than an hour is treated as stuck and ignored (occupancy and presence sensors are not).
+- UniFi cameras report each movement for roughly 10–25 seconds (measured 2026-12-09: kitchen 18 s, garage 17 s, G5 Pro 24 s, doorbell 9 s on average).
+- The "recent" check uses a clock that ticks every 5 s while a floor page is open. Only opacity is animated, so it stays cheap on the Pi.

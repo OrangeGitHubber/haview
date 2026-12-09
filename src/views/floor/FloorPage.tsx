@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { settings, updateFloorOptions, type FloorOptions } from '../../lib/settings';
 import {
   areaList,
@@ -23,6 +24,7 @@ import {
   areaGroups,
   areaIconNames,
   areaSummary,
+  DEFAULT_MOTION_HOLD,
   hiddenAreas,
   orderedAreas,
   shownOnFloor,
@@ -38,6 +40,26 @@ const BACK = 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z';
 const ROOM_PHOTO_EDGE = 1280;
 
 const stateOf = (id: string) => useEntity(id).value;
+
+/** a clock for "motion a moment ago": ticks every 5 s while a floor shows */
+const nowTick = signal(Date.now());
+let tickUsers = 0;
+let tickTimer: ReturnType<typeof setInterval> | undefined;
+function useNowTick(): number {
+  useEffect(() => {
+    if (tickUsers++ === 0) {
+      nowTick.value = Date.now(); // the clock stood still while no floor showed
+      tickTimer = setInterval(() => (nowTick.value = Date.now()), 5000);
+    }
+    return () => {
+      if (--tickUsers === 0) clearInterval(tickTimer);
+    };
+  }, []);
+  return nowTick.value;
+}
+
+const summaryOf = (ids: string[], data: FloorContents, opts: FloorOptions) =>
+  areaSummary(ids, data, stateOf, opts.motionHold ?? DEFAULT_MOTION_HOLD, nowTick.value);
 
 /**
  * A nav tab built live from one Home Assistant floor. Room style (default):
@@ -56,6 +78,7 @@ export default function FloorPage({ pageId }: { pageId: string }) {
   const { data, error } = useFloorContents(floorId);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const roomId = subOfRoute(currentRoute.value);
+  useNowTick();
 
   if (!page) return null;
 
@@ -164,7 +187,7 @@ function Chips({ chips, extra }: { chips: AreaChip[]; extra?: string[] }) {
           key={c.text}
           class={`${styles.chip}${c.tone === 'warm' ? ` ${styles.chipWarm}` : ''}${
             c.tone === 'warn' ? ` ${styles.chipWarn}` : ''
-          }`}
+          }${c.tone === 'motion' ? ` ${styles.chipMotion}` : ''}`}
         >
           {c.icon && <MdiIcon names={[c.icon]} class={styles.chipIcon} />}
           {c.text}
@@ -187,7 +210,7 @@ function RoomCard({
   onOpen: () => void;
 }) {
   const ids = data.areas[area.area_id] ?? [];
-  const sum = areaSummary(ids, data, stateOf);
+  const sum = summaryOf(ids, data, opts);
   const photo = opts.areaPhotos?.[area.area_id];
   const isDead = (id: string) => stateOf(id)?.state === 'unavailable';
   const controls = areaCards(area.area_id, { ...opts, maxCards: 0 }, data, isDead).cards.length;
@@ -198,7 +221,13 @@ function RoomCard({
       : 'No controls';
   return (
     <button
-      class={`${styles.room}${photo ? ` ${styles.roomPhoto}` : ''}${sum.lightsOn ? ` ${styles.lit}` : ''}`}
+      class={`${styles.room}${photo ? ` ${styles.roomPhoto}` : ''}${sum.lightsOn ? ` ${styles.lit}` : ''}${
+        sum.motion === 'live'
+          ? ` ${styles.moving}`
+          : sum.motion === 'recent'
+            ? ` ${styles.moved}`
+            : ''
+      }`}
       style={photo ? { '--room-photo': `url("${photo.src}")` } : undefined}
       onClick={onOpen}
       aria-label={`Open ${area.name}`}
@@ -210,6 +239,13 @@ function RoomCard({
             <MdiIcon names={areaIconNames(area)} />
           </span>
           <span class={styles.roomSum}>{line}</span>
+          {sum.motion && (
+            <span class={styles.motionDot} title="Motion">
+              <MdiIcon
+                names={[sum.chips.find((c) => c.tone === 'motion')?.icon ?? 'mdi:motion-sensor']}
+              />
+            </span>
+          )}
         </span>
         <span class={styles.roomName}>{area.name}</span>
         {opts.chips !== false && sum.chips.length > 0 && (
@@ -237,7 +273,7 @@ function AreaPanel({
   const { cards, more } = areaCards(area.area_id, opts, data, isDead);
   const ids = data.areas[area.area_id] ?? [];
   const total = ids.filter((id) => usable(id, data)).length;
-  const sum = areaSummary(ids, data, stateOf);
+  const sum = summaryOf(ids, data, opts);
 
   return (
     <section class={styles.panel}>
@@ -297,7 +333,7 @@ function RoomPage({
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const ids = data.areas[area.area_id] ?? [];
-  const sum = areaSummary(ids, data, stateOf);
+  const sum = summaryOf(ids, data, opts);
   const photo = opts.areaPhotos?.[area.area_id];
   const isDead = (id: string) => stateOf(id)?.state === 'unavailable';
   const { cards } = areaCards(area.area_id, { ...opts, maxCards: 0 }, data, isDead);

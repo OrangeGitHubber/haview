@@ -84,6 +84,8 @@ export interface FloorOptions {
   style?: 'rooms' | 'panels';
   /** room card photos per area id (uploaded, see lookPhotos.ts) */
   areaPhotos?: Record<string, LookPhoto>;
+  /** seconds a room keeps showing motion after its sensors clear (default 60) */
+  motionHold?: number;
 }
 
 export interface AppSettings {
@@ -364,6 +366,8 @@ function normalizeFloorOptions(raw: unknown): Record<string, FloorOptions> {
       f.maxCards = Math.min(Math.max(Math.round(o.maxCards), 0), 60);
     if (typeof o.chips === 'boolean') f.chips = o.chips;
     if (o.style === 'rooms' || o.style === 'panels') f.style = o.style;
+    if (typeof o.motionHold === 'number' && Number.isFinite(o.motionHold))
+      f.motionHold = Math.min(Math.max(Math.round(o.motionHold), 0), 3600);
     if (o.areaPhotos && typeof o.areaPhotos === 'object') {
       const photos: Record<string, LookPhoto> = {};
       for (const [aid, ph] of Object.entries(o.areaPhotos as Record<string, unknown>)) {
