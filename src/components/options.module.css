@@ -603,3 +603,23 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* a light group row: label select, pill name, remove */
+.groupRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.groupRow select,
+.groupRow input[type='text'] {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  min-width: 0;
+}

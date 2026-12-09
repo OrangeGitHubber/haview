@@ -4,6 +4,7 @@ import { useEntitiesByDomain } from '../lib/ha/entities';
 import { isSettingEntity, regFlags } from '../lib/ha/registryFlags';
 import { isLightEntity, isLightSwitch } from '../lib/lightish';
 import { displayName } from '../lib/names';
+import { ensureLabels, haLabels, labelName } from '../lib/ha/labels';
 import { useCountedLights } from './PageHeader';
 import { Section, Field } from './OptionsDialog';
 import {
@@ -12,6 +13,7 @@ import {
   settings,
   updateHeader,
   type HeaderAlert,
+  type LightGroup,
   type HeaderWeather,
 } from '../lib/settings';
 import { AlertRulesEditor } from '../elements/AlertRulesEditor';
@@ -50,8 +52,8 @@ function LightChooser() {
         <span class={opt.summaryText}>
           <span class={opt.summaryName}>Lights counted</span>
           <span class={opt.dim}>
-            {counted.size} of {all.length}: lights, and switches named light or lamp (status LEDs
-            and backlights are left out)
+            {counted.size} of {all.length}: lights, plus switches with the light label or named
+            light/lamp (status LEDs and backlights are left out)
           </span>
         </span>
         <button class={opt.segBtn} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -79,6 +81,102 @@ function LightChooser() {
           ))}
         </ul>
       )}
+    </>
+  );
+}
+
+/** a select of Home Assistant's labels; keeps a label HA no longer has */
+function LabelSelect({
+  value,
+  onChange,
+  none,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+  none: string;
+}) {
+  ensureLabels();
+  const labels = haLabels.value ?? [];
+  const missing = value && !labels.some((l) => l.label_id === value);
+  return (
+    <select value={value} onChange={(e) => onChange((e.target as HTMLSelectElement).value)}>
+      <option value="">{none}</option>
+      {missing && <option value={value}>{value} (not in Home Assistant yet)</option>}
+      {labels.map((l) => (
+        <option key={l.label_id} value={l.label_id}>
+          {l.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/**
+ * Lights by Home Assistant label: the label that makes a switch (a Kasa wall
+ * switch, a lamp plug) count as a light, and extra groups with a pill each.
+ */
+function LightLabels() {
+  const h = settings.value.header;
+  const setGroup = (id: string, patch: Partial<LightGroup>) =>
+    updateHeader({
+      lightGroups: h.lightGroups.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+    });
+  return (
+    <>
+      <Field label="Light label">
+        <LabelSelect
+          value={h.lightLabel}
+          onChange={(v) => updateHeader({ lightLabel: v })}
+          none="None (names only)"
+        />
+      </Field>
+      <p class={opt.dim}>
+        Switches with this Home Assistant label count as lights, whatever their name. Switches named
+        “… light” or “… lamp” count anyway.
+      </p>
+      <div class={opt.summary}>
+        <span class={opt.summaryText}>
+          <span class={opt.summaryName}>Light groups</span>
+          <span class={opt.dim}>
+            Another label, such as “Kids lights”, gets its own pill (“2 kids lights on”) while any
+            of them is on. They still count in “lights on”.
+          </span>
+        </span>
+        <button
+          class={opt.segBtn}
+          onClick={() =>
+            updateHeader({
+              lightGroups: [...h.lightGroups, { id: newId('g'), label: '', name: '' }],
+            })
+          }
+        >
+          Add group
+        </button>
+      </div>
+      {h.lightGroups.map((g) => (
+        <div key={g.id} class={opt.groupRow}>
+          <LabelSelect
+            value={g.label}
+            onChange={(v) => setGroup(g.id, { label: v, name: g.name || (v ? labelName(v) : '') })}
+            none="Choose a label…"
+          />
+          <input
+            type="text"
+            value={g.name}
+            placeholder={g.label ? labelName(g.label) : 'Pill name'}
+            onInput={(e) => setGroup(g.id, { name: (e.target as HTMLInputElement).value })}
+            aria-label="Pill name"
+          />
+          <button
+            class={opt.segBtn}
+            onClick={() =>
+              updateHeader({ lightGroups: h.lightGroups.filter((x) => x.id !== g.id) })
+            }
+          >
+            Remove
+          </button>
+        </div>
+      ))}
     </>
   );
 }
@@ -144,6 +242,7 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
           {pill('lights', 'Lights on (or "Lights off")')}
           {pill('locks', 'Locks (unlocked or locked)')}
           {pill('open', 'Doors and windows open')}
+          <LightLabels />
           <LightChooser />
         </Section>
 

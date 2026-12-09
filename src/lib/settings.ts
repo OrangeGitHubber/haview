@@ -104,6 +104,14 @@ export interface HeaderWeather {
   fontScale: number;
 }
 
+export interface LightGroup {
+  id: string;
+  /** HA label id */
+  label: string;
+  /** pill text, e.g. "Kids lights" */
+  name: string;
+}
+
 export interface HeaderOptions {
   /** built-in pills: lights on, locks, open doors/windows */
   lights: boolean;
@@ -112,6 +120,10 @@ export interface HeaderOptions {
   /** per light: true = count it in "lights on", false = never; unset = count
       real lights, not device settings (status LEDs, backlights) */
   lightCount: Record<string, boolean>;
+  /** HA label id that makes a switch a light ('' = none); default 'lights' */
+  lightLabel: string;
+  /** extra light groups by HA label, each with its own pill ("2 kids lights on") */
+  lightGroups: LightGroup[];
   /** pills shown only while their rule holds (replaces the alert ribbon) */
   alerts: HeaderAlert[];
   /** weather popup on tapping the clock/weather; unset = copy the first
@@ -126,6 +138,8 @@ export const DEFAULT_HEADER: HeaderOptions = {
   locks: true,
   open: true,
   lightCount: {},
+  lightLabel: 'lights',
+  lightGroups: [],
   alerts: [],
   weatherClose: 30,
 };
@@ -156,6 +170,15 @@ function normalizeHeader(raw: unknown): HeaderOptions {
         r.lightCount && typeof r.lightCount === 'object' ? (r.lightCount as object) : {},
       ).filter(([k, v]) => /^(light|switch)\.[a-z0-9_]+$/.test(k) && typeof v === 'boolean'),
     ),
+    lightLabel: typeof r.lightLabel === 'string' ? r.lightLabel : DEFAULT_HEADER.lightLabel,
+    lightGroups: Array.isArray(r.lightGroups)
+      ? r.lightGroups.flatMap((g): LightGroup[] => {
+          const x = (g ?? {}) as Record<string, unknown>;
+          return typeof x.id === 'string' && typeof x.label === 'string'
+            ? [{ id: x.id, label: x.label, name: typeof x.name === 'string' ? x.name : '' }]
+            : [];
+        })
+      : [],
     alerts,
     ...(w
       ? {

@@ -6,6 +6,7 @@ import { DevicePopup } from '../elements/DevicePopup';
 import { HouseListDialog, type HouseList } from './HouseListDialog';
 import { WeatherPopup } from './WeatherPopup';
 import { isLightEntity, isLightSwitch } from '../lib/lightish';
+import { ensureLabels, labelName } from '../lib/ha/labels';
 import { ensureRegFlags, isSettingEntity, regFlags } from '../lib/ha/registryFlags';
 import { useEntitiesByDomain, useEntity } from '../lib/ha/entities';
 import { fmtDate, fmtTime } from '../lib/datetime';
@@ -73,7 +74,7 @@ export function useCountedLights(h: HeaderOptions): HassEntity[] {
   const flags = regFlags.value;
   const lights = [
     ...lightEnts,
-    // smart wall switches and lamp plugs: labelled "Light", or named "… light" / "… lamp"
+    // smart wall switches and lamp plugs: with the light label, or named "… light" / "… lamp"
     ...switches.filter((sw) => isLightSwitch(sw, flags[sw.entity_id]?.labels)),
   ];
   return lights.filter((l) => {
@@ -90,6 +91,7 @@ function useHouseChips(h: HeaderOptions): Chip[] {
   const covers = useEntitiesByDomain('cover').value;
   const real = useCountedLights(h);
   const on = real.filter((l) => l.state === 'on');
+  const flags = regFlags.value;
   const live = locks.filter((l) => l.state !== 'unavailable' && l.state !== 'unknown');
   const unlocked = live.filter((l) => l.state !== 'locked');
   const open = [
@@ -115,6 +117,21 @@ function useHouseChips(h: HeaderOptions): Chip[] {
           }
         : { key: 'lights', text: 'Lights off', icon: 'mdi:lightbulb-outline' },
     );
+  if (h.lightGroups.length) ensureLabels();
+  // extra light groups by HA label ("Kids lights"): a pill while any is on
+  for (const g of h.lightGroups) {
+    if (!g.label) continue;
+    const gOn = on.filter((l) => flags[l.entity_id]?.labels.includes(g.label));
+    if (!gOn.length) continue;
+    const name = g.name.trim() || labelName(g.label);
+    chips.push({
+      key: `lg-${g.id}`,
+      text: `${gOn.length} ${name.toLowerCase()} on`,
+      icon: 'mdi:lightbulb-group',
+      tone: 'warm',
+      list: { kind: 'lights', title: `${name} on`, ids: ids(gOn) },
+    });
+  }
   if (h.locks && live.length)
     chips.push(
       unlocked.length
