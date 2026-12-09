@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { useEntitiesByDomain } from '../lib/ha/entities';
-import { isSettingEntity, regFlags } from '../lib/ha/registryFlags';
+import { isSettingEntity, labelsOf } from '../lib/ha/registryFlags';
 import { isLightEntity, isLightSwitch } from '../lib/lightish';
 import { displayName } from '../lib/names';
 import { ensureLabels, haLabels, labelName } from '../lib/ha/labels';
@@ -32,7 +32,7 @@ function LightChooser() {
   const all = [
     ...useEntitiesByDomain('light').value.filter(isLightEntity),
     ...useEntitiesByDomain('switch').value.filter((sw) =>
-      isLightSwitch(sw, regFlags.value[sw.entity_id]?.labels),
+      isLightSwitch(sw, labelsOf(sw.entity_id)),
     ),
   ];
   const counted = new Set(useCountedLights(h).map((l) => l.entity_id));

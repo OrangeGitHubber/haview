@@ -1,6 +1,7 @@
 import type { FloorOptions } from '../../lib/settings';
 import type { HassEntity } from '../../lib/types';
 import { isLightSwitch } from '../../lib/lightish';
+import { labelsOf } from '../../lib/ha/registryFlags';
 import type { AreaInfo, FloorContents } from '../../lib/ha/floors';
 
 /** Entity domains shown as cards on a floor page unless changed per floor. */
@@ -263,7 +264,10 @@ export function areaSummary(
       // a wall switch or lamp plug named "… light" / "… lamp" is a light
       if (
         e.state === 'on' &&
-        isLightSwitch({ entity_id: id, ...e } as HassEntity, c.reg[id]?.labels)
+        isLightSwitch(
+          { entity_id: id, ...e } as HassEntity,
+          labelsOf(id, c.deviceOf[id] ?? c.reg[id]?.device_id),
+        )
       )
         lightsOn++;
     } else if (d === 'light' && e.state === 'on') lightsOn++;

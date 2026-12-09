@@ -7,7 +7,7 @@ import { HouseListDialog, type HouseList } from './HouseListDialog';
 import { WeatherPopup } from './WeatherPopup';
 import { isLightEntity, isLightSwitch } from '../lib/lightish';
 import { ensureLabels, labelName } from '../lib/ha/labels';
-import { ensureRegFlags, isSettingEntity, regFlags } from '../lib/ha/registryFlags';
+import { labelsOf, ensureRegFlags, isSettingEntity, regFlags } from '../lib/ha/registryFlags';
 import { useEntitiesByDomain, useEntity } from '../lib/ha/entities';
 import { fmtDate, fmtTime } from '../lib/datetime';
 import { conditionIcon, conditionLabel } from '../views/main/weather/weatherIcons';
@@ -75,7 +75,7 @@ export function useCountedLights(h: HeaderOptions): HassEntity[] {
   const lights = [
     ...lightEnts,
     // smart wall switches and lamp plugs: with the light label, or named "… light" / "… lamp"
-    ...switches.filter((sw) => isLightSwitch(sw, flags[sw.entity_id]?.labels)),
+    ...switches.filter((sw) => isLightSwitch(sw, labelsOf(sw.entity_id))),
   ];
   return lights.filter((l) => {
     const own = h.lightCount[l.entity_id];
@@ -91,7 +91,6 @@ function useHouseChips(h: HeaderOptions): Chip[] {
   const covers = useEntitiesByDomain('cover').value;
   const real = useCountedLights(h);
   const on = real.filter((l) => l.state === 'on');
-  const flags = regFlags.value;
   const live = locks.filter((l) => l.state !== 'unavailable' && l.state !== 'unknown');
   const unlocked = live.filter((l) => l.state !== 'locked');
   const open = [
@@ -121,7 +120,7 @@ function useHouseChips(h: HeaderOptions): Chip[] {
   // extra light groups by HA label ("Kids lights"): a pill while any is on
   for (const g of h.lightGroups) {
     if (!g.label) continue;
-    const gOn = on.filter((l) => flags[l.entity_id]?.labels.includes(g.label));
+    const gOn = on.filter((l) => labelsOf(l.entity_id).includes(g.label));
     if (!gOn.length) continue;
     const name = g.name.trim() || labelName(g.label);
     chips.push({
