@@ -64,14 +64,18 @@ const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
  * header options (header.lightCount).
  */
 export function useCountedLights(h: HeaderOptions): HassEntity[] {
-  const lights = [
-    ...useEntitiesByDomain('light').value.filter(isLightEntity),
-    // smart wall switches and lamp plugs named "… light" / "… lamp"
-    ...useEntitiesByDomain('switch').value.filter(isLightSwitch),
-  ];
-  const ids = lights.map((l) => l.entity_id).join(',');
+  const lightEnts = useEntitiesByDomain('light').value.filter(isLightEntity);
+  const switches = useEntitiesByDomain('switch').value;
+  // registry flags for every light and switch: entity category (device
+  // settings are left out) and labels (a switch labelled "Light" counts)
+  const ids = [...lightEnts, ...switches].map((l) => l.entity_id).join(',');
   useEffect(() => ensureRegFlags(ids ? ids.split(',') : []), [ids]);
   const flags = regFlags.value;
+  const lights = [
+    ...lightEnts,
+    // smart wall switches and lamp plugs: labelled "Light", or named "… light" / "… lamp"
+    ...switches.filter((sw) => isLightSwitch(sw, flags[sw.entity_id]?.labels)),
+  ];
   return lights.filter((l) => {
     const own = h.lightCount[l.entity_id];
     if (own !== undefined) return own;

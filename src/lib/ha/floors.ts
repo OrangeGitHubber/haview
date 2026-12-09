@@ -166,6 +166,7 @@ export interface RegEntry {
   hidden_by: string | null;
   entity_category: 'config' | 'diagnostic' | null;
   icon?: string | null;
+  labels?: string[];
 }
 
 export interface FloorContents {

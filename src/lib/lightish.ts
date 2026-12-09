@@ -3,7 +3,7 @@ import type { HassEntity } from './types';
 /**
  * Many lights in Home Assistant are switches: smart wall switches and plugs
  * with a lamp on them (switch.workshop_bench_light, switch.werner_s_desk_lamp_left).
- * A switch counts as a light when its name says so. Device settings next
+ * A switch counts as a light when it has the HA label "Light" or its name says so. Device settings next
  * to them ("… LED", "Status light", "Light sensor enabled") are left out by
  * the caller through HA's entity category, so no per-device marking is
  * needed. A switch shown as a light in HA ("Show as → Light") is a light.*
@@ -11,8 +11,16 @@ import type { HassEntity } from './types';
  */
 const LIGHT_WORDS = /\b(lights?|lamps?|lighting|chandelier|sconces?|pendants?|bulbs?)\b/i;
 
-export function isLightSwitch(e: HassEntity): boolean {
+/** HA label ids that mark a switch as a light (a label named "Light" or "Lights") */
+export const LIGHT_LABELS = ['light', 'lights'];
+
+/**
+ * A switch that is a light: it carries the Home Assistant label "Light"
+ * (the explicit way, works whatever the name), or its name says light/lamp.
+ */
+export function isLightSwitch(e: HassEntity, labels?: string[] | null): boolean {
   if (!e.entity_id.startsWith('switch.')) return false;
+  if (labels?.some((l) => LIGHT_LABELS.includes(l))) return true;
   const name = String(e.attributes.friendly_name ?? e.entity_id.replace(/_/g, ' '));
   return LIGHT_WORDS.test(name);
 }

@@ -261,7 +261,11 @@ export function areaSummary(
     const dc = e.attributes.device_class;
     if (d === 'switch') {
       // a wall switch or lamp plug named "… light" / "… lamp" is a light
-      if (e.state === 'on' && isLightSwitch({ entity_id: id, ...e } as HassEntity)) lightsOn++;
+      if (
+        e.state === 'on' &&
+        isLightSwitch({ entity_id: id, ...e } as HassEntity, c.reg[id]?.labels)
+      )
+        lightsOn++;
     } else if (d === 'light' && e.state === 'on') lightsOn++;
     else if (d === 'sensor' && dc === 'temperature' && temp === null) {
       const n = Number(e.state);

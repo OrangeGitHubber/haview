@@ -5,6 +5,8 @@ export interface RegFlags {
   /** 'config' / 'diagnostic': a device setting (an LED, a backlight), not a real control */
   category: string | null;
   hidden: boolean;
+  /** HA label ids (e.g. 'light') */
+  labels: string[];
 }
 
 /** entity id → registry flags, filled on demand (the full registry is huge here) */
@@ -23,14 +25,21 @@ export function ensureRegFlags(ids: string[]): void {
   getConnection()
     .then((conn) =>
       conn.sendMessagePromise<
-        Record<string, { entity_category: string | null; hidden_by: string | null } | null>
+        Record<
+          string,
+          { entity_category: string | null; hidden_by: string | null; labels?: string[] } | null
+        >
       >({ type: 'config/entity_registry/get_entries', entity_ids: missing }),
     )
     .then((reg) => {
       const next = { ...regFlags.peek() };
       for (const id of missing) {
         const r = reg[id];
-        next[id] = { category: r?.entity_category ?? null, hidden: !!r?.hidden_by };
+        next[id] = {
+          category: r?.entity_category ?? null,
+          hidden: !!r?.hidden_by,
+          labels: Array.isArray(r?.labels) ? r.labels : [],
+        };
       }
       regFlags.value = next;
     })
