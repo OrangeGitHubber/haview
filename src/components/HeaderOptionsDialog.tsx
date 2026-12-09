@@ -310,7 +310,7 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
             </div>
           </Field>
           <TextSizeRow scale={w.fontScale} onChange={(pct) => setWeather({ fontScale: pct })} />
-          <Field label="Closes by itself">
+          <Field label="Closes by itself (weather and lights popups)">
             <div class={opt.seg}>
               {CLOSE_CHOICES.map((n) => (
                 <button

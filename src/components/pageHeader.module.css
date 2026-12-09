@@ -209,10 +209,6 @@
   transition: opacity 0.2s ease;
 }
 
-.listOff {
-  opacity: 0.55;
-}
-
 .listMain {
   flex: 1;
   min-width: 0;
@@ -233,10 +229,6 @@
   width: 1.4em;
   height: 1.4em;
   color: var(--tone-on, var(--accent));
-}
-
-.listOff .listIcon {
-  color: var(--text-dim);
 }
 
 .listName {
@@ -278,12 +270,30 @@
   transition: transform 0.2s ease;
 }
 
-.listToggleOn {
-  background: var(--tone-on, var(--accent));
+/* lights list: the same cards as a room page (floor.module.css .roomCards) */
+.lightCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  grid-auto-rows: 7rem;
+  gap: 8px;
 }
 
-.listToggleOn span {
-  transform: translateX(22px);
+.lightCell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  --surface-card: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+
+.lightCell > *:first-child {
+  width: 100%;
+  height: 100%;
+}
+
+/* the countdown bar stays at the bottom of the panel while the list scrolls */
+.wxTimer.listTimer {
+  position: sticky;
+  flex: 0 0 auto;
 }
 
 /* ---------- weather popup ---------- */

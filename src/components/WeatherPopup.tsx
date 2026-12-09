@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { settings, type HeaderWeather } from '../lib/settings';
+import { useAutoClose } from '../lib/useAutoClose';
 import WeatherWidget from '../views/main/weather/WeatherWidget';
 import type { GridElement } from '../grid/types';
 import opt from './options.module.css';
@@ -29,19 +29,13 @@ export function headerWeatherOf(): HeaderWeather {
 /**
  * Tapping the page header's clock or weather: a big weather card in a popup.
  * It closes by itself after header.weatherClose seconds (0 = never); any tap
- * inside restarts the countdown, shown as a thin bar along the bottom.
+ * restarts the countdown, shown as a thin bar along the bottom.
  */
 export function WeatherPopup({ onClose }: { onClose: () => void }) {
   const w = headerWeatherOf();
   const secs = settings.value.header.weatherClose;
-  // bumped on each tap inside, restarting both the timer and the bar
-  const [round, setRound] = useState(0);
-
-  useEffect(() => {
-    if (!secs) return;
-    const t = setTimeout(onClose, secs * 1000);
-    return () => clearTimeout(t);
-  }, [secs, round]);
+  // bumped on each tap, restarting both the timer and the bar
+  const round = useAutoClose(secs, onClose);
 
   const element: GridElement = {
     id: 'header-weather',
@@ -60,7 +54,7 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal onClose={onClose} maxWidth={980} label="Weather">
-      <div class={styles.wxPop} onPointerDown={() => setRound((r) => r + 1)}>
+      <div class={styles.wxPop}>
         <header class={opt.header}>
           <span>Weather</span>
           <button class={opt.close} onClick={onClose} aria-label="Close">

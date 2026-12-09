@@ -7,7 +7,10 @@ import { placesOf, type EntityPlace } from '../lib/ha/areaOf';
 import { ensureFloorStructure, floors } from '../lib/ha/floors';
 import { displayName } from '../lib/names';
 import { entityIcon, stateText, stateTone } from '../elements/EntityCard';
+import EntityCard from '../elements/EntityCard';
 import { DevicePopup } from '../elements/DevicePopup';
+import { settings } from '../lib/settings';
+import { useAutoClose } from '../lib/useAutoClose';
 import opt from './options.module.css';
 import styles from './pageHeader.module.css';
 
@@ -21,8 +24,11 @@ const NO_AREA = 'No area';
 
 /**
  * What's behind a page-header pill: the lights that are on (or the locks, or
- * what's open), grouped by area. Lights can be switched off from here, one
- * by one or all at once; any row opens that device's details.
+ * what's open), grouped by area. Lights show as the same cards as on a room
+ * page (tap = on/off, chevron = brightness/colour, hold = nickname) and can
+ * all be switched off at once; the lights list closes by itself like the
+ * weather popup (header.weatherClose). Lock and open rows open the device's
+ * details.
  */
 export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: () => void }) {
   // the pill's own list when it was tapped; rows that change state stay
@@ -64,8 +70,10 @@ export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: (
   );
 
   const lightsOn = list.kind === 'lights';
+  const secs = lightsOn ? settings.value.header.weatherClose : 0;
+  const round = useAutoClose(secs, onClose);
   return (
-    <Modal onClose={onClose} maxWidth={520} label={list.title}>
+    <Modal onClose={onClose} maxWidth={lightsOn ? 760 : 520} label={list.title}>
       <header class={opt.header}>
         <span>
           {list.title} · {ids.length}
@@ -93,12 +101,42 @@ export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: (
                 {area}
                 {g.floor && g.floor !== area && <span> · {g.floor}</span>}
               </h3>
-              {g.ids.map((id) => (
-                <Row key={id} id={id} kind={list.kind} onDetails={() => setDetails(id)} />
-              ))}
+              {lightsOn ? (
+                <div class={styles.lightCards}>
+                  {g.ids.map((id) => (
+                    <div key={id} class={styles.lightCell}>
+                      <EntityCard
+                        pageId=""
+                        editing={false}
+                        element={{
+                          id,
+                          type: 'entity',
+                          x: 0,
+                          y: 0,
+                          w: 6,
+                          h: 4,
+                          options: { entityId: id },
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                g.ids.map((id) => (
+                  <Row key={id} id={id} kind={list.kind} onDetails={() => setDetails(id)} />
+                ))
+              )}
             </section>
           ))}
       </div>
+      {secs > 0 && (
+        <div
+          key={round}
+          class={`${styles.wxTimer} ${styles.listTimer}`}
+          style={{ animationDuration: `${secs}s` }}
+          aria-hidden="true"
+        />
+      )}
       {details && <DevicePopup entityId={details} onClose={() => setDetails(null)} />}
     </Modal>
   );
@@ -115,27 +153,18 @@ function Row({
 }) {
   const e = useEntity(id).value;
   if (!e) return null;
-  const on = e.state === 'on';
   const icon = entityIcon(e);
-  // a light on a wall switch or plug: a bulb, not a toggle
-  if (kind === 'lights' && id.startsWith('switch.') && typeof e.attributes.icon !== 'string')
-    icon.names = on ? ['mdi:lightbulb-on', 'mdi:lightbulb'] : ['mdi:lightbulb-outline'];
-  const bri = e.attributes.brightness;
-  const state =
-    kind === 'lights' && on && typeof bri === 'number'
-      ? `${Math.round((bri / 255) * 100)}%`
-      : stateText(e);
   return (
-    <div class={`${styles.listRow}${kind === 'lights' && !on ? ` ${styles.listOff}` : ''}`}>
+    <div class={styles.listRow}>
       <button class={styles.listMain} onClick={onDetails}>
         <MdiIcon
           names={icon.names}
           fallbackPath={icon.fallbackPath}
           class={styles.listIcon}
-          style={kind === 'lights' ? undefined : { color: `var(--tone-${stateTone(e) ?? 'off'})` }}
+          style={{ color: `var(--tone-${stateTone(e) ?? 'off'})` }}
         />
         <span class={styles.listName}>{displayName(e, id)}</span>
-        <span class={styles.listState}>{state}</span>
+        <span class={styles.listState}>{stateText(e)}</span>
       </button>
       {kind === 'locks' && (
         <LockSwitch
@@ -144,16 +173,6 @@ function Row({
           name={displayName(e, id)}
           state={e.state}
         />
-      )}
-      {kind === 'lights' && (
-        <button
-          class={`${styles.listToggle}${on ? ` ${styles.listToggleOn}` : ''}`}
-          onClick={() => callSvc('homeassistant', 'toggle', undefined, { entity_id: id })}
-          aria-label={`${on ? 'Turn off' : 'Turn on'} ${displayName(e, id)}`}
-          aria-pressed={on}
-        >
-          <span />
-        </button>
       )}
     </div>
   );
