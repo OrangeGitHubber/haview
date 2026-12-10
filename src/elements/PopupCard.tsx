@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { settings } from '../lib/settings';
 import { navigate } from '../lib/router';
 import { iconPath } from '../lib/icons';
@@ -7,6 +7,10 @@ import { AsyncView } from '../components/AsyncView';
 import GridPage from '../grid/GridPage';
 import { elementDefs, type ElementProps } from '../grid/elements';
 import { stackOrder } from '../grid/layout';
+import { GridItem } from '../grid/GridItem';
+import { TileContext } from '../grid/tileContext';
+import { fitTiles, layoutTile, spanOf, tileFromFree, tileGeometry, tileOf } from '../grid/tiles';
+import type { TileSize } from '../grid/types';
 import elementStyles from './elements.module.css';
 import styles from './popup.module.css';
 
@@ -36,10 +40,22 @@ export interface PopupOptions {
 
 export default function PopupCard({ element }: ElementProps) {
   const o = (element.options ?? {}) as PopupOptions;
-  const [open, setOpen] = useState(false);
   const target = o.targetPageId
     ? settings.value.pages.find((p) => p.id === o.targetPageId)
     : undefined;
+  const [open, setOpen] = useState(false);
+  const flowRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = flowRef.current;
+    if (!el) return;
+    const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // the flow box only exists for a non-empty panel; re-attach when it appears
+  }, [o.display, target?.elements.length === 0]);
   const title = o.title?.trim() || target?.title || 'Collection';
   const icon = o.icon || target?.icon || 'home';
 
@@ -92,8 +108,42 @@ export default function PopupCard({ element }: ElementProps) {
             />
           </svg>
         </button>
-        <div class={styles.panelFlow}>
-          {stackOrder(target.elements).map((el) => {
+        <div ref={flowRef} class={styles.panelFlow}>
+          {box.w > 0 && renderFlow()}
+        </div>
+      </div>
+    );
+
+    function renderFlow() {
+      // the collection's own tile sizes (a Free layout collection gets each
+      // card's default size), drawn at the biggest tile that fits the panel,
+      // with the text in the same proportions as on the collection's page
+      const els = stackOrder(target!.elements);
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const tiled = target!.layout === 'tiles';
+      // a Free layout collection: each card keeps the shape it has on its own
+      // page (measured against the full window, where that page is drawn)
+      const ref = tiled ? null : tileGeometry(window.innerWidth, rem * 8);
+      const sizes: TileSize[] = els.map((el) =>
+        el.type === 'popup' ? 's' : ref ? tileFromFree(el, ref.cols, ref.cell) : tileOf(el),
+      );
+      const { cols, cell, gap, fits } = fitTiles(sizes, box.w, box.h, rem * 8, rem * 4.5);
+      return (
+        <div
+          class={`${styles.panelTiles}${fits ? '' : ` ${styles.panelScroll}`}`}
+          style={{
+            gridTemplateColumns: `repeat(${cols}, ${cell}px)`,
+            gridAutoRows: `${cell}px`,
+            gap: `${gap}px`,
+            // never bigger text than a normal tile: a panel is the secondary view
+            '--tile-u': `${Math.min(cell, rem * 8)}px`,
+            '--tile-cell': `${cell}px`,
+          }}
+        >
+          {els.map((el, i) => {
+            const size = sizes[i];
+            const [c, r] = spanOf(size, cols);
+            const span = { gridColumn: `span ${c}`, gridRow: `span ${r}` };
             // Never render a nested collection inline: a collection whose panel
             // (directly or transitively) contains itself would recurse forever
             // and freeze the app. Show a nested collection as a nav tile
@@ -107,7 +157,7 @@ export default function PopupCard({ element }: ElementProps) {
                 <button
                   key={el.id}
                   class={styles.subCollection}
-                  style={{ gridRow: 'span 2' }}
+                  style={span}
                   onClick={() => sub && navigate(sub.id)}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -123,10 +173,7 @@ export default function PopupCard({ element }: ElementProps) {
             const effAlpha = hasAlpha
               ? Math.min(Math.max(elAlpha as number, 0), 100)
               : settings.value.cardOpacity;
-            const itemStyle: Record<string, string> = {
-              // taller cards get more rows; capped so one card can't dominate
-              gridRow: `span ${Math.min(Math.max(Math.round(el.h / 2), 1), 4)}`,
-            };
+            const itemStyle: Record<string, string> = { ...span };
             if (hasAlpha) itemStyle['--card-alpha'] = `${effAlpha}%`;
             if (effAlpha === 0) {
               itemStyle['--shadow-card'] = 'none';
@@ -137,29 +184,38 @@ export default function PopupCard({ element }: ElementProps) {
             const showTitle =
               typeof el.options?.showTitle === 'boolean'
                 ? el.options.showTitle
-                : typeof target.showTitles === 'boolean'
-                  ? target.showTitles
+                : typeof target!.showTitles === 'boolean'
+                  ? target!.showTitles
                   : globalTitles;
             return (
-              <div
+              <GridItem
                 key={el.id}
-                class={`${styles.flowItem}${showTitle ? '' : ' hide-card-title'}`}
                 style={itemStyle}
+                tile={size}
+                editing={false}
+                dragged={false}
+                hideTitle={!showTitle}
+                onStart={noop}
+                onMove={noop}
+                onEnd={noop}
+                onDelete={noop}
               >
-                {def ? (
-                  <AsyncView
-                    load={def.load}
-                    props={{ pageId: target.id, element: el, editing: false }}
-                  />
-                ) : (
-                  <div class={styles.unknownMini}>“{el.type}”</div>
-                )}
-              </div>
+                <TileContext.Provider value={layoutTile(size, cols)}>
+                  {def ? (
+                    <AsyncView
+                      load={def.load}
+                      props={{ pageId: target!.id, element: el, editing: false }}
+                    />
+                  ) : (
+                    <div class={styles.unknownMini}>“{el.type}”</div>
+                  )}
+                </TileContext.Provider>
+              </GridItem>
             );
           })}
         </div>
-      </div>
-    );
+      );
+    }
   }
 
   // ---- tile: tap to open the collection full-screen (modal) ----
@@ -190,3 +246,5 @@ export default function PopupCard({ element }: ElementProps) {
     </>
   );
 }
+
+function noop() {}

@@ -141,36 +141,23 @@
 .panelFlow {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  grid-auto-rows: 54px;
-  gap: 10px;
-  align-content: start;
-  /* the panel is a fixed grid cell; anything past its height clips rather
-     than scrolls (size the panel to the collection, or open it full) */
+  /* measured by PopupCard: the collection's tiles are sized to fit this box */
   overflow: hidden;
 }
 
-/* each flow cell recomputes the card tokens from its own --card-alpha (like a
-   grid .itemContent) so per-card opacity — and the glass card style — carry
-   through to the collection's cards shown here */
-.flowItem {
-  min-width: 0;
-  min-height: 0;
-  --surface-card: color-mix(in srgb, var(--card-base, var(--surface)) calc(var(--card-alpha, 100%) * var(--card-fill, 1)), transparent);
-  --surface-2-card: color-mix(in srgb, var(--card-base-2, var(--surface-2)) calc(var(--card-alpha, 100%) * var(--card-fill-2, 1)), transparent);
-  --border-card: color-mix(in srgb, var(--card-edge, var(--border)) calc(var(--card-alpha, 100%) * var(--card-edge-fill, 1)), transparent);
-}
-
-.flowItem > * {
-  width: 100%;
+/* the collection's tiles (src/grid/tiles.ts fitTiles); the tile type tokens
+   come from the grid's .tileItem rules, so text keeps its page proportions */
+.panelTiles {
+  display: grid;
+  grid-auto-flow: row dense;
   height: 100%;
+  align-content: start;
 }
 
-:global(:root[data-card-style='glass']) .flowItem {
-  --surface-card: color-mix(in srgb, var(--card-base, var(--surface)) calc(var(--card-alpha, 100%) * var(--card-glass-fill, var(--glass-fill, 0.6))), transparent);
-  --surface-2-card: color-mix(in srgb, var(--card-base-2, var(--surface-2)) calc(var(--card-alpha, 100%) * var(--card-glass-fill-2, var(--glass-fill, 0.6))), transparent);
-  --border-card: color-mix(in srgb, var(--card-edge, #ffffff) calc(var(--card-alpha, 100%) * var(--card-edge-glass-fill, 0.5)), transparent);
+/* too many tiles for the box even at the smallest size: scroll, don't clip */
+.panelScroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .unknownMini {

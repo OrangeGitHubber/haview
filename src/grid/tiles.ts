@@ -1,4 +1,4 @@
-import type { GridElement, TileSize } from './types';
+import { GRID_COLS, type GridElement, type TileSize } from './types';
 import { elementDefs } from './elements';
 
 /**
@@ -90,4 +90,99 @@ export function nearestTile(type: string, wCells: number, hCells: number, cols: 
     }
   }
   return best;
+}
+
+/**
+ * The layout a widget should draw for a tile: on a phone (2 columns) a 4x1
+ * strip is only 2 cells wide, so it gets the 2x1 layout. A full-width strip
+ * draws the 4x1 strip layout, just wider.
+ */
+export function layoutTile(size: TileSize, cols: number): TileSize {
+  const s = size === 'bar' ? 'w' : size;
+  return s === 'w' && cols < 4 ? 'm' : s;
+}
+
+/** Rows used by `sizes` on a `cols`-column grid with CSS `grid-auto-flow: row dense`. */
+export function packedRows(sizes: TileSize[], cols: number): number {
+  const used: boolean[][] = [];
+  const free = (r: number, c: number) => !used[r]?.[c];
+  let rows = 0;
+  for (const size of sizes) {
+    const [w, h] = spanOf(size, cols);
+    for (let r = 0; ; r++) {
+      let col = -1;
+      for (let c = 0; c + w <= cols && col < 0; c++) {
+        let ok = true;
+        for (let y = r; y < r + h && ok; y++) for (let x = c; x < c + w && ok; x++) ok = free(y, x);
+        if (ok) col = c;
+      }
+      if (col < 0) continue;
+      for (let y = r; y < r + h; y++) {
+        used[y] ??= [];
+        for (let x = col; x < col + w; x++) used[y][x] = true;
+      }
+      rows = Math.max(rows, r + h);
+      break;
+    }
+  }
+  return rows;
+}
+
+/**
+ * Tile geometry that fits `sizes` inside a `width` x `height` box (a collection
+ * shown as a panel): the biggest cell, up to the normal tile unit, at which
+ * every tile fits without scrolling. Text follows the cell like on a Tiles
+ * page, so names wrap the same way they do on the collection's own page.
+ * Below `minCell` it stops shrinking and the caller scrolls instead.
+ */
+export function fitTiles(
+  sizes: TileSize[],
+  width: number,
+  height: number,
+  unit: number,
+  minCell: number,
+): { cols: number; cell: number; gap: number; fits: boolean } {
+  const gapFor = (cell: number) => Math.max(6, Math.round((TILE_GAP * cell) / unit));
+  const maxCell = unit * 1.15;
+  let best: { cols: number; cell: number; gap: number; fits: boolean } | null = null;
+  const maxCols = Math.max(1, sizes.length * 4);
+  for (let cols = 1; cols <= maxCols; cols++) {
+    // cell from the width, the gap scaled with it (two passes settle it)
+    let gap = TILE_GAP;
+    let cell = (width - gap * (cols - 1)) / cols;
+    gap = gapFor(cell);
+    cell = Math.min(maxCell, (width - gap * (cols - 1)) / cols);
+    if (cell < minCell) break;
+    const rows = packedRows(sizes, cols);
+    const fits = rows * cell + (rows - 1) * gap <= height + 0.5;
+    const cand = { cols, cell, gap, fits };
+    if (fits) {
+      // the first fit has the biggest cell; while cells stay at the cap, more
+      // columns fill the width the way a Tiles page does
+      if (best?.fits && cell < best.cell) break;
+      best = cand;
+      if (cell < maxCell) break;
+      continue;
+    }
+    if (best?.fits) break;
+    best = cand;
+  }
+  if (best) return best;
+  const gap = gapFor(minCell);
+  const cols = Math.max(1, Math.floor((width + gap) / (minCell + gap)));
+  return { cols, cell: (width - gap * (cols - 1)) / cols, gap, fits: false };
+}
+
+/** Free layout row height and gap in px (GridPage's ROW and GAP). */
+export const FREE_ROW = 28;
+export const FREE_GAP = 12;
+
+/**
+ * The tile size nearest to a hand-placed (Free layout) element's on-screen
+ * size, on a Tiles grid of `cols` columns with cells `cell` px.
+ */
+export function tileFromFree(el: GridElement, cols: number, cell: number): TileSize {
+  const wCells = (el.w / GRID_COLS) * cols;
+  const hCells = (el.h * (FREE_ROW + FREE_GAP) - FREE_GAP + TILE_GAP) / (cell + TILE_GAP);
+  return nearestTile(el.type, wCells, hCells, cols);
 }

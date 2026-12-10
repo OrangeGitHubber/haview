@@ -7,6 +7,7 @@ import { EntityDetailsModal } from './EntityDetailsModal';
 import { NameDialog } from './NameDialog';
 import { displayName, haName, nicknameOf } from '../lib/names';
 import { useLongPress } from '../lib/useLongPress';
+import { useFitTitle } from '../lib/useFitTitle';
 import { MdiIcon } from '../components/MdiIcon';
 import { domainIconNames } from '../lib/entityIcons';
 import { fontScaleOf } from '../lib/fontSizePresets';
@@ -255,6 +256,8 @@ export default function EntityCard({ element, editing }: ElementProps) {
     string
   >;
 
+  const titleRef = useFitTitle<HTMLSpanElement>(entity ? friendlyName(entity) : '');
+
   if (!entityId || !entity) {
     return (
       <div class={`${styles.card} ${styles.cardDead}`} style={cardScale}>
@@ -428,7 +431,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
       aria-label={name}
       {...press}
     >
-      <span class={`${styles.name} card-title`}>
+      <span ref={titleRef} class={`${styles.name} card-title`}>
         {name}
         {renamed && (
           <span class={styles.renamed} title={`Home Assistant: ${haName(entity, entityId)}`}>

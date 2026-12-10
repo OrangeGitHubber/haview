@@ -28,6 +28,8 @@ import {
   TILE_SPAN,
   nearestTile,
   spanOf,
+  layoutTile,
+  tileFromFree,
   tileGeometry,
   tileOf,
   tileSizesOf,
@@ -66,16 +68,6 @@ interface TileDrag {
   before?: string | null;
   /** resize: the tile size the handle currently points at */
   size?: TileSize;
-}
-
-/**
- * The layout a widget should draw for a tile: on a phone (2 columns) a 4x1
- * strip is only 2 cells wide, so it gets the 2x1 layout. A full-width strip
- * draws the 4x1 strip layout, just wider.
- */
-function layoutTile(size: TileSize, cols: number): TileSize {
-  const s = size === 'bar' ? 'w' : size;
-  return s === 'w' && cols < 4 ? 'm' : s;
 }
 
 /** Tile unit in px: 8rem, so it follows Display scale and the root font size. */
@@ -195,13 +187,8 @@ export default function GridPage({
   /** Free → Tiles: each element gets the tile size nearest to how big it is now. */
   const convertToTiles = () => {
     const { cols, cell } = tileGeometry(width, tileUnitPx());
-    const pitch = cell + TILE_GAP;
     const sizes: Record<string, TileSize> = {};
-    for (const el of elements) {
-      const wCells = (el.w / GRID_COLS) * cols;
-      const hCells = (el.h * (ROW + GAP) - GAP + TILE_GAP) / pitch;
-      sizes[el.id] = nearestTile(el.type, wCells, hCells, cols);
-    }
+    for (const el of elements) sizes[el.id] = tileFromFree(el, cols, cell);
     setPageTiles(
       pageId,
       true,

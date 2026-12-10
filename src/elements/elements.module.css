@@ -130,7 +130,8 @@
 }
 
 .name {
-  font-size: calc(var(--fs-title) * var(--card-scale, 1));
+  /* --title-fit: set by useFitTitle when a long name needs a smaller size */
+  font-size: calc(var(--fs-title) * var(--card-scale, 1) * var(--title-fit, 1));
   font-weight: 650;
   color: var(--text);
   line-height: 1.25;
@@ -655,6 +656,11 @@
 :global([data-tile]) .glyph {
   width: calc(var(--tu) * 0.28);
   height: calc(var(--tu) * 0.28);
+}
+
+:global([data-tile]) .cardTop {
+  /* 8px at the normal tile unit, smaller in smaller tiles (collection panels) */
+  gap: calc(var(--tu) * 0.0625);
 }
 
 :global([data-tile]) .chevron svg {

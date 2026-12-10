@@ -8,6 +8,7 @@ import { domainIconNames } from '../lib/entityIcons';
 import { fmtDateTime } from '../lib/datetime';
 import { fontScaleOf } from '../lib/fontSizePresets';
 import type { ElementProps } from '../grid/elements';
+import { useFitTitle } from '../lib/useFitTitle';
 import styles from './elements.module.css';
 
 export interface GraphOptions {
@@ -41,6 +42,10 @@ export default function GraphCard({ element }: ElementProps) {
   const [hover, setHover] = useState<HistoryPoint | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
+
+  const titleRef = useFitTitle<HTMLSpanElement>(
+    o.title?.trim() || (entity ? friendlyName(entity) : entityId),
+  );
 
   if (!entityId) {
     return (
@@ -111,7 +116,7 @@ export default function GraphCard({ element }: ElementProps) {
     ];
     return (
       <div class={styles.card} style={cardScale}>
-        <span class={`${styles.name} card-title`}>{title}</span>
+        <span ref={titleRef} class={`${styles.name} card-title`}>{title}</span>
         <div class={styles.cardBottom}>
           <div class={styles.cardTop}>
             <MdiIcon names={iconNames} class={styles.glyph} />
@@ -139,7 +144,7 @@ export default function GraphCard({ element }: ElementProps) {
   return (
     <div class={`${styles.card} ${styles.graphCard}`} style={cardScale}>
       <div class={styles.graphHead}>
-        <span class={`${styles.name} card-title`}>{title}</span>
+        <span ref={titleRef} class={`${styles.name} card-title`}>{title}</span>
         <span class={styles.graphWindow}>{hours >= 24 ? `${Math.round(hours / 24)}d` : `${hours}h`}</span>
       </div>
       <span class={styles.graphValue}>
