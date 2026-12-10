@@ -287,6 +287,13 @@ export interface AppSettings {
       first (primary) one, or on Settings, goes back to the primary page;
       0 = never */
   returnHomeMinutes: number;
+  /** water leak alarm: while a moisture sensor reads wet the screen glows
+      red with a banner (over the night dim and screensaver) and the page
+      header gets its pill, until the sensor is dry again */
+  waterAlarm: boolean;
+  /** per moisture sensor: true = watch, false = ignore; unset = watch unless
+      it's a rain sensor (src/lib/ha/water.ts) */
+  waterSensors: Record<string, boolean>;
   /** build a nav tab per Home Assistant floor (kind 'floor' pages) */
   floorTabs: boolean;
   floorOptions: Record<string, FloorOptions>;
@@ -378,6 +385,8 @@ function defaults(): AppSettings {
     screensaverIntensity: 'medium',
     idleDebug: false,
     returnHomeMinutes: 1,
+    waterAlarm: true,
+    waterSensors: {},
     floorTabs: false,
     floorOptions: {},
     weather: { entityId: null },
@@ -661,6 +670,12 @@ function normalize(raw: unknown): AppSettings {
       typeof r.returnHomeMinutes === 'number' && Number.isFinite(r.returnHomeMinutes)
         ? Math.min(Math.max(Math.round(r.returnHomeMinutes), 0), 120)
         : base.returnHomeMinutes,
+    waterAlarm: r.waterAlarm !== false,
+    waterSensors: Object.fromEntries(
+      Object.entries(
+        r.waterSensors && typeof r.waterSensors === 'object' ? (r.waterSensors as object) : {},
+      ).filter(([k, v]) => /^binary_sensor\.[a-z0-9_]+$/.test(k) && typeof v === 'boolean'),
+    ),
     floorTabs: r.floorTabs === true,
     floorOptions: normalizeFloorOptions(r.floorOptions),
     weather: {

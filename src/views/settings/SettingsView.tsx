@@ -8,6 +8,8 @@ import { PagesEditor } from './PagesEditor';
 import { ProfilesEditor } from './ProfilesEditor';
 import { ExportImport } from './ExportImport';
 import { LookRows } from './LookSettings';
+import { useWaterSensors, watchesWater } from '../../lib/ha/water';
+import { displayName } from '../../lib/names';
 import styles from './settings.module.css';
 import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
 
@@ -353,6 +355,17 @@ export default function SettingsView() {
                 }}
               />
             </Row>
+            <Row
+              label="Water leak alarm"
+              hint="While a water sensor reads wet, the screen glows red with a banner (also over the night dim and screensaver) and the page header shows it, until the sensor is dry"
+            >
+              <Toggle
+                label="Water leak alarm"
+                checked={s.waterAlarm}
+                onChange={(v) => updateSettings({ waterAlarm: v })}
+              />
+            </Row>
+            {s.waterAlarm && <WaterSensorRows />}
             <Row label="Refresh button" hint="Lower-left corner of the dashboard">
               <Toggle
                 label="Show refresh button"
@@ -585,5 +598,43 @@ export default function SettingsView() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The water sensors (moisture binary sensors) the leak alarm watches, one
+ * switch each. Rain sensors (irrigation controllers) start off.
+ */
+function WaterSensorRows() {
+  const sensors = useWaterSensors();
+  const s = settings.value;
+  if (!sensors.length)
+    return (
+      <Row label="Water sensors" hint="No water (moisture) sensors in Home Assistant yet">
+        <span />
+      </Row>
+    );
+  return (
+    <>
+      {sensors.map((e) => {
+        const on = watchesWater(e);
+        const state = e.state === 'on' ? 'Wet now' : e.state === 'off' ? 'Dry' : 'Unavailable';
+        return (
+          <Row
+            key={e.entity_id}
+            label={`💧 ${displayName(e, e.entity_id)}`}
+            hint={`${state} · ${e.entity_id}`}
+          >
+            <Toggle
+              label={`Watch ${displayName(e, e.entity_id)}`}
+              checked={on}
+              onChange={(v) =>
+                updateSettings({ waterSensors: { ...s.waterSensors, [e.entity_id]: v } })
+              }
+            />
+          </Row>
+        );
+      })}
+    </>
   );
 }

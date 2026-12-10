@@ -12,6 +12,8 @@ import { Nav } from './Nav';
 import { StatusBanner } from './StatusBanner';
 import { AsyncView } from './AsyncView';
 import { Screensaver } from './Screensaver';
+import { WaterAlarm } from './WaterAlarm';
+import { useWetSensors } from '../lib/ha/water';
 import { IdleDebugOverlay } from './IdleDebugOverlay';
 import { ToastHost } from './Toast';
 import { KeyboardHost } from './OnScreenKeyboard';
@@ -82,7 +84,9 @@ export function Shell() {
     (pages.find((p) => p.id === route) ?? pages[0])?.id === primaryId;
   useReturnHome(onPrimary, primaryId, s.returnHomeMinutes);
   useFloorTabsSync();
-  const nightIdle = inWindow && idle;
+  // a wet water sensor keeps the screen awake and bright until it's dry
+  const wet = useWetSensors().length > 0;
+  const nightIdle = inWindow && idle && !wet;
   const nightDim = s.nightDim && nightIdle;
   // the screensaver shares the night window + idle trigger but toggles on its
   // own; when active it fully covers the dashboard (its own opaque base), so
@@ -123,6 +127,7 @@ export function Shell() {
           intensity={s.screensaverIntensity}
         />
       )}
+      <WaterAlarm />
       {s.idleDebug && <IdleDebugOverlay nightActive={nightDim || showSaver} />}
       <ToastHost />
       <KeyboardHost />
