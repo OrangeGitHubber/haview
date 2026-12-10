@@ -87,9 +87,27 @@ export function opLabel(it: AlertItem): string {
   }
 }
 
-/** Why an alert is showing, in words: "Open", "63.1 °F · over 60". */
+/** what a player is playing: "Stick S1 E7", "Inception", '' when nothing */
+export function mediaNowPlaying(entity: HassEntity): string {
+  const a = entity.attributes;
+  const title = typeof a.media_title === 'string' ? a.media_title : '';
+  const series = typeof a.media_series_title === 'string' ? a.media_series_title : '';
+  if (!series) return title;
+  const se =
+    a.media_season != null && a.media_episode != null
+      ? `S${a.media_season} E${a.media_episode}`
+      : title;
+  return `${series} ${se}`.trim();
+}
+
+/** Why an alert is showing, in words: "Open", "63.1 °F · over 60",
+    "Playing · Stick S1 E7". */
 export function alertReason(entity: HassEntity, it: AlertItem): string {
   const now = stateText(entity);
+  if (entity.entity_id.startsWith('media_player.') && (it.op === 'on' || it.op === 'eq')) {
+    const what = mediaNowPlaying(entity);
+    if (what) return `${now} · ${what}`;
+  }
   const unit = entity.attributes.unit_of_measurement;
   // repeat short units (°F, %, W) after the limit, not words ("watching")
   const shortUnit = typeof unit === 'string' && unit && unit.length <= 4 ? ` ${unit}` : '';
