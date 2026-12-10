@@ -120,6 +120,8 @@ export function alertReason(entity: HassEntity, it: AlertItem): string {
     case 'lt':
       return `${now} · under ${limit}`;
     case 'ne':
+      // a text reading ("Prime Video") says it all; "not idle" adds nothing
+      if (!Number.isFinite(Number(entity.state))) return now;
       return `${now} · not ${it.value ?? ''}`.trim();
     default:
       return now;
