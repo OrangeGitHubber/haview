@@ -8,7 +8,8 @@ import { PagesEditor } from './PagesEditor';
 import { ProfilesEditor } from './ProfilesEditor';
 import { ExportImport } from './ExportImport';
 import { LookRows } from './LookSettings';
-import { useWaterSensors, watchesWater } from '../../lib/ha/water';
+import { useWaterCandidates, useWaterSensors, watchesWater } from '../../lib/ha/water';
+import { EntityTokenInput } from '../../components/EntityTokenInput';
 import { displayName } from '../../lib/names';
 import styles from './settings.module.css';
 import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
@@ -602,39 +603,43 @@ export default function SettingsView() {
 }
 
 /**
- * The water sensors (moisture binary sensors) the leak alarm watches, one
- * switch each. Rain sensors (irrigation controllers) start off.
+ * The sensors the leak alarm watches, as pills (✕ stops watching one) with a
+ * text field that suggests binary sensors as you type (water sensors first);
+ * Enter adds the highlighted one. Water sensors are watched unless removed;
+ * rain sensors (irrigation controllers) start out removed.
  */
 function WaterSensorRows() {
   const sensors = useWaterSensors();
-  const s = settings.value;
-  if (!sensors.length)
-    return (
-      <Row label="Water sensors" hint="No water (moisture) sensors in Home Assistant yet">
-        <span />
-      </Row>
-    );
+  const candidates = useWaterCandidates();
+  const watched = sensors
+    .filter(watchesWater)
+    .sort((x, y) => displayName(x, x.entity_id).localeCompare(displayName(y, y.entity_id)));
+  const set = (id: string, v: boolean) =>
+    updateSettings({ waterSensors: { ...settings.peek().waterSensors, [id]: v } });
   return (
-    <>
-      {sensors.map((e) => {
-        const on = watchesWater(e);
-        const state = e.state === 'on' ? 'Wet now' : e.state === 'off' ? 'Dry' : 'Unavailable';
-        return (
-          <Row
-            key={e.entity_id}
-            label={`💧 ${displayName(e, e.entity_id)}`}
-            hint={`${state} · ${e.entity_id}`}
-          >
-            <Toggle
-              label={`Watch ${displayName(e, e.entity_id)}`}
-              checked={on}
-              onChange={(v) =>
-                updateSettings({ waterSensors: { ...s.waterSensors, [e.entity_id]: v } })
-              }
-            />
-          </Row>
-        );
-      })}
-    </>
+    // full width (not a Row's right-hand control) so the pills wrap across it
+    <div class={styles.row}>
+      <div class={styles.rowLabel}>
+        <span>Water sensors</span>
+        <small>
+          {watched.length
+            ? 'Type a sensor name and press Enter to add it; ✕ removes one'
+            : 'Nothing watched yet. Type a sensor name and press Enter to add it'}
+        </small>
+      </div>
+      <div class={styles.rowFull}>
+        <EntityTokenInput
+          selected={watched}
+          candidates={candidates.filter((e) => !watched.includes(e))}
+          onAdd={(id) => set(id, true)}
+          onRemove={(id) => set(id, false)}
+          placeholder="Add a water sensor…"
+          pillLabel={(e) =>
+            e.state === 'on' ? 'Wet now' : e.state === 'off' ? undefined : 'Unavailable'
+          }
+          pillTone={(e) => (e.state === 'on' ? 'alert' : e.state === 'off' ? undefined : 'dim')}
+        />
+      </div>
+    </div>
   );
 }

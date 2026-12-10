@@ -8,11 +8,23 @@ export function isRainSensor(e: HassEntity): boolean {
   return /(^|[^a-z])rain([^a-z]|$)/i.test(`${e.entity_id} ${name}`);
 }
 
-/** every water (moisture) sensor in Home Assistant */
+function isMoisture(e: HassEntity): boolean {
+  return e.attributes.device_class === 'moisture';
+}
+
+/** every water (moisture) sensor in Home Assistant, plus any other binary
+    sensor added to the water alarm by hand in Settings */
 export function useWaterSensors(): HassEntity[] {
+  const picked = settings.value.waterSensors;
   return useEntitiesByDomain('binary_sensor').value.filter(
-    (e) => e.attributes.device_class === 'moisture',
+    (e) => isMoisture(e) || picked[e.entity_id] === true,
   );
+}
+
+/** what Settings can suggest adding: every binary sensor, moisture sensors first */
+export function useWaterCandidates(): HassEntity[] {
+  const all = useEntitiesByDomain('binary_sensor').value;
+  return [...all.filter(isMoisture), ...all.filter((e) => !isMoisture(e))];
 }
 
 /** whether the water alarm watches this sensor (settings override, else not rain) */
