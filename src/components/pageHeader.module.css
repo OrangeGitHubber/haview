@@ -200,76 +200,6 @@
   color: var(--text-dim);
 }
 
-.listRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  transition: opacity 0.2s ease;
-}
-
-.listMain {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.listIcon {
-  flex: 0 0 auto;
-  width: 1.4em;
-  height: 1.4em;
-  color: var(--tone-on, var(--accent));
-}
-
-.listName {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-
-.listState {
-  color: var(--text-dim);
-  font-size: var(--fs-sm);
-}
-
-/* a big, easy-to-hit switch */
-.listToggle {
-  flex: 0 0 auto;
-  position: relative;
-  width: 52px;
-  height: 30px;
-  margin-right: 10px;
-  border: 0;
-  border-radius: 15px;
-  background: color-mix(in srgb, var(--text-dim) 35%, transparent);
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.listToggle span {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.2s ease;
-}
-
 /* lights list: the same cards as a room page (floor.module.css .roomCards) */
 .lightCards {
   display: grid;
@@ -283,6 +213,10 @@
   min-width: 0;
   min-height: 0;
   --surface-card: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+
+.cellTap {
+  cursor: pointer;
 }
 
 .lightCell > *:first-child {
@@ -336,29 +270,4 @@
   to {
     transform: scaleX(0);
   }
-}
-
-/* lock switch: green + knob right when locked, red when unlocked */
-.lockOn {
-  background: var(--green);
-}
-
-.lockOn span {
-  transform: translateX(22px);
-}
-
-.lockOff {
-  background: var(--red);
-}
-
-.lockArm {
-  outline: 2px solid var(--red);
-  outline-offset: 2px;
-}
-
-.lockAsk {
-  color: var(--red);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  white-space: nowrap;
 }

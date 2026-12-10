@@ -50,6 +50,20 @@
   animation: cardFlash 0.35s ease;
 }
 
+.armed {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 35%, transparent);
+}
+
+.armAsk {
+  color: var(--red);
+  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @keyframes cardFlash {
   30% {
     background: var(--accent-dim);

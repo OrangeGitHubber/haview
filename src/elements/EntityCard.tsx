@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { useEntity } from '../lib/ha/entities';
 import { callSvc } from '../lib/ha/service';
@@ -236,6 +236,18 @@ export default function EntityCard({ element, editing }: ElementProps) {
   // hold a card to give it a nickname (not while the page is being edited)
   const press = useLongPress(entityId && !editing ? () => setNaming(true) : null);
   const [flash, setFlash] = useState(false);
+  // options.confirmOpen: unlocking a lock or opening a cover asks for a second
+  // tap within 4 s ("Tap again to unlock"), so a stray touch can't open a door.
+  // Locking and closing stay one tap.
+  const confirmOpen = element.options?.confirmOpen === true;
+  const [armed, setArmed] = useState(false);
+  const entState = entity?.state;
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  useEffect(() => setArmed(false), [entState]);
   // --card-scale is read by the text classes in elements.module.css (see the
   // Text size knob in EntityOptionsEditor); when unset it defaults to 1
   const cardScale = { '--card-scale': String(fontScaleOf(element.options?.fontScale)) } as Record<
@@ -302,9 +314,19 @@ export default function EntityCard({ element, editing }: ElementProps) {
     if (TOGGLE_DOMAINS.has(domain)) {
       onTap = () => callSvc('homeassistant', 'toggle', undefined, { entity_id: entityId });
     } else if (domain === 'lock') {
-      onTap = () => callSvc('lock', locked ? 'unlock' : 'lock', undefined, { entity_id: entityId });
+      const busy = entity.state === 'locking' || entity.state === 'unlocking';
+      onTap = () => {
+        if (busy) return;
+        if (locked && confirmOpen && !armed) return setArmed(true);
+        setArmed(false);
+        callSvc('lock', locked ? 'unlock' : 'lock', undefined, { entity_id: entityId });
+      };
     } else if (domain === 'cover') {
-      onTap = () => callSvc('cover', 'toggle', undefined, { entity_id: entityId });
+      onTap = () => {
+        if (!coverOpen && confirmOpen && !armed) return setArmed(true);
+        setArmed(false);
+        callSvc('cover', 'toggle', undefined, { entity_id: entityId });
+      };
     } else if (ACTIVATE[domain]) {
       const [d, s] = ACTIVATE[domain];
       onTap = () => {
@@ -339,6 +361,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
     onTap ? styles.tappable : '',
     unavailable ? styles.cardDead : '',
     flash ? styles.flash : '',
+    armed ? styles.armed : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -414,6 +437,11 @@ export default function EntityCard({ element, editing }: ElementProps) {
         )}
       </span>
       <div class={styles.cardBottom}>
+        {armed && (
+          <span class={styles.armAsk}>
+            Tap again to {domain === 'lock' ? 'unlock' : 'open'}
+          </span>
+        )}
         {subText && <span class={styles.sub}>{subText}</span>}
         <div class={styles.cardTop}>
           <MdiIcon
