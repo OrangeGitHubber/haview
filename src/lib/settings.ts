@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { applyTheme, applyColorMode } from './themes';
 import {
   isLookId,
@@ -7,6 +7,9 @@ import {
   type LookId,
   type LookPhoto,
   type LookPhotos,
+  normalizeWeatherLook,
+  weatherLook as weatherLookSignal,
+  type WeatherLookSettings,
 } from './looks';
 import type { GridElement, GridRect, TileSize } from '../grid/types';
 import { GRID_COLS } from '../grid/types';
@@ -243,6 +246,8 @@ export interface AppSettings {
   lookBlur: 'off' | 'bg';
   /** uploaded photos per sun phase, served from /config/media */
   lookPhotos: LookPhotos;
+  /** switch the look with the weather (src/lib/looks.ts, components/WeatherLook.tsx) */
+  weatherLook: WeatherLookSettings;
   /** haview nicknames per entity id; HA's own name stays the source and
       shows wherever no nickname is set (src/lib/names.ts) */
   entityNames: Record<string, string>;
@@ -385,6 +390,7 @@ function defaults(): AppSettings {
     lookBg: 'flat',
     lookBlur: 'bg',
     lookPhotos: {},
+    weatherLook: normalizeWeatherLook(undefined),
     entityNames: {},
     stateCards: 'soft',
     navStyle: 'sidebar',
@@ -641,6 +647,7 @@ function normalize(raw: unknown): AppSettings {
     lookBg: r.lookBg === 'photo' ? 'photo' : 'flat',
     lookBlur: r.lookBlur === 'off' ? 'off' : 'bg',
     lookPhotos: normalizeLookPhotos(r.lookPhotos),
+    weatherLook: normalizeWeatherLook(r.weatherLook),
     entityNames: normalizeEntityNames(r.entityNames),
     stateCards: r.stateCards === 'off' || r.stateCards === 'strong' ? r.stateCards : 'soft',
     navStyle: r.navStyle === 'dock' ? 'dock' : 'sidebar',
@@ -1068,18 +1075,13 @@ settings.subscribe((s) => {
 });
 
 settings.subscribe((s) => {
-  applyTheme(s.theme);
+  // the accent family (applyTheme) is set by the look effect at the end of this file
   applyColorMode(s.colorMode);
   // look presets (theme.css): Classic sets nothing extra while its background
   // is flat, so it stays exactly the original look. Other presets bring their
   // own accent, so the accent family (data-theme) only applies to Classic;
   // a custom accent colour still overrides either.
   const root = document.documentElement;
-  if (s.look === 'classic') delete root.dataset.look;
-  else {
-    root.dataset.look = s.look;
-    delete root.dataset.theme;
-  }
   if (s.lookBg === 'photo') root.dataset.lookBg = 'photo';
   else delete root.dataset.lookBg;
   root.dataset.stateCards = s.stateCards;
@@ -1120,3 +1122,19 @@ settings.subscribe((s) => {
 export function updateHeader(patch: Partial<HeaderOptions>): void {
   updateSettings({ header: { ...settings.peek().header, ...patch } });
 }
+
+// The look in use: the profile's own, or the one "Follow the weather" picked
+// (WeatherLook.tsx sets weatherLookSignal). Runs after the settings subscriber
+// above, so the accent family it applies is dropped again for non-Classic looks.
+effect(() => {
+  const s = settings.value;
+  const look = (s.weatherLook.on && weatherLookSignal.value) || s.look;
+  const root = document.documentElement;
+  if (look === 'classic') {
+    delete root.dataset.look;
+    applyTheme(s.theme);
+  } else {
+    root.dataset.look = look;
+    delete root.dataset.theme;
+  }
+});

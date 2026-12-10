@@ -5,7 +5,19 @@ import { signal } from '@preact/signals';
  * the default; the others are the glass looks from the look-refresh mock-up.
  */
 
-export type LookId = 'classic' | 'midnight' | 'dusk' | 'daylight';
+export type LookId =
+  | 'classic'
+  | 'midnight'
+  | 'dusk'
+  | 'daylight'
+  | 'sunny'
+  | 'overcast'
+  | 'rain'
+  | 'storm'
+  | 'frost'
+  | 'fog'
+  | 'cold'
+  | 'heat';
 export type SunPhase = 'day' | 'blue' | 'night';
 
 export interface LookDef {
@@ -24,11 +36,168 @@ export const LOOKS: LookDef[] = [
   { id: 'midnight', name: 'Midnight glass', bg: '#0c1220', card: '#1d2536', accent: '#7cc4ff', suggestBg: 'photo' },
   { id: 'dusk', name: 'Warm dusk', bg: '#1a120d', card: '#33241c', accent: '#ffb36b', suggestBg: 'photo' },
   { id: 'daylight', name: 'Daylight', bg: '#e6ebf1', card: '#ffffff', accent: '#1f7ae0', suggestBg: 'photo' },
+  // weather looks (also pickable by hand); "Follow the weather" switches between them
+  { id: 'sunny', name: 'Sunny', bg: '#f6eddc', card: '#fffaf1', accent: '#e07b00', suggestBg: 'flat' },
+  { id: 'overcast', name: 'Overcast', bg: '#1d2127', card: '#2b3038', accent: '#aebdd0', suggestBg: 'flat' },
+  { id: 'rain', name: 'Rain', bg: '#0a1a21', card: '#14313c', accent: '#4cc6dc', suggestBg: 'flat' },
+  { id: 'storm', name: 'Storm', bg: '#110f17', card: '#221c2f', accent: '#b68cff', suggestBg: 'flat' },
+  { id: 'frost', name: 'Snow', bg: '#e9f1f8', card: '#ffffff', accent: '#2f86d2', suggestBg: 'flat' },
+  { id: 'fog', name: 'Fog', bg: '#24272b', card: '#33373c', accent: '#d2c8b8', suggestBg: 'flat' },
+  { id: 'cold', name: 'Cold', bg: '#0c1622', card: '#172739', accent: '#9fe4ff', suggestBg: 'flat' },
+  { id: 'heat', name: 'Heat', bg: '#1d0e09', card: '#341a11', accent: '#ff7a45', suggestBg: 'flat' },
 ];
 
+const LOOK_IDS = new Set<string>(LOOKS.map((l) => l.id));
+
 export function isLookId(v: unknown): v is LookId {
-  return v === 'classic' || v === 'midnight' || v === 'dusk' || v === 'daylight';
+  return typeof v === 'string' && LOOK_IDS.has(v);
 }
+
+/* ---------- looks that follow the weather ---------- */
+
+/** what the weather is like, as far as the look goes */
+export type WeatherMood =
+  | 'sunny'
+  | 'partly'
+  | 'cloudy'
+  | 'rain'
+  | 'storm'
+  | 'snow'
+  | 'fog'
+  | 'night'
+  | 'cold'
+  | 'hot';
+
+export const WEATHER_MOODS: { id: WeatherMood; label: string; hint: string }[] = [
+  { id: 'sunny', label: '☀️ Sunny', hint: 'Clear, daytime' },
+  { id: 'partly', label: '⛅ Partly cloudy', hint: 'Daytime' },
+  { id: 'cloudy', label: '☁️ Cloudy', hint: 'Overcast or windy' },
+  { id: 'rain', label: '🌧️ Rain', hint: 'Rain or pouring' },
+  { id: 'storm', label: '⛈️ Storm', hint: 'Thunder, hail, exceptional' },
+  { id: 'snow', label: '❄️ Snow', hint: 'Snow or sleet' },
+  { id: 'fog', label: '🌫️ Fog', hint: '' },
+  { id: 'night', label: '🌙 Clear night', hint: 'Clear or partly cloudy after sunset' },
+  { id: 'cold', label: '🥶 Cold', hint: 'Dry weather below the cold temperature' },
+  { id: 'hot', label: '🔥 Hot', hint: 'Sunny above the hot temperature' },
+];
+
+export const DEFAULT_WEATHER_LOOKS: Record<WeatherMood, LookId> = {
+  sunny: 'sunny',
+  partly: 'daylight',
+  cloudy: 'overcast',
+  rain: 'rain',
+  storm: 'storm',
+  snow: 'frost',
+  fog: 'fog',
+  night: 'midnight',
+  cold: 'cold',
+  hot: 'heat',
+};
+
+export interface WeatherLookSettings {
+  on: boolean;
+  /** '' = the profile's weather entity */
+  entityId: string;
+  /** a mood's look; unset = DEFAULT_WEATHER_LOOKS */
+  map: Partial<Record<WeatherMood, LookId>>;
+  /** in the weather entity's own unit (°F here) */
+  coldBelow: number;
+  hotAbove: number;
+}
+
+export const DEFAULT_WEATHER_LOOK: WeatherLookSettings = {
+  on: false,
+  entityId: '',
+  map: {},
+  coldBelow: 40,
+  hotAbove: 90,
+};
+
+export function normalizeWeatherLook(v: unknown): WeatherLookSettings {
+  const r = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  const map: Partial<Record<WeatherMood, LookId>> = {};
+  const rm = r.map && typeof r.map === 'object' ? (r.map as Record<string, unknown>) : {};
+  for (const { id } of WEATHER_MOODS) if (isLookId(rm[id])) map[id] = rm[id] as LookId;
+  const n = (x: unknown, d: number) =>
+    typeof x === 'number' && Number.isFinite(x) ? Math.min(Math.max(x, -60), 140) : d;
+  return {
+    on: r.on === true,
+    entityId: typeof r.entityId === 'string' ? r.entityId : '',
+    map,
+    coldBelow: n(r.coldBelow, DEFAULT_WEATHER_LOOK.coldBelow),
+    hotAbove: n(r.hotAbove, DEFAULT_WEATHER_LOOK.hotAbove),
+  };
+}
+
+export function lookForMood(w: WeatherLookSettings, mood: WeatherMood): LookId {
+  return w.map[mood] ?? DEFAULT_WEATHER_LOOKS[mood];
+}
+
+/**
+ * The mood for a Home Assistant weather condition (weather.* state), the
+ * temperature and whether the sun is down. Rain, storm, snow and fog always
+ * win; after sunset clear or partly cloudy becomes night; dry weather below
+ * the cold mark is cold, sunny above the hot mark is hot.
+ */
+export function moodOf(
+  condition: string | undefined,
+  temp: number | undefined,
+  sunDown: boolean,
+  w: Pick<WeatherLookSettings, 'coldBelow' | 'hotAbove'>,
+): WeatherMood | null {
+  let mood: WeatherMood | null;
+  switch (condition) {
+    case 'sunny':
+      mood = 'sunny';
+      break;
+    case 'clear-night':
+      mood = 'night';
+      break;
+    case 'partlycloudy':
+      mood = 'partly';
+      break;
+    case 'cloudy':
+    case 'windy':
+    case 'windy-variant':
+      mood = 'cloudy';
+      break;
+    case 'rainy':
+    case 'pouring':
+      mood = 'rain';
+      break;
+    case 'lightning':
+    case 'lightning-rainy':
+    case 'hail':
+    case 'exceptional':
+      mood = 'storm';
+      break;
+    case 'snowy':
+    case 'snowy-rainy':
+      mood = 'snow';
+      break;
+    case 'fog':
+      mood = 'fog';
+      break;
+    default:
+      mood = null;
+  }
+  if (!mood) return null;
+  if (sunDown && (mood === 'sunny' || mood === 'partly')) mood = 'night';
+  const t = typeof temp === 'number' && Number.isFinite(temp) ? temp : null;
+  if (t != null) {
+    const dry = mood === 'sunny' || mood === 'partly' || mood === 'cloudy' || mood === 'night';
+    if (dry && t < w.coldBelow) return 'cold';
+    if (mood === 'sunny' && t > w.hotAbove) return 'hot';
+  }
+  return mood;
+}
+
+/** the look "Follow the weather" picked right now (null = use the profile's look) */
+export const weatherLook = signal<LookId | null>(null);
+/** the mood behind it, for Settings */
+export const weatherMood = signal<WeatherMood | null>(null);
+/** Settings can preview a mood's look without waiting for the weather (not saved) */
+export const previewMood = signal<WeatherMood | null>(null);
 
 export const SUN_PHASES: { id: SunPhase; label: string }[] = [
   { id: 'day', label: 'Day' },

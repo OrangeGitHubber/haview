@@ -6,6 +6,7 @@ import { deleteMedia, preparePhoto, uploadMedia } from '../../lib/lookPhotos';
 import { useSunPhase } from '../../components/LookBackground';
 import { showToast } from '../../components/Toast';
 import { HeaderOptionsDialog } from '../../components/HeaderOptionsDialog';
+import { WeatherLookRows } from './WeatherLookSettings';
 import styles from './settings.module.css';
 
 type RowProps = { label: string; hint?: string; children: ComponentChildren };
@@ -68,7 +69,14 @@ export function LookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
 
   return (
     <>
-      <Row label="Look" hint="Classic is the original look">
+      <Row
+        label="Look"
+        hint={
+          s.weatherLook.on
+            ? 'Following the weather (below); this look is used while the weather is unknown'
+            : 'Classic is the original look'
+        }
+      >
         <div class={styles.lookRow}>
           {LOOKS.map((l) => (
             <button
@@ -86,6 +94,7 @@ export function LookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
           ))}
         </div>
       </Row>
+      <WeatherLookRows Row={Row} />
       <Row label="Background" hint="Pages with their own background keep it">
         <div class={styles.modeRow}>
           {(

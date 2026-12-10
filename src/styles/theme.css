@@ -312,6 +312,213 @@ html:root[data-look='daylight'] {
   --shadow-sm: 0 2px 10px rgba(20, 40, 70, 0.08);
 }
 
+
+/* ---------- weather looks (src/lib/looks.ts; "Follow the weather" picks one) ---------- */
+
+html:root[data-look='sunny'] {
+  --card-base: #ffffff;
+  --card-fill: 0.66;
+  --card-glass-fill: 0.66;
+  --card-base-2: rgb(70, 45, 10);
+  --card-fill-2: 0.06;
+  --card-glass-fill-2: 0.06;
+  --card-edge: #ffffff;
+  --card-edge-fill: 0.7;
+  --card-edge-glass-fill: 0.7;
+  color-scheme: light;
+  --bg: #f6eddc;
+  --surface: #ffffff;
+  --surface-2: rgba(70, 45, 10, 0.06);
+  --border: #e6d7bd;
+  --text: #2a1f12;
+  --text-dim: #6a5843;
+  --text-3: #988670;
+  --accent: #d26f00;
+  --accent-dim: rgba(210, 111, 0, 0.14);
+  --on-accent: #ffffff;
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(90, 60, 20, 0.12);
+  --shadow: 0 4px 24px rgba(90, 60, 20, 0.14);
+  --shadow-sm: 0 2px 10px rgba(90, 60, 20, 0.08);
+}
+
+html:root[data-look='overcast'] {
+  --card-base: rgb(43 48 56);
+  --card-fill: 0.52;
+  --card-glass-fill: 0.52;
+  --card-base-2: #ffffff;
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: #ffffff;
+  --card-edge-fill: 0.14;
+  --card-edge-glass-fill: 0.14;
+  color-scheme: dark;
+  --bg: #1d2127;
+  --surface: #272c34;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --border: #3a414c;
+  --text: #eef1f5;
+  --text-dim: #c2c9d3;
+  --text-3: #8d96a3;
+  --accent: #aebdd0;
+  --accent-dim: rgba(174, 189, 208, 0.16);
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+html:root[data-look='rain'] {
+  --card-base: rgb(20 49 60);
+  --card-fill: 0.52;
+  --card-glass-fill: 0.52;
+  --card-base-2: #ffffff;
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: #cdeff7;
+  --card-edge-fill: 0.14;
+  --card-edge-glass-fill: 0.14;
+  color-scheme: dark;
+  --bg: #0a1a21;
+  --surface: #12303b;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --border: #21424e;
+  --text: #eef8fb;
+  --text-dim: #b9d3db;
+  --text-3: #7f9da7;
+  --accent: #4cc6dc;
+  --accent-dim: rgba(76, 198, 220, 0.16);
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+html:root[data-look='storm'] {
+  --card-base: rgb(34 28 47);
+  --card-fill: 0.52;
+  --card-glass-fill: 0.52;
+  --card-base-2: #ffffff;
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: #e6dcff;
+  --card-edge-fill: 0.14;
+  --card-edge-glass-fill: 0.14;
+  color-scheme: dark;
+  --bg: #110f17;
+  --surface: #1f1a2b;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --border: #342c45;
+  --text: #f3f0fa;
+  --text-dim: #c9c1da;
+  --text-3: #8f86a3;
+  --accent: #b68cff;
+  --accent-dim: rgba(182, 140, 255, 0.16);
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+html:root[data-look='frost'] {
+  --card-base: #ffffff;
+  --card-fill: 0.66;
+  --card-glass-fill: 0.66;
+  --card-base-2: rgb(20, 50, 80);
+  --card-fill-2: 0.06;
+  --card-glass-fill-2: 0.06;
+  --card-edge: #ffffff;
+  --card-edge-fill: 0.7;
+  --card-edge-glass-fill: 0.7;
+  color-scheme: light;
+  --bg: #e9f1f8;
+  --surface: #ffffff;
+  --surface-2: rgba(20, 50, 80, 0.06);
+  --border: #d2e0ec;
+  --text: #132433;
+  --text-dim: #46596b;
+  --text-3: #7689a0;
+  --accent: #2f86d2;
+  --accent-dim: rgba(47, 134, 210, 0.14);
+  --on-accent: #ffffff;
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(20, 50, 80, 0.12);
+  --shadow: 0 4px 24px rgba(20, 50, 80, 0.14);
+  --shadow-sm: 0 2px 10px rgba(20, 50, 80, 0.08);
+}
+
+html:root[data-look='fog'] {
+  --card-base: rgb(51 55 60);
+  --card-fill: 0.52;
+  --card-glass-fill: 0.52;
+  --card-base-2: #ffffff;
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: #ffffff;
+  --card-edge-fill: 0.14;
+  --card-edge-glass-fill: 0.14;
+  color-scheme: dark;
+  --bg: #24272b;
+  --surface: #30343a;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --border: #454a51;
+  --text: #f2f0ec;
+  --text-dim: #cfcac2;
+  --text-3: #999389;
+  --accent: #d2c8b8;
+  --accent-dim: rgba(210, 200, 184, 0.16);
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+html:root[data-look='cold'] {
+  --card-base: rgb(23 39 57);
+  --card-fill: 0.52;
+  --card-glass-fill: 0.52;
+  --card-base-2: #ffffff;
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: #dff6ff;
+  --card-edge-fill: 0.14;
+  --card-edge-glass-fill: 0.14;
+  color-scheme: dark;
+  --bg: #0c1622;
+  --surface: #152536;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --border: #26394f;
+  --text: #f0f8ff;
+  --text-dim: #c0d4e6;
+  --text-3: #8aa1b8;
+  --accent: #9fe4ff;
+  --accent-dim: rgba(159, 228, 255, 0.16);
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+html:root[data-look='heat'] {
+  --card-base: rgb(52 26 17);
+  --card-fill: 0.52;
+  --card-glass-fill: 0.52;
+  --card-base-2: #ffffff;
+  --card-fill-2: 0.08;
+  --card-glass-fill-2: 0.08;
+  --card-edge: #ffd9c7;
+  --card-edge-fill: 0.14;
+  --card-edge-glass-fill: 0.14;
+  color-scheme: dark;
+  --bg: #1d0e09;
+  --surface: #30180f;
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --border: #4a2a1d;
+  --text: #fff3ec;
+  --text-dim: #e4c6b6;
+  --text-3: #ad8b7a;
+  --accent: #ff7a45;
+  --accent-dim: rgba(255, 122, 69, 0.16);
+  --title-color: var(--text);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
 /* Classic over a photo in light mode: light glass (dark text stays legible) */
 html:root[data-look-bg='photo'][data-mode='light']:not([data-look]) {
   --surface-2: rgba(60, 40, 20, 0.06);

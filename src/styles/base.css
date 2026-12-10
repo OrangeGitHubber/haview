@@ -642,6 +642,20 @@ video {
   background: linear-gradient(180deg, rgba(40, 15, 5, 0.28), rgba(10, 5, 2, 0.42));
 }
 
+:root[data-look='rain'] .look-bg-shade,
+:root[data-look='storm'] .look-bg-shade,
+:root[data-look='overcast'] .look-bg-shade,
+:root[data-look='fog'] .look-bg-shade,
+:root[data-look='cold'] .look-bg-shade {
+  background: rgba(4, 8, 14, 0.4);
+}
+
+:root[data-look='heat'] .look-bg-shade {
+  background: linear-gradient(180deg, rgba(50, 15, 5, 0.3), rgba(15, 5, 2, 0.45));
+}
+
+:root[data-look='sunny'] .look-bg-shade,
+:root[data-look='frost'] .look-bg-shade,
 :root[data-look='daylight'] .look-bg-shade,
 :root[data-mode='light']:not([data-look]) .look-bg-shade {
   background: rgba(255, 255, 255, 0.28);
