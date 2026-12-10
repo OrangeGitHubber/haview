@@ -226,7 +226,7 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
     setHeaderAlerts([...alerts, ...add]);
   };
 
-  const pill = (key: 'lights' | 'locks' | 'open', label: string) => (
+  const pill = (key: 'lights' | 'locks' | 'open' | 'plex', label: string) => (
     <label class={opt.checkItem}>
       <input
         type="checkbox"
@@ -251,6 +251,7 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
           {pill('lights', 'Lights on (or "Lights off")')}
           {pill('locks', 'Unlocked locks (only while a lock is unlocked)')}
           {pill('open', 'Doors and windows open (door sensors)')}
+          {pill('plex', 'Plex: one pill per person watching, at home or away (who and what)')}
           <LightLabels />
           <LightChooser />
         </Section>

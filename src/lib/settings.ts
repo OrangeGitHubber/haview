@@ -117,6 +117,8 @@ export interface HeaderOptions {
   lights: boolean;
   locks: boolean;
   open: boolean;
+  /** one pill per person watching Plex (from HA's Plex "watching" sensor) */
+  plex: boolean;
   /** per light: true = count it in "lights on", false = never; unset = count
       real lights, not device settings (status LEDs, backlights) */
   lightCount: Record<string, boolean>;
@@ -144,6 +146,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   lights: true,
   locks: true,
   open: true,
+  plex: true,
   lightCount: {},
   lightLabel: 'lights',
   lightGroups: [],
@@ -180,6 +183,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     lights: r.lights !== false,
     locks: r.locks !== false,
     open: r.open !== false,
+    plex: r.plex !== false,
     lightCount: Object.fromEntries(
       Object.entries(
         r.lightCount && typeof r.lightCount === 'object' ? (r.lightCount as object) : {},

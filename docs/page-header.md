@@ -40,3 +40,11 @@ The big clock, the date and the weather chip next to it follow the profile's acc
 Settings → Appearance → Pills, alerts & weather… → Clock and weather colour to give them their own
 colour (`header.clockColor`, kept when you turn following back on). The date and AM/PM are drawn
 slightly fainter than the time.
+
+## Plex viewer pills (2026-12-09)
+
+House pill option **Plex** (`header.plex`, default on): one pill per stream, "<user> · <title>",
+with the player in the tooltip; tap opens the Plex sensor. Source: Home Assistant's Plex server
+sensor (unit `watching`, e.g. `sensor.unraid_plexserver`), whose attributes are one per stream,
+`"<user> - <player>": "<title>"`. It covers every player, at home or away; it can't tell home
+from away (HA's Plex integration doesn't expose that).

@@ -51,7 +51,9 @@ interface Chip {
   key: string;
   text: string;
   icon: string;
-  tone?: 'warm' | 'warn' | 'ok';
+  tone?: 'warm' | 'warn' | 'ok' | 'media';
+  /** tooltip */
+  hint?: string;
   /** tapping lists these (house pills) or opens this entity (alert pills) */
   list?: HouseList;
   entityId?: string;
@@ -87,8 +89,45 @@ export function useCountedLights(h: HeaderOptions): HassEntity[] {
   });
 }
 
+/** attributes of HA's Plex sensor that are not sessions */
+const PLEX_SKIP = new Set([
+  'unit_of_measurement',
+  'friendly_name',
+  'icon',
+  'device_class',
+  'state_class',
+  'attribution',
+]);
+
+/**
+ * Who is watching Plex, from HA's Plex server sensor (unit "watching"): its
+ * attributes are one per stream, "<user> - <player>": "<title>". Covers
+ * every player, at home or away.
+ */
+export function plexSessions(
+  sensors: HassEntity[],
+): { key: string; user: string; player: string; title: string; entityId: string }[] {
+  const out = [];
+  for (const s of sensors) {
+    if (s.attributes.unit_of_measurement !== 'watching' || !(Number(s.state) > 0)) continue;
+    for (const [k, v] of Object.entries(s.attributes)) {
+      if (PLEX_SKIP.has(k) || typeof v !== 'string') continue;
+      const cut = k.indexOf(' - ');
+      out.push({
+        key: `plex:${s.entity_id}:${k}`,
+        user: cut > 0 ? k.slice(0, cut) : k,
+        player: cut > 0 ? k.slice(cut + 3) : '',
+        title: v,
+        entityId: s.entity_id,
+      });
+    }
+  }
+  return out;
+}
+
 function useHouseChips(h: HeaderOptions): Chip[] {
   const locks = useEntitiesByDomain('lock').value;
+  const sensors = useEntitiesByDomain('sensor').value;
   const binaries = useEntitiesByDomain('binary_sensor').value;
   const covers = useEntitiesByDomain('cover').value;
   const real = useCountedLights(h);
@@ -166,6 +205,16 @@ function useHouseChips(h: HeaderOptions): Chip[] {
       list: { kind: 'open', title: 'Open', ids: ids(open) },
     });
   }
+  if (h.plex)
+    for (const p of plexSessions(sensors))
+      chips.push({
+        key: p.key,
+        text: `${p.user} · ${p.title}`,
+        hint: `${p.user} is watching ${p.title}${p.player ? ` on ${p.player}` : ''}`,
+        icon: 'mdi:plex',
+        tone: 'media',
+        entityId: p.entityId,
+      });
   return chips;
 }
 
@@ -228,11 +277,17 @@ export function PageHeader({ title }: { title: string }) {
                 ? () => setDetails(c.entityId ?? null)
                 : null;
             return onTap ? (
-              <button key={c.key} type="button" class={`${cls} ${styles.tap}`} onClick={onTap}>
+              <button
+                key={c.key}
+                type="button"
+                class={`${cls} ${styles.tap}`}
+                onClick={onTap}
+                title={c.hint}
+              >
                 {inner}
               </button>
             ) : (
-              <span key={c.key} class={cls}>
+              <span key={c.key} class={cls} title={c.hint}>
                 {inner}
               </span>
             );
