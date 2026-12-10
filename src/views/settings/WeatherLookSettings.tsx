@@ -74,6 +74,31 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
           ))}
         </div>
       </Row>
+      <Row
+        label="Weather effects"
+        hint={
+          w.effects
+            ? 'Rain and snow fall, the sun glows by day, the moon (in its real phase) and stars come out at night, clouds and fog drift. Glass cards skip their blur while it runs.'
+            : 'Subtle animation behind the cards that shows the current weather: rain, snow, sun, moon and stars, clouds, fog, lightning'
+        }
+      >
+        <div class={styles.modeRow}>
+          {(
+            [
+              [false, 'Off'],
+              [true, 'On'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={label}
+              class={`${styles.modeBtn}${w.effects === v ? ` ${styles.modeActive}` : ''}`}
+              onClick={() => set({ effects: v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Row>
       {w.on && (
         <>
           {WEATHER_MOODS.map(({ id, label, hint }) => {

@@ -673,6 +673,31 @@ video {
   }
 }
 
+/* ---------- weather effects (Appearance → Weather effects) ---------- */
+
+/* WeatherEffects.tsx: a small canvas stretched over the screen, above the
+   page background and below everything else; it fades via its opacity */
+.weather-fx {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* like the aurora: a moving background would make every glass card re-blur
+   the screen each frame, so they keep fill and rim but skip the blur */
+html[data-fx] .shell {
+  --card-blur: none;
+}
+
+html[data-fx] .shell .nav {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* ---------- floating dock (Settings → Appearance → Navigation) ---------- */
 
 /* the nav becomes a pill floating over the bottom of the page, on every

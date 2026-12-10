@@ -103,6 +103,8 @@ export interface WeatherLookSettings {
   /** in the weather entity's own unit (°F here) */
   coldBelow: number;
   hotAbove: number;
+  /** animated rain, snow, sun, moon… behind the cards (works without on) */
+  effects: boolean;
 }
 
 export const DEFAULT_WEATHER_LOOK: WeatherLookSettings = {
@@ -111,6 +113,7 @@ export const DEFAULT_WEATHER_LOOK: WeatherLookSettings = {
   map: {},
   coldBelow: 40,
   hotAbove: 90,
+  effects: false,
 };
 
 export function normalizeWeatherLook(v: unknown): WeatherLookSettings {
@@ -126,6 +129,7 @@ export function normalizeWeatherLook(v: unknown): WeatherLookSettings {
     map,
     coldBelow: n(r.coldBelow, DEFAULT_WEATHER_LOOK.coldBelow),
     hotAbove: n(r.hotAbove, DEFAULT_WEATHER_LOOK.hotAbove),
+    effects: r.effects === true,
   };
 }
 

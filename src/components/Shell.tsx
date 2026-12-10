@@ -20,6 +20,7 @@ import { ToastHost } from './Toast';
 import { KeyboardHost } from './OnScreenKeyboard';
 import { LookBackground } from './LookBackground';
 import { WeatherLook } from './WeatherLook';
+import { WeatherEffects } from './WeatherEffects';
 
 const gridPageLoader = () => import('../grid/GridPage');
 const floorPageLoader = () => import('../views/floor/FloorPage');
@@ -113,6 +114,7 @@ export function Shell() {
       {/* a page's own background wins; otherwise the look's photo/sky */}
       {!bg && !aurora && s.lookBg === 'photo' && <LookBackground />}
       <WeatherLook />
+      <WeatherEffects paused={showSaver} />
       <StatusBanner />
       <Nav />
       <main class="shell-main">
