@@ -5,6 +5,7 @@ import { handleVersion } from './version.mjs';
 import { proxyRest, attachWsProxy } from './ha-proxy.mjs';
 import { handleUnifi } from './unifi.mjs';
 import { handlePlex } from './plex.mjs';
+import { handleCampus } from './campus.mjs';
 import {
   AUTH_PATHS,
   isAuthConfigured,
@@ -26,6 +27,7 @@ function looksLikeApiOrAsset(path) {
     path.startsWith('/ha/') ||
     path.startsWith('/unifi/') ||
     path.startsWith('/plex/') ||
+    path.startsWith('/campus/') ||
     path === '/version' ||
     isKnownAssetExtension(path)
   );
@@ -67,7 +69,9 @@ const server = createServer((req, res) => {
             ? handleUnifi(req, res)
             : path.startsWith('/plex/')
               ? handlePlex(req, res)
-              : serveStatic(req, res);
+              : path.startsWith('/campus/')
+                ? handleCampus(req, res)
+                : serveStatic(req, res);
   })();
 
   Promise.resolve(handled).catch((err) => {

@@ -147,6 +147,16 @@ export const elementDefs: Record<string, ElementDef> = {
     tiles: ['w', 'bar', 'xl', 'full'],
     defaultTile: 'xl',
   },
+  assignments: {
+    type: 'assignments',
+    title: 'School assignments (Infinite Campus)',
+    load: () => import('../elements/Assignments'),
+    optionsLoader: () => import('../elements/AssignmentsOptionsEditor'),
+    defaultSize: { w: 16, h: 12 },
+    minSize: { w: 6, h: 6 },
+    tiles: ['l', 'xl', 'full'],
+    defaultTile: 'full',
+  },
   popup: {
     type: 'popup',
     title: 'Collection',
