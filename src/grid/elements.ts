@@ -137,6 +137,16 @@ export const elementDefs: Record<string, ElementDef> = {
     tiles: ['xl', 'full'],
     defaultTile: 'full',
   },
+  recentlyAdded: {
+    type: 'recentlyAdded',
+    title: 'Recently added (Plex)',
+    load: () => import('../elements/RecentlyAdded'),
+    optionsLoader: () => import('../elements/RecentlyAddedOptionsEditor'),
+    defaultSize: { w: 16, h: 8 },
+    minSize: { w: 6, h: 5 },
+    tiles: ['w', 'bar', 'xl', 'full'],
+    defaultTile: 'xl',
+  },
   popup: {
     type: 'popup',
     title: 'Collection',
