@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { settings, type HeaderOptions } from '../lib/settings';
 import { AlertPill } from '../elements/AlertPill';
+import { headerAlerts } from '../lib/sharedPills';
 import { useWetSensors } from '../lib/ha/water';
 import { DevicePopup } from '../elements/DevicePopup';
 import { HouseListDialog, type HouseList } from './HouseListDialog';
@@ -190,6 +191,7 @@ function WeatherChip() {
 export function PageHeader({ title }: { title: string }) {
   const now = useMinute();
   const h = settings.value.header;
+  const alerts = headerAlerts.value;
   const chips = useHouseChips(h);
   const wet = useWetSensors();
   const [list, setList] = useState<HouseList | null>(null);
@@ -205,11 +207,11 @@ export function PageHeader({ title }: { title: string }) {
         <div class={styles.chips}>
           {/* wet water sensors first (water alarm), unless a rule already shows them */}
           {wet
-            .filter((id) => !h.alerts.some((a) => a.entityId === id && a.op === 'on'))
+            .filter((id) => !alerts.some((a) => a.entityId === id && a.op === 'on'))
             .map((id) => (
               <AlertPill key={`water:${id}`} item={{ id: `water:${id}`, entityId: id, op: 'on' }} />
             ))}
-          {h.alerts.map((it) => (
+          {alerts.map((it) => (
             <AlertPill key={it.id} item={it} />
           ))}
           {chips.map((c) => {

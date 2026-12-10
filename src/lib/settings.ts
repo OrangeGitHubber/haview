@@ -124,8 +124,11 @@ export interface HeaderOptions {
   lightLabel: string;
   /** extra light groups by HA label, each with its own pill ("2 kids lights on") */
   lightGroups: LightGroup[];
-  /** pills shown only while their rule holds (replaces the alert ribbon) */
+  /** pills shown only while their rule holds (replaces the alert ribbon).
+      This profile's own list; only used when sharedAlerts is off */
   alerts: HeaderAlert[];
+  /** use the alert-pill rules every profile shares (lib/sharedPills) */
+  sharedAlerts: boolean;
   /** weather popup on tapping the clock/weather; unset = copy the first
       weather card's settings */
   weather?: HeaderWeather;
@@ -141,15 +144,16 @@ export const DEFAULT_HEADER: HeaderOptions = {
   lightLabel: 'lights',
   lightGroups: [],
   alerts: [],
+  sharedAlerts: true,
   weatherClose: 30,
 };
 
 const ALERT_OPS = new Set(['on', 'off', 'gt', 'lt', 'eq', 'ne']);
 
-function normalizeHeader(raw: unknown): HeaderOptions {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const alerts = Array.isArray(r.alerts)
-    ? r.alerts.flatMap((a): HeaderAlert[] => {
+/** clean up a stored list of alert-pill rules */
+export function normalizeAlerts(raw: unknown): HeaderAlert[] {
+  return Array.isArray(raw)
+    ? raw.flatMap((a): HeaderAlert[] => {
         const x = (a ?? {}) as Record<string, unknown>;
         if (typeof x.id !== 'string' || typeof x.entityId !== 'string') return [];
         const op = ALERT_OPS.has(String(x.op)) ? (x.op as HeaderAlert['op']) : 'on';
@@ -158,6 +162,11 @@ function normalizeHeader(raw: unknown): HeaderOptions {
         return [out];
       })
     : [];
+}
+
+function normalizeHeader(raw: unknown): HeaderOptions {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const alerts = normalizeAlerts(r.alerts);
   const w = r.weather && typeof r.weather === 'object' ? (r.weather as Record<string, unknown>) : null;
   const num = (v: unknown, lo: number, hi: number, d: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), lo), hi) : d;
@@ -180,6 +189,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
         })
       : [],
     alerts,
+    sharedAlerts: r.sharedAlerts !== false,
     ...(w
       ? {
           weather: {

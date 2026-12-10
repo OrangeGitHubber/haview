@@ -6,6 +6,8 @@ import {
   readProfile,
   writeProfile,
   deleteProfile,
+  readShared,
+  writeShared,
 } from './config-store.mjs';
 import { handleMedia } from './media.mjs';
 
@@ -82,6 +84,34 @@ export async function handleConfig(req, res) {
         return;
       }
       await setConnection(hassUrl, token);
+      json(res, 200, { ok: true });
+      return;
+    }
+    res.writeHead(405).end('Method not allowed');
+    return;
+  }
+
+  // settings every profile shares (e.g. 'pills' = header alert-pill rules)
+  if (url.startsWith('/config/shared/')) {
+    const key = decodeURIComponent(url.slice('/config/shared/'.length));
+    if (req.method === 'GET') {
+      json(res, 200, await readShared(key));
+      return;
+    }
+    if (req.method === 'PUT') {
+      let body;
+      try {
+        body = await readJson(req);
+      } catch {
+        json(res, 400, { ok: false, error: 'Invalid JSON.' });
+        return;
+      }
+      try {
+        await writeShared(key, body);
+      } catch {
+        json(res, 400, { ok: false, error: 'Unknown shared setting.' });
+        return;
+      }
       json(res, 200, { ok: true });
       return;
     }

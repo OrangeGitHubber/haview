@@ -17,6 +17,13 @@ import {
   type HeaderWeather,
 } from '../lib/settings';
 import { AlertRulesEditor } from '../elements/AlertRulesEditor';
+import {
+  headerAlerts,
+  pushOwnToShared,
+  setHeaderAlerts,
+  setUseShared,
+  sharedPills,
+} from '../lib/sharedPills';
 import { EntityChooser } from '../elements/EntityChooser';
 import { TextSizeRow } from '../elements/TextSizeRow';
 import { headerWeatherOf } from './WeatherPopup';
@@ -210,11 +217,13 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
   const setWeather = (patch: Partial<HeaderWeather>) =>
     updateHeader({ weather: { ...w, ...patch } });
 
+  const alerts = headerAlerts.value;
+  const [pushed, setPushed] = useState(false);
   const copyFrom = (items: HeaderAlert[]) => {
     const add = items
-      .filter((it) => !h.alerts.some((x) => sameRule(x, it)))
+      .filter((it) => !alerts.some((x) => sameRule(x, it)))
       .map((it) => ({ ...it, id: newId('a') }));
-    updateHeader({ alerts: [...h.alerts, ...add] });
+    setHeaderAlerts([...alerts, ...add]);
   };
 
   const pill = (key: 'lights' | 'locks' | 'open', label: string) => (
@@ -247,13 +256,44 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
         </Section>
 
         <Section title="Alert pills">
+          <label class={opt.checkItem}>
+            <input
+              type="checkbox"
+              checked={h.sharedAlerts}
+              onChange={(e) => setUseShared((e.target as HTMLInputElement).checked)}
+            />
+            <span class={opt.checkName}>Share these rules with all profiles</span>
+          </label>
+          <p class={opt.dim}>
+            {h.sharedAlerts
+              ? 'One list for every screen: a change here shows on all profiles that share (within a minute). Pill names you set travel along.'
+              : "This profile keeps its own list. Turn sharing on to use the shared list again (this profile's list is kept, unused)."}
+          </p>
+          {!h.sharedAlerts && (
+            <div class={opt.summary}>
+              <span class={opt.summaryText}>
+                <span class={opt.summaryName}>Replace the shared rules with this list</span>
+                <span class={opt.dim}>
+                  {pushed
+                    ? 'Done: every sharing profile now shows these rules.'
+                    : `Shared now: ${sharedPills.value?.alerts.length ?? 0} rule(s)`}
+                </span>
+              </span>
+              <button
+                class={opt.segBtn}
+                onClick={() => void pushOwnToShared().then((ok) => setPushed(ok))}
+              >
+                Push to all
+              </button>
+            </div>
+          )}
           <AlertRulesEditor
-            items={h.alerts}
-            onChange={(next) => updateHeader({ alerts: next })}
+            items={alerts}
+            onChange={setHeaderAlerts}
             hint="A pill appears on the header only while its rule holds (door open, temperature over a limit…). Tap it for the device."
           />
           {ribbons().map((r) => {
-            const fresh = r.items.filter((it) => !h.alerts.some((x) => sameRule(x, it)));
+            const fresh = r.items.filter((it) => !alerts.some((x) => sameRule(x, it)));
             return (
               <div key={r.id} class={opt.summary}>
                 <span class={opt.summaryText}>

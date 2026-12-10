@@ -15,3 +15,20 @@ Tapping the clock/date/weather opens `WeatherPopup`: the weather card, large. Se
 
 ## Tile size without dragging
 In Tiles edit mode every tile has a size button (bottom left) that opens a list of the sizes that widget supports. Dragging the corner still works.
+
+
+## Shared alert pills (2026-12-09)
+
+The "show while…" alert-pill rules are shared by every profile by default:
+
+- Stored once on the server: `/data/shared/pills.json` (`GET`/`PUT /config/shared/pills`), as
+  `{ alerts: HeaderAlert[], names: { entityId: pillName } }`. Separate from the profiles, so a
+  screen saving its whole profile never overwrites them.
+- `header.sharedAlerts` (default on) picks the shared list; off = the profile's own `header.alerts`.
+- Every screen re-reads the shared list every minute and when it wakes, so edits reach the others
+  within a minute.
+- Saving shared rules also stores the haview names this profile gave those entities, so pills read
+  the same everywhere (a profile's own nickname still wins).
+- Settings → Appearance → Pills, alerts & weather… → Alert pills: **Share these rules with all
+  profiles**. Turning it off copies the shared list into the profile's own list; a profile with its
+  own list gets **Push to all** to make its list the shared one.

@@ -108,4 +108,25 @@ export async function deleteProfile(name) {
   }
 }
 
+/* ---------- shared settings (one copy for every profile) ---------- */
+
+const SHARED_DIR = join(DATA, 'shared');
+const SHARED_KEYS = new Set(['pills']);
+
+/** A shared settings blob ('pills' = header alert-pill rules), or null. */
+export async function readShared(key) {
+  if (!SHARED_KEYS.has(key)) return null;
+  try {
+    return JSON.parse(await readFile(join(SHARED_DIR, key + '.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+export async function writeShared(key, data) {
+  if (!SHARED_KEYS.has(key)) throw new Error('unknown shared key');
+  await mkdir(SHARED_DIR, { recursive: true });
+  await writeFile(join(SHARED_DIR, key + '.json'), JSON.stringify(data), { mode: 0o644 });
+}
+
 export { DATA };

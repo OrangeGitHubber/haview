@@ -3,6 +3,7 @@ import { App } from './app';
 import { fetchServerConfig } from './lib/config';
 import { getConnection } from './lib/ha/connection';
 import { initProfiles } from './lib/settings';
+import { startSharedPills } from './lib/sharedPills';
 import { startVersionWatch } from './lib/version';
 import './styles/fonts.css';
 import './styles/theme.css';
@@ -22,5 +23,6 @@ fetchServerConfig().then((cfg) => {
 });
 
 startVersionWatch();
+startSharedPills();
 
 render(<App />, document.getElementById('app')!);

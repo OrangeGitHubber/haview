@@ -1,5 +1,6 @@
 import type { HassEntity } from './types';
 import { settings, updateSettings } from './settings';
+import { sharedNameOf } from './sharedPills';
 
 /**
  * Entity names. Home Assistant's friendly name is the source; a profile can
@@ -13,9 +14,10 @@ export function haName(entity: HassEntity | undefined, entityId: string): string
   return typeof n === 'string' && n ? n : entityId;
 }
 
-/** the haview nickname, if this profile set one */
+/** the haview nickname, if this profile set one (else the shared pill name
+    for an entity on the shared alert pills) */
 export function nicknameOf(entityId: string): string | undefined {
-  return settings.value.entityNames[entityId];
+  return settings.value.entityNames[entityId] ?? sharedNameOf(entityId);
 }
 
 /** what cards show: the nickname, else HA's name */
