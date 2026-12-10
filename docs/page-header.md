@@ -32,3 +32,11 @@ The "show while…" alert-pill rules are shared by every profile by default:
 - Settings → Appearance → Pills, alerts & weather… → Alert pills: **Share these rules with all
   profiles**. Turning it off copies the shared list into the profile's own list; a profile with its
   own list gets **Push to all** to make its list the shared one.
+
+## Clock and weather colour (2026-12-09)
+
+The big clock, the date and the weather chip next to it follow the profile's accent colour
+(`header.clockFollowAccent`, default on). Untick **Follow the profile colour (accent)** in
+Settings → Appearance → Pills, alerts & weather… → Clock and weather colour to give them their own
+colour (`header.clockColor`, kept when you turn following back on). The date and AM/PM are drawn
+slightly fainter than the time.

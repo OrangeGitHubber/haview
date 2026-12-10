@@ -134,6 +134,10 @@ export interface HeaderOptions {
   weather?: HeaderWeather;
   /** popup closes by itself after this many seconds (0 = stays open) */
   weatherClose: number;
+  /** clock, date and weather text follow the profile's accent colour */
+  clockFollowAccent: boolean;
+  /** their own colour when clockFollowAccent is off (kept while it's on) */
+  clockColor: string;
 }
 
 export const DEFAULT_HEADER: HeaderOptions = {
@@ -146,6 +150,8 @@ export const DEFAULT_HEADER: HeaderOptions = {
   alerts: [],
   sharedAlerts: true,
   weatherClose: 30,
+  clockFollowAccent: true,
+  clockColor: '#ffffff',
 };
 
 const ALERT_OPS = new Set(['on', 'off', 'gt', 'lt', 'eq', 'ne']);
@@ -200,6 +206,11 @@ function normalizeHeader(raw: unknown): HeaderOptions {
         }
       : {}),
     weatherClose: num(r.weatherClose, 0, 600, DEFAULT_HEADER.weatherClose),
+    clockFollowAccent: r.clockFollowAccent !== false,
+    clockColor:
+      typeof r.clockColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.clockColor)
+        ? r.clockColor
+        : DEFAULT_HEADER.clockColor,
   };
 }
 

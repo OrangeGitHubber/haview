@@ -103,6 +103,7 @@
 }
 
 .time {
+  color: var(--clock-color, var(--text));
   font-size: 3.6rem;
   font-weight: 700;
   line-height: 1;
@@ -115,7 +116,7 @@
   font-size: 0.32em;
   font-weight: 600;
   letter-spacing: 0;
-  color: var(--text-dim);
+  color: color-mix(in srgb, var(--clock-color, var(--text)) 70%, transparent);
 }
 
 .date {
@@ -124,8 +125,13 @@
   justify-content: flex-end;
   gap: 10px;
   margin-top: 6px;
-  color: var(--text-dim);
+  color: color-mix(in srgb, var(--clock-color, var(--text)) 80%, transparent);
   font-size: var(--fs-sm);
+}
+
+/* the weather chip next to the date takes the clock colour too */
+.date .chip {
+  color: inherit;
 }
 
 /* phones: smaller, and the clock sits under the title */

@@ -324,6 +324,29 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
           })}
         </Section>
 
+        <Section title="Clock and weather colour">
+          <label class={opt.checkItem}>
+            <input
+              type="checkbox"
+              checked={h.clockFollowAccent}
+              onChange={(e) =>
+                updateHeader({ clockFollowAccent: (e.target as HTMLInputElement).checked })
+              }
+            />
+            <span class={opt.checkName}>Follow the profile colour (accent)</span>
+          </label>
+          {!h.clockFollowAccent && (
+            <Field label="Own colour">
+              <input
+                type="color"
+                value={h.clockColor}
+                onInput={(e) => updateHeader({ clockColor: (e.target as HTMLInputElement).value })}
+                aria-label="Clock and weather colour"
+              />
+            </Field>
+          )}
+        </Section>
+
         <Section title="Weather popup (tap the clock)">
           {!h.weather && (
             <p class={opt.dim}>
