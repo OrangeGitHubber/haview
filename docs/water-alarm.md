@@ -2,7 +2,7 @@
 
 Settings → General → **Water leak alarm** (`settings.waterAlarm`, on by default).
 
-- Watches every Home Assistant `binary_sensor` with device class `moisture`, except rain sensors (entity id or name contains the word "rain", e.g. an irrigation controller's rain sensor). Each sensor has its own switch under the setting (`settings.waterSensors`: `true` watch, `false` ignore, unset = the default rule). Logic: `src/lib/ha/water.ts`.
+- Watches every Home Assistant `binary_sensor` with device class `moisture`, except rain sensors (entity id or name contains the word "rain", e.g. an irrigation controller's rain sensor). Under the setting the watched sensors are pills (✕ stops watching one) with a type-ahead field (`src/components/EntityTokenInput.tsx`): it suggests binary sensors, water sensors first, and Enter or a tap adds the highlighted one, so any binary sensor can be added (`settings.waterSensors`: `true` watch, `false` ignore, unset = the default rule). Logic: `src/lib/ha/water.ts`.
 - While any watched sensor is `on` (wet), `src/components/WaterAlarm.tsx` shows on every page:
   - a red glow around the whole screen that pulses (opacity only, its own layer; steady when the OS asks for reduced motion);
   - a red **Water detected** banner at the top naming the sensor(s); tap a name for its device popup.
