@@ -5,6 +5,8 @@ import { MdiIcon } from '../components/MdiIcon';
 import { entityIcon, stateTone } from './EntityCard';
 import { alertActive, alertReason, type AlertItem } from './alertRules';
 import { DevicePopup } from './DevicePopup';
+import { PlexPopup } from '../components/PlexPopup';
+import type { HassEntity } from '../lib/types';
 import styles from './alertPill.module.css';
 
 /** the colour an alert takes: its state colour, red when it has none */
@@ -18,6 +20,19 @@ function toneOf(t: ReturnType<typeof stateTone>): string {
  * the page header and the alert ribbon alike. Red alerts breathe a little
  * so they're noticed; tap opens the device's card.
  */
+/**
+ * A TV showing the Plex app: a "now playing" sensor reading "Plex - …", or a
+ * media_player (Shield, Fire TV) whose app is Plex. Tapping its pill opens
+ * the Plex popup for the stream on that TV, with its remote buttons.
+ */
+function plexOn(e: HassEntity): boolean {
+  if (/^plex\b/i.test(e.state)) return true;
+  if (!e.entity_id.startsWith('media_player.') || !['playing', 'paused'].includes(e.state))
+    return false;
+  const a = e.attributes;
+  return [a.app_name, a.app_id, a.source].some((v) => typeof v === 'string' && /plex/i.test(v));
+}
+
 export function AlertPill({ item, fill }: { item: AlertItem; fill?: boolean }) {
   const [open, setOpen] = useState(false);
   const entity = useEntity(item.entityId).value;
@@ -44,7 +59,19 @@ export function AlertPill({ item, fill }: { item: AlertItem; fill?: boolean }) {
           <span class={styles.why}>{why}</span>
         </span>
       </button>
-      {open && <DevicePopup entityId={item.entityId} onClose={() => setOpen(false)} />}
+      {open &&
+        (plexOn(entity) ? (
+          <PlexPopup
+            user=""
+            player=""
+            title={String(entity.attributes.media_title ?? entity.state)}
+            entityId={item.entityId}
+            device
+            onClose={() => setOpen(false)}
+          />
+        ) : (
+          <DevicePopup entityId={item.entityId} onClose={() => setOpen(false)} />
+        ))}
     </>
   );
 }

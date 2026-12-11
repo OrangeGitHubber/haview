@@ -240,29 +240,83 @@ function playerName(x: PlexSession, players: HassEntity[]): string {
 }
 
 /**
- * The HA media_player that can control this stream's device: today a Fire TV
- * on HA's ADB integration, found by the MAC UniFi gave for the player's IP.
- * Phones, browsers and anything away from home have none.
+ * How HA can control a device: a Fire TV over ADB (androidtv: one Android
+ * key code per command) or an Android TV such as the NVIDIA Shield over
+ * Android TV Remote (androidtv_remote: key names sent to its remote entity).
+ * Phones, browsers and anything away from home have neither.
  */
-function adbPlayerFor(mac: string | undefined): string | null {
-  if (!mac) return null;
-  const m = mac.toLowerCase();
-  const dev = devices.value.find((d) =>
-    (d.connections ?? []).some(([kind, v]) => kind === 'mac' && v.toLowerCase() === m),
-  );
-  if (!dev) return null;
-  const e = entityEntries.value.find(
-    (x) =>
-      x.device_id === dev.id &&
-      x.platform === 'androidtv' &&
-      x.entity_id.startsWith('media_player.') &&
-      !x.disabled_by,
-  );
-  return e?.entity_id ?? null;
+export interface Ctl {
+  kind: 'adb' | 'atvr';
+  /** the media_player, for play / pause */
+  player: string;
+  /** androidtv_remote: the remote entity the keys go to */
+  remote?: string;
 }
 
-/** Android key codes, sent one per tap (a chained command drops HA's ADB link) */
-const KEY = { back10: 89, fwd30: 90, volDown: 25, volUp: 24, mute: 164 } as const;
+function controllerForDevice(deviceId: string | null | undefined): Ctl | null {
+  if (!deviceId) return null;
+  const mine = entityEntries.value.filter((x) => x.device_id === deviceId && !x.disabled_by);
+  const of = (platform: string, domain: string) =>
+    mine.find((x) => x.platform === platform && x.entity_id.startsWith(domain + '.'))?.entity_id;
+  const adb = of('androidtv', 'media_player');
+  if (adb) return { kind: 'adb', player: adb };
+  const atv = of('androidtv_remote', 'media_player');
+  const remote = of('androidtv_remote', 'remote');
+  if (atv && remote) return { kind: 'atvr', player: atv, remote };
+  return null;
+}
+
+function deviceIdForMac(mac: string | undefined): string | null {
+  if (!mac) return null;
+  const m = mac.toLowerCase();
+  return (
+    devices.value.find((d) =>
+      (d.connections ?? []).some(([kind, v]) => kind === 'mac' && v.toLowerCase() === m),
+    )?.id ?? null
+  );
+}
+
+/** the device behind an entity (e.g. a TV's "now playing" sensor): its id and MACs */
+function deviceOfEntity(entityId: string | undefined): { id: string; macs: string[] } | null {
+  if (!entityId) return null;
+  const e = entityEntries.value.find((x) => x.entity_id === entityId);
+  const d = e?.device_id ? devices.value.find((x) => x.id === e.device_id) : undefined;
+  if (!d) return null;
+  const macs = (d.connections ?? [])
+    .filter(([kind]) => kind === 'mac')
+    .map(([, v]) => v.toLowerCase());
+  return { id: d.id, macs };
+}
+
+/**
+ * The stream on a TV whose own "now playing" pill was tapped: the Plex
+ * session from that device's MAC, else the one whose title is in the pill
+ * ("Plex - <episode> (The Graham Norton Show)").
+ */
+function matchDevice(list: PlexSession[], macs: string[], text: string): PlexSession | undefined {
+  const norm = (x: string) =>
+    x
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const pill = norm(text);
+  const named = (x: PlexSession) => !!norm(x.title) && pill.includes(norm(x.title));
+  const onIt = list.filter((x) => x.mac && macs.includes(x.mac.toLowerCase()));
+  if (onIt.length === 1) return onIt[0];
+  if (onIt.length > 1) return onIt.find(named) ?? onIt[0];
+  const byTitle = list.filter((x) => x.local && named(x));
+  return byTitle.length === 1 ? byTitle[0] : undefined;
+}
+
+/** keys per kind of remote; one per tap (a chained command drops HA's ADB link) */
+const KEYS = {
+  back10: { adb: 89, atvr: 'MEDIA_REWIND' },
+  fwd30: { adb: 90, atvr: 'MEDIA_FAST_FORWARD' },
+  volDown: { adb: 25, atvr: 'VOLUME_DOWN' },
+  volUp: { adb: 24, atvr: 'VOLUME_UP' },
+  mute: { adb: 164, atvr: 'VOLUME_MUTE' },
+} as const;
+type KeyName = keyof typeof KEYS;
 
 function CtlButton({
   icon,
@@ -296,12 +350,12 @@ function CtlButton({
 function Controls({
   cur,
   playing,
-  adb,
+  ctl,
   onDone,
 }: {
   cur: PlexSession;
   playing: boolean;
-  adb: string | null;
+  ctl: Ctl | null;
   onDone: () => void;
 }) {
   const [armed, setArmed] = useState(false);
@@ -309,20 +363,23 @@ function Controls({
   const armTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(armTimer.current), []);
 
-  const key = (code: number) => {
-    if (!adb) return;
-    void callSvc(
-      'androidtv',
-      'adb_command',
-      { command: `input keyevent ${code}` },
-      { entity_id: adb },
-    );
+  const key = (k: KeyName) => {
+    if (!ctl) return;
+    if (ctl.kind === 'adb')
+      void callSvc(
+        'androidtv',
+        'adb_command',
+        { command: `input keyevent ${KEYS[k].adb}` },
+        { entity_id: ctl.player },
+      );
+    else if (ctl.remote)
+      void callSvc('remote', 'send_command', { command: KEYS[k].atvr }, { entity_id: ctl.remote });
     onDone();
   };
   const playPause = () => {
-    if (!adb) return;
+    if (!ctl) return;
     void callSvc('media_player', playing ? 'media_pause' : 'media_play', undefined, {
-      entity_id: adb,
+      entity_id: ctl.player,
     });
     onDone();
   };
@@ -354,14 +411,10 @@ function Controls({
 
   return (
     <div class={s.controls}>
-      {adb && (
+      {ctl && (
         <>
           <div class={s.ctlGroup}>
-            <CtlButton
-              icon="mdi:rewind-10"
-              label="Back 10 seconds"
-              onClick={() => key(KEY.back10)}
-            />
+            <CtlButton icon="mdi:rewind-10" label="Back 10 seconds" onClick={() => key('back10')} />
             <CtlButton
               icon={playing ? 'mdi:pause' : 'mdi:play'}
               label={playing ? 'Pause' : 'Play'}
@@ -371,17 +424,13 @@ function Controls({
             <CtlButton
               icon="mdi:fast-forward-30"
               label="Forward 30 seconds"
-              onClick={() => key(KEY.fwd30)}
+              onClick={() => key('fwd30')}
             />
           </div>
           <div class={s.ctlGroup}>
-            <CtlButton
-              icon="mdi:volume-minus"
-              label="Volume down"
-              onClick={() => key(KEY.volDown)}
-            />
-            <CtlButton icon="mdi:volume-mute" label="Mute" onClick={() => key(KEY.mute)} />
-            <CtlButton icon="mdi:volume-plus" label="Volume up" onClick={() => key(KEY.volUp)} />
+            <CtlButton icon="mdi:volume-minus" label="Volume down" onClick={() => key('volDown')} />
+            <CtlButton icon="mdi:volume-mute" label="Mute" onClick={() => key('mute')} />
+            <CtlButton icon="mdi:volume-plus" label="Volume up" onClick={() => key('volUp')} />
           </div>
         </>
       )}
@@ -425,6 +474,7 @@ export function PlexPopup({
   player,
   title,
   entityId,
+  device = false,
   onClose,
 }: {
   user: string;
@@ -435,6 +485,10 @@ export function PlexPopup({
   title: string;
   /** HA's Plex sensor, for the fallback card */
   entityId: string;
+  /** entityId is a TV's own "now playing" sensor or media_player (a Fire TV
+      or Shield running the Plex app): show the stream on that device, and
+      its card when Plex has none */
+  device?: boolean;
   onClose: () => void;
 }) {
   const secs = settings.value.header.weatherClose;
@@ -442,12 +496,24 @@ export function PlexPopup({
   const { list, refresh } = usePlexSessions();
   useEffect(ensureRegistries, []);
   const players = useEntitiesByDomain('media_player').value;
-  const cur = list ? matchSession(list, user, player, title) : undefined;
+  const dev = device ? deviceOfEntity(entityId) : null;
+  const cur = list
+    ? device
+      ? matchDevice(list, dev?.macs ?? [], title)
+      : matchSession(list, user, player, title)
+    : undefined;
+  // the device Plex says is playing, else (a Shield's Wi-Fi and wired MACs
+  // differ) the device behind the tapped pill
+  const ctl = cur
+    ? (controllerForDevice(deviceIdForMac(cur.mac)) ??
+      (cur.local ? controllerForDevice(dev?.id) : null))
+    : null;
   const playing = cur?.state === 'playing';
   const now = useTick(!!cur && playing);
   const offset = useSmoothOffset(cur, now);
 
-  if (list === false) return <DevicePopup entityId={entityId} onClose={onClose} />;
+  if (list === false || (device && list && !cur))
+    return <DevicePopup entityId={entityId} onClose={onClose} />;
 
   const pct = cur?.duration ? Math.min(100, (offset / cur.duration) * 100) : 0;
   const left = cur?.duration ? cur.duration - offset : 0;
@@ -557,13 +623,7 @@ export function PlexPopup({
                 </div>
               )}
 
-              <Controls
-                key={cur.key}
-                cur={cur}
-                playing={playing}
-                adb={adbPlayerFor(cur.mac)}
-                onDone={refresh}
-              />
+              <Controls key={cur.key} cur={cur} playing={playing} ctl={ctl} onDone={refresh} />
 
               {cur.summary && <p class={s.summary}>{cur.summary}</p>}
             </div>
