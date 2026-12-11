@@ -11,7 +11,14 @@ Drawn by `src/elements/AlertPill.tsx` (round tinted icon, name, reason; red aler
 `header.alerts` are the alert ribbon's "show while…" rules (same shape and editor, `src/elements/AlertRulesEditor.tsx`). A pill shows only while its rule holds, reading "name · reason" (`alertReason`), and opens the device's details. The options dialog lists any alert ribbons: **Copy rules**, then **Remove ribbon** once all its rules are in the header.
 
 ## Weather popup
-Tapping the clock/date/weather opens `WeatherPopup`: the weather card, large. Settings in `header.weather` (entity, forecast days, text size); until changed, it copies the first weather card on any page. It closes by itself after `header.weatherClose` seconds (default 30, 0 = never); any tap restarts the countdown (the bar along the bottom; `useAutoClose`).
+Tapping the clock/date/weather opens `WeatherPopup` (`src/components/WeatherPopup.tsx`, styles `weatherPopup.module.css`), its own layout rather than the weather card:
+
+- **Sky hero**: the background follows the condition and day/night (`skyOf`; a warm sunset gradient when the sun's elevation is within about ±5° and the sky is clear or partly cloudy). Big icon, temperature, condition, today's high/low and feels-like, and chips for humidity, wind (speed + compass from `wind_bearing`), UV index (with a scale), sunrise and sunset (`sun.sun` `next_rising`/`next_setting`) and pressure. Only chips with data show.
+- **Live sky** (`header.weather.liveSky`, default on): the background effects' animation (`src/lib/fxEngine.ts`, shared with `WeatherEffects`) runs in a canvas behind the hero: rain, snow, a pulsing sun, the moon in its phase with stars, clouds, fog, lightning. The scene comes from `sceneOf` with the profile's cold/hot thresholds. It works whether or not background effects are on and stops when the popup closes.
+- **Next hours** (`header.weather.hourlyCurve`, default on): a smooth temperature curve (now, high and low in bold), a rain-chance box per hour (percent shown from 20%), dashed sunrise/sunset lines, then each hour's icon and time. 6, 8 or 12 hours depending on width. Off: a plain row of hour, icon, temperature and rain chance.
+- **The week**: one row per day (`forecastDays`) with a low→high bar on one scale for the whole week; today's bar has a dot at the current temperature.
+
+Settings in `header.weather` (entity, forecast days, live sky, temperature curve, text size; Settings → Header → Weather popup). Until changed it copies the first weather card on any page; with no entity anywhere it uses the profile's weather entity, then the first `weather.*` entity in HA. It closes by itself after `header.weatherClose` seconds (default 30, 0 = never); any tap restarts the countdown (the bar along the bottom; `useAutoClose`).
 
 ## Tile size without dragging
 In Tiles edit mode every tile has a size button (bottom left) that opens a list of the sizes that widget supports. Dragging the corner still works.

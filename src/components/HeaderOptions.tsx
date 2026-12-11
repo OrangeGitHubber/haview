@@ -357,6 +357,26 @@ export function HeaderOptions() {
             ))}
           </div>
         </Field>
+        <label class={opt.checkItem}>
+          <input
+            type="checkbox"
+            checked={w.liveSky}
+            onChange={(e) => setWeather({ liveSky: (e.target as HTMLInputElement).checked })}
+          />
+          <span class={opt.checkName}>
+            Live sky (rain, snow, sun or moon moving behind the temperature)
+          </span>
+        </label>
+        <label class={opt.checkItem}>
+          <input
+            type="checkbox"
+            checked={w.hourlyCurve}
+            onChange={(e) => setWeather({ hourlyCurve: (e.target as HTMLInputElement).checked })}
+          />
+          <span class={opt.checkName}>
+            Temperature curve for the next hours (off: a plain row of hours)
+          </span>
+        </label>
         <TextSizeRow scale={w.fontScale} onChange={(pct) => setWeather({ fontScale: pct })} />
         <Field label="Closes by itself (weather and lights popups)">
           <div class={opt.seg}>

@@ -105,6 +105,10 @@ export interface HeaderWeather {
   forecastDays: number;
   /** text size, percent */
   fontScale: number;
+  /** the popup's sky plays the weather animation (rain, snow, sun, moon) */
+  liveSky: boolean;
+  /** the next hours as a temperature curve with rain chances, else a plain row */
+  hourlyCurve: boolean;
 }
 
 export interface LightGroup {
@@ -188,7 +192,8 @@ export function normalizeAlerts(raw: unknown): HeaderAlert[] {
 function normalizeHeader(raw: unknown): HeaderOptions {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const alerts = normalizeAlerts(r.alerts);
-  const w = r.weather && typeof r.weather === 'object' ? (r.weather as Record<string, unknown>) : null;
+  const w =
+    r.weather && typeof r.weather === 'object' ? (r.weather as Record<string, unknown>) : null;
   const num = (v: unknown, lo: number, hi: number, d: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), lo), hi) : d;
   return {
@@ -218,6 +223,8 @@ function normalizeHeader(raw: unknown): HeaderOptions {
             entityId: typeof w.entityId === 'string' ? w.entityId : '',
             forecastDays: num(w.forecastDays, 1, 7, 5),
             fontScale: num(w.fontScale, 50, 200, 100),
+            liveSky: w.liveSky !== false,
+            hourlyCurve: w.hourlyCurve !== false,
           },
         }
       : {}),
@@ -519,7 +526,13 @@ function normalizeFloorOptions(raw: unknown): Record<string, FloorOptions> {
     if (!v || typeof v !== 'object') continue;
     const o = v as Record<string, unknown>;
     const f: FloorOptions = {};
-    for (const k of ['hiddenAreas', 'areaOrder', 'hiddenEntities', 'pinnedEntities', 'domains'] as const)
+    for (const k of [
+      'hiddenAreas',
+      'areaOrder',
+      'hiddenEntities',
+      'pinnedEntities',
+      'domains',
+    ] as const)
       if (isStringArray(o[k])) f[k] = o[k] as string[];
     if (typeof o.maxCards === 'number' && Number.isFinite(o.maxCards))
       f.maxCards = Math.min(Math.max(Math.round(o.maxCards), 0), 60);
@@ -531,7 +544,8 @@ function normalizeFloorOptions(raw: unknown): Record<string, FloorOptions> {
       const photos: Record<string, LookPhoto> = {};
       for (const [aid, ph] of Object.entries(o.areaPhotos as Record<string, unknown>)) {
         const q = ph as Partial<LookPhoto> | null;
-        if (q && isMediaUrl(q.src) && isMediaUrl(q.blur)) photos[aid] = { src: q.src, blur: q.blur };
+        if (q && isMediaUrl(q.src) && isMediaUrl(q.blur))
+          photos[aid] = { src: q.src, blur: q.blur };
       }
       if (Object.keys(photos).length) f.areaPhotos = photos;
     }
@@ -724,17 +738,17 @@ function normalize(raw: unknown): AppSettings {
     weather: {
       entityId:
         r.weather && typeof (r.weather as { entityId?: unknown }).entityId === 'string'
-          ? ((r.weather as { entityId: string }).entityId)
+          ? (r.weather as { entityId: string }).entityId
           : null,
     },
     presence: {
       personIds: isStringArray((r.presence as { personIds?: unknown } | undefined)?.personIds)
-        ? ((r.presence as { personIds: string[] }).personIds)
+        ? (r.presence as { personIds: string[] }).personIds
         : null,
     },
     calendars: {
       selected: isStringArray((r.calendars as { selected?: unknown } | undefined)?.selected)
-        ? ((r.calendars as { selected: string[] }).selected)
+        ? (r.calendars as { selected: string[] }).selected
         : null,
     },
   };
@@ -987,7 +1001,11 @@ export function setElementTile(pageId: string, elementId: string, tile: TileSize
 }
 
 /** Tiles layout order: move an element to just before `beforeId` (null = end). */
-export function moveElementBefore(pageId: string, elementId: string, beforeId: string | null): void {
+export function moveElementBefore(
+  pageId: string,
+  elementId: string,
+  beforeId: string | null,
+): void {
   const page = settings.peek().pages.find((p) => p.id === pageId);
   if (!page || elementId === beforeId) return;
   const el = page.elements.find((e) => e.id === elementId);

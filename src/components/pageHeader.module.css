@@ -305,24 +305,6 @@
 
 /* ---------- weather popup ---------- */
 
-.wxPop {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.wxBody {
-  /* the weather card picks its layout from its own size: this box lands in
-     its larger layouts (current, days and hours) on a TV, smaller on phones */
-  height: min(36rem, 76vh);
-  display: flex;
-}
-
-.wxBody > * {
-  flex: 1;
-  min-width: 0;
-}
-
 .wxTimer {
   position: absolute;
   left: 0;
