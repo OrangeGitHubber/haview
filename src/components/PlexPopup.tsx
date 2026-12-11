@@ -312,6 +312,7 @@ function matchDevice(list: PlexSession[], macs: string[], text: string): PlexSes
 const KEYS = {
   back10: { adb: 89, atvr: 'MEDIA_REWIND' },
   fwd30: { adb: 90, atvr: 'MEDIA_FAST_FORWARD' },
+  // adb volume codes are unused: Fire TVs show no volume buttons (see Controls)
   volDown: { adb: 25, atvr: 'VOLUME_DOWN' },
   volUp: { adb: 24, atvr: 'VOLUME_UP' },
   mute: { adb: 164, atvr: 'VOLUME_MUTE' },
@@ -427,11 +428,21 @@ function Controls({
               onClick={() => key('fwd30')}
             />
           </div>
-          <div class={s.ctlGroup}>
-            <CtlButton icon="mdi:volume-minus" label="Volume down" onClick={() => key('volDown')} />
-            <CtlButton icon="mdi:volume-mute" label="Mute" onClick={() => key('mute')} />
-            <CtlButton icon="mdi:volume-plus" label="Volume up" onClick={() => key('volUp')} />
-          </div>
+          {/* Fire TVs: an ADB volume key only changes the stick's own (fixed
+              HDMI) output and sends no CEC to the TV; Alexa's "volume up"
+              did nothing either (tested on the office and 70" TVs). An
+              Android TV (Shield) over androidtv_remote passes it on. */}
+          {ctl.kind === 'atvr' && (
+            <div class={s.ctlGroup}>
+              <CtlButton
+                icon="mdi:volume-minus"
+                label="Volume down"
+                onClick={() => key('volDown')}
+              />
+              <CtlButton icon="mdi:volume-mute" label="Mute" onClick={() => key('mute')} />
+              <CtlButton icon="mdi:volume-plus" label="Volume up" onClick={() => key('volUp')} />
+            </div>
+          )}
         </>
       )}
       <button
