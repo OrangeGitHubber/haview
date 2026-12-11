@@ -5,6 +5,9 @@ import { DevicePopup } from '../elements/DevicePopup';
 import { settings } from '../lib/settings';
 import { useAutoClose } from '../lib/useAutoClose';
 import { fmtTime } from '../lib/datetime';
+import { useEntitiesByDomain } from '../lib/ha/entities';
+import { displayName } from '../lib/names';
+import type { HassEntity } from '../lib/types';
 import hs from './pageHeader.module.css';
 import s from './plexPopup.module.css';
 
@@ -178,6 +181,31 @@ function matchSession(
   );
 }
 
+/**
+ * The player's name as Home Assistant (or a haview nickname) has it. Plex
+ * only knows the name the device gave itself, which lags a rename (a Fire TV
+ * renamed in Alexa stays "Werner's 2nd Fire TV" in Plex until its app
+ * restarts). HA's Plex integration has one media_player per player, showing
+ * the same user and item, so find that one and use its name.
+ */
+function playerName(x: PlexSession, players: HassEntity[]): string {
+  const item = x.key.split('/').pop();
+  const ha = players.find(
+    (e) =>
+      e.attributes.player_source === 'session' &&
+      e.attributes.username === x.user &&
+      String(e.attributes.media_content_id) === item,
+  );
+  const fallback = x.player || x.product || 'a player';
+  if (!ha) return fallback;
+  const n = displayName(ha, ha.entity_id)
+    .replace(/\s*\(plex\)\s*$/i, '')
+    // HA's own default: "Plex (Plex for iOS - iPhone)"
+    .replace(/^plex \((?:.* - )?(.+)\)$/i, '$1')
+    .trim();
+  return n || fallback;
+}
+
 /** extra seconds of playback shown per second while catching up with Plex */
 const CATCH_UP = 0.5;
 
@@ -220,6 +248,7 @@ export function PlexPopup({
   const secs = settings.value.header.weatherClose;
   const round = useAutoClose(secs, onClose);
   const { list } = usePlexSessions();
+  const players = useEntitiesByDomain('media_player').value;
   const cur = list ? matchSession(list, user, player, title) : undefined;
   const playing = cur?.state === 'playing';
   const now = useTick(!!cur && playing);
@@ -312,7 +341,7 @@ export function PlexPopup({
                 <span class={s.whoText}>
                   <strong>{cur.user || 'Someone'}</strong>
                   <span>
-                    on {cur.player || cur.product || 'a player'}
+                    on {playerName(cur, players)}
                     <span class={s.where}>{cur.local ? 'At home' : 'Away'}</span>
                   </span>
                 </span>
