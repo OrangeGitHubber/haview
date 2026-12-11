@@ -246,6 +246,8 @@ export function PageHeader({ title }: { title: string }) {
   const h = settings.value.header;
   const alerts = headerAlerts.value;
   const chips = useHouseChips(h);
+  // titles of the blue Plex pills: a TV's own pill showing the same stream hides
+  const plexTitles = chips.filter((c) => c.plex).map((c) => c.plex!.title);
   const wet = useWetSensors();
   const [list, setList] = useState<HouseList | null>(null);
   const [details, setDetails] = useState<string | null>(null);
@@ -271,7 +273,7 @@ export function PageHeader({ title }: { title: string }) {
               <AlertPill key={`water:${id}`} item={{ id: `water:${id}`, entityId: id, op: 'on' }} />
             ))}
           {alerts.map((it) => (
-            <AlertPill key={it.id} item={it} />
+            <AlertPill key={it.id} item={it} plexTitles={plexTitles} />
           ))}
           {chips.map((c) => {
             const cls = `${styles.chip}${c.tone ? ` ${styles[c.tone]}` : ''}`;

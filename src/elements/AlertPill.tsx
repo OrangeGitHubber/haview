@@ -33,10 +33,45 @@ function plexOn(e: HassEntity): boolean {
   return [a.app_name, a.app_id, a.source].some((v) => typeof v === 'string' && /plex/i.test(v));
 }
 
-export function AlertPill({ item, fill }: { item: AlertItem; fill?: boolean }) {
+/**
+ * Is a TV pill reading "Plex - <episode> (<show>)" the same stream as one of
+ * the blue Plex pills ("<show> - s34e10 - <episode>", "<movie> (2025)")?
+ */
+export function samePlexStream(tvText: string, plexTitles: string[]): boolean {
+  const norm = (x: string) =>
+    x
+      .toLowerCase()
+      .replace(/\(\d{4}\)/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const tv = norm(tvText);
+  return plexTitles.some((title) =>
+    title
+      .split(' - ')
+      .map(norm)
+      .some((part) => part.length >= 4 && !/^s\d+e\d+$/.test(part) && tv.includes(part)),
+  );
+}
+
+export function AlertPill({
+  item,
+  fill,
+  plexTitles,
+}: {
+  item: AlertItem;
+  fill?: boolean;
+  /** what the blue Plex pills beside this one show: a TV pill in the Plex
+      app showing one of these is the same stream, so it stays hidden (the
+      blue pill opens the same popup, with the TV's remote buttons) */
+  plexTitles?: string[];
+}) {
   const [open, setOpen] = useState(false);
   const entity = useEntity(item.entityId).value;
   if (!entity || !alertActive(entity, item)) return null;
+  if (plexTitles?.length && plexOn(entity)) {
+    const text = String(entity.attributes.media_title ?? entity.state);
+    if (samePlexStream(text, plexTitles)) return null;
+  }
   const tone = toneOf(stateTone(entity));
   const icon = entityIcon(entity);
   const name = displayName(entity, item.entityId);
