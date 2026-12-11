@@ -2,12 +2,13 @@
  * Infinite Campus (Campus Parent) bridge for the "Assignments" widget.
  *
  *   GET /campus/status       → { configured, lockedUntil? }
- *   GET /campus/assignments  → { updatedAt, students: [{ id, name, assignments: [...] }] }
+ *   GET /campus/assignments  → { updatedAt, students: [{ id, name, assignments: [...], grades: [...] | null }] }
  *
  * Infinite Campus has no public API: this logs in the way the Campus Parent
  * web page does (verify.jsp with the parent username/password) and reads the
- * same JSON the page uses (/campus/api/portal/students and
- * /campus/api/portal/assignment/listView). Optional container variables:
+ * same JSON the page uses (/campus/api/portal/students,
+ * /campus/api/portal/assignment/listView and /campus/resources/portal/grades).
+ * Optional container variables:
  *
  *   CAMPUS_URL          https://campus.fultonschools.org
  *   CAMPUS_DISTRICT     fulton   (the appName in the login page address: …/parents/fulton.jsp)
@@ -176,6 +177,8 @@ function shapeAssignment(a) {
     course: String(a.courseName ?? ''),
     due: dueDay(a.dueDate),
     assigned: dueDay(a.assignedDate),
+    /** when the teacher last changed the score (ISO), for "recently graded" */
+    scored: typeof a.scoreModifiedDate === 'string' ? a.scoreModifiedDate : null,
     score: a.score ?? null,
     points: num(a.scorePoints),
     total: num(a.totalPoints),
@@ -187,6 +190,56 @@ function shapeAssignment(a) {
     dropped: !!a.dropped,
     notGraded: !!a.notGraded,
   };
+}
+
+/** today as YYYY-MM-DD in the school's time zone */
+function today() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: env.TZ || 'America/New_York' }).format(new Date());
+}
+
+/**
+ * One grade per course for the current term (the one today falls in, else
+ * the last one that started). Each course has several grading tasks; the
+ * running grade is the one built from assignments ("Quarter Average"), then
+ * a final/term grade, then any task with a score (e.g. a progress report).
+ */
+function shapeGrades(raw) {
+  const enrollments = Array.isArray(raw) ? raw : [];
+  const day = today();
+  const out = [];
+  for (const e of enrollments) {
+    const terms = Array.isArray(e.terms) ? e.terms : [];
+    const started = terms.filter((t) => String(t.startDate) <= day);
+    const term =
+      terms.find((t) => String(t.startDate) <= day && String(t.endDate) >= day) ??
+      started[started.length - 1] ??
+      terms[0];
+    if (!term) continue;
+    for (const c of Array.isArray(term.courses) ? term.courses : []) {
+      if (c.dropped) continue;
+      const tasks = (Array.isArray(c.gradingTasks) ? c.gradingTasks : []).filter(
+        (t) => t.portal !== false,
+      );
+      const has = (t) => t.progressPercent != null || t.percent != null || t.progressScore || t.score;
+      const task =
+        tasks.find((t) => t.hasAssignments && has(t)) ??
+        tasks.find((t) => /final|term|semester|quarter/i.test(t.taskName || '') && has(t)) ??
+        tasks.find(has);
+      out.push({
+        course: String(c.courseName ?? ''),
+        teacher: String(c.teacherDisplay ?? ''),
+        room: String(c.roomName ?? ''),
+        term: String(term.termName ?? ''),
+        task: task ? String(task.taskName ?? '') : '',
+        score: task ? (task.progressScore ?? task.score ?? null) : null,
+        percent: task ? num(task.progressPercent ?? task.percent) : null,
+        points: task ? num(task.progressPointsEarned ?? task.pointsEarned) : null,
+        total: task ? num(task.progressTotalPoints ?? task.totalPoints) : null,
+        updated: task && typeof task.modifiedDate === 'string' ? task.modifiedDate : null,
+      });
+    }
+  }
+  return out.sort((a, b) => a.course.localeCompare(b.course));
 }
 
 async function loadAll() {
@@ -201,13 +254,28 @@ async function loadAll() {
     const assignments = (Array.isArray(raw) ? raw : [])
       .filter((a) => a.active !== false)
       .map(shapeAssignment)
-      .filter((a) => !a.dropped && (a.missing || (a.due && a.due >= cutoff)))
+      .filter(
+        (a) =>
+          !a.dropped &&
+          (a.missing || (a.due && a.due >= cutoff) || (a.scored && a.scored.slice(0, 10) >= cutoff)),
+      )
       .sort((a, b) => String(a.due).localeCompare(String(b.due)));
+    let grades = null;
+    try {
+      grades = shapeGrades(
+        await api(`/campus/resources/portal/grades?personID=${encodeURIComponent(id)}`),
+      );
+    } catch (e) {
+      // grades are extra: keep the assignments if only this part fails
+      if (Date.now() < lockedUntil) throw e;
+      console.warn('campus: grades failed:', e.message);
+    }
     out.push({
       id: String(id),
       name: String(s.firstName || s.preferredName || s.lastName || 'Student'),
       lastName: String(s.lastName || ''),
       assignments,
+      grades,
     });
   }
   return { updatedAt: Date.now(), students: out };

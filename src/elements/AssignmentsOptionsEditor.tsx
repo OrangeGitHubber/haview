@@ -1,10 +1,11 @@
 import { OptionsDialog, Section, Field, WideField } from '../components/OptionsDialog';
 import { updateElementOptions } from '../lib/settings';
 import type { EditorProps } from './domainOptionsEditor';
-import { daysOf, type AssignmentsOptions } from './Assignments';
+import { VIEWS, daysOf, recentDaysOf, type AssignmentsOptions } from './Assignments';
 import opt from '../components/options.module.css';
 
 const DAYS = [1, 2, 3, 5, 7, 14];
+const RECENT = [1, 3, 7, 14, 21];
 
 export default function AssignmentsOptionsEditor({ pageId, element, onClose }: EditorProps) {
   const o = (element.options ?? {}) as AssignmentsOptions;
@@ -31,7 +32,20 @@ export default function AssignmentsOptionsEditor({ pageId, element, onClose }: E
       maxWidth={520}
     >
       <Section title="What to show">
-        <Field label="Days ahead">
+        <Field label="Open on">
+          <div class={opt.seg}>
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                class={`${opt.segBtn}${(o.view ?? 'due') === v.id ? ` ${opt.segActive}` : ''}`}
+                onClick={() => set({ view: v.id })}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Days ahead (Due)">
           <div class={opt.seg}>
             {DAYS.map((d) => (
               <button
@@ -40,6 +54,19 @@ export default function AssignmentsOptionsEditor({ pageId, element, onClose }: E
                 onClick={() => set({ days: d })}
               >
                 {d === 1 ? 'Today' : d === 7 ? 'A week' : d === 14 ? '2 weeks' : `${d} days`}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Days back (Recent)">
+          <div class={opt.seg}>
+            {RECENT.map((d) => (
+              <button
+                key={d}
+                class={`${opt.segBtn}${recentDaysOf(o) === d ? ` ${opt.segActive}` : ''}`}
+                onClick={() => set({ recentDays: d })}
+              >
+                {d === 1 ? 'Today' : d === 7 ? 'A week' : d === 14 ? '2 weeks' : d === 21 ? '3 weeks' : `${d} days`}
               </button>
             ))}
           </div>

@@ -22,3 +22,20 @@ Infinite Campus has no public API. The server logs in the way the Campus Parent 
 - The password stays on the server; screens only call `/campus/assignments`.
 
 If Infinite Campus changes its login page or data, this is where to fix it.
+
+
+## Tabs: Due, Grades, Recent (2026-12-10)
+
+- **Due**: missing work, then what's due in the next days (as before).
+- **Grades**: each course's current grade for this term (from
+  `/campus/resources/portal/grades`: the term today falls in; per course the
+  grading task built from assignments, e.g. "Quarter Average", then a
+  final/term grade, then any scored task). Colour: A ≥ 90 green, B ≥ 80 blue,
+  C ≥ 70 yellow, lower red. The chip is the plain average of the course
+  percents. Tap a course for its points, teacher and scores from the last 3 weeks.
+- **Recent**: work whose score changed in the last N days (`scoreModifiedDate`),
+  newest first, grouped by day. Setting "Days back (Recent)": 1–21, default 7.
+- Setting "Open on" picks the first tab; tapping a tab switches until reload.
+- The server now also keeps assignments scored in the last 21 days, not only
+  ones due in that window. Campus Parent doesn't report submissions
+  (`turnedIn` is never set for Fulton), so "recent" means recently graded.
