@@ -144,7 +144,7 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../elements/RecentlyAddedOptionsEditor'),
     defaultSize: { w: 16, h: 8 },
     minSize: { w: 6, h: 5 },
-    tiles: ['w', 'bar', 'xl', 'full'],
+    tiles: ['l', 'w', 'bar', 'xl', 'full'],
     defaultTile: 'xl',
   },
   assignments: {

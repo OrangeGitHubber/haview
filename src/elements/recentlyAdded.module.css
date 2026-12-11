@@ -140,6 +140,20 @@
   }
 }
 
+/* a 2×2 tile: exactly two posters across, whatever the tile's size; each
+   fills the height (the image is cropped a little if the shape differs).
+   More scroll sideways. */
+.card[data-tile='l'] .item {
+  width: calc((100cqw - var(--card-pad, 12px) * 0.9) / 2);
+  height: 100%;
+}
+
+.card[data-tile='l'] .poster {
+  flex: 1 1 auto;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
 .item:hover .poster {
   outline: 2px solid var(--accent);
 }
