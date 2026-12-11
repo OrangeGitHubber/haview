@@ -21,6 +21,8 @@ export interface DeviceEntry {
   name_by_user: string | null;
   area_id: string | null;
   labels: string[];
+  /** e.g. [['mac', 'aa:bb:…']] */
+  connections?: [string, string][];
 }
 
 export interface EntityEntry {
@@ -35,6 +37,8 @@ export interface EntityEntry {
   disabled_by: string | null;
   hidden_by: string | null;
   entity_category: 'config' | 'diagnostic' | null;
+  /** the integration that made it, e.g. 'androidtv' */
+  platform?: string;
 }
 
 export interface LabelEntry {

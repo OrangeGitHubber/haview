@@ -8,6 +8,8 @@ import { fmtTime } from '../lib/datetime';
 import { useEntitiesByDomain } from '../lib/ha/entities';
 import { haName, nicknameOf } from '../lib/names';
 import type { HassEntity } from '../lib/types';
+import { callSvc } from '../lib/ha/service';
+import { devices, entityEntries, ensureRegistries } from '../lib/ha/registries';
 import hs from './pageHeader.module.css';
 import s from './plexPopup.module.css';
 
@@ -26,6 +28,8 @@ interface PlexSession {
   /** UniFi's name for the player while it is at home, else remembered */
   deviceName?: string;
   deviceNameFrom?: 'network' | 'remembered' | '';
+  /** the player's MAC while it is at home (from UniFi) */
+  mac?: string;
   state: 'playing' | 'paused' | 'buffering' | string;
   local: boolean;
   viewOffset: number;
@@ -72,9 +76,12 @@ function subtitleOf(x: PlexSession): string {
 function usePlexSessions(): {
   list: PlexSession[] | null | false;
   got: number;
+  /** poll again soon (after a control was used) */
+  refresh: () => void;
 } {
   const [list, setList] = useState<PlexSession[] | null | false>(null);
   const [got, setGot] = useState(0);
+  const [nudge, setNudge] = useState(0);
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -89,14 +96,16 @@ function usePlexSessions(): {
         if (alive) setList((prev) => (prev ? prev : false));
       }
     };
-    void load();
+    // after a control: give the player a moment to tell Plex, then ask
+    const first = setTimeout(load, nudge ? 1500 : 0);
     const t = setInterval(load, POLL_MS);
     return () => {
       alive = false;
+      clearTimeout(first);
       clearInterval(t);
     };
-  }, []);
-  return { list, got };
+  }, [nudge]);
+  return { list, got, refresh: () => setNudge((n) => n + 1) };
 }
 
 /**
@@ -230,6 +239,165 @@ function playerName(x: PlexSession, players: HassEntity[]): string {
   return plexOwnName(x);
 }
 
+/**
+ * The HA media_player that can control this stream's device: today a Fire TV
+ * on HA's ADB integration, found by the MAC UniFi gave for the player's IP.
+ * Phones, browsers and anything away from home have none.
+ */
+function adbPlayerFor(mac: string | undefined): string | null {
+  if (!mac) return null;
+  const m = mac.toLowerCase();
+  const dev = devices.value.find((d) =>
+    (d.connections ?? []).some(([kind, v]) => kind === 'mac' && v.toLowerCase() === m),
+  );
+  if (!dev) return null;
+  const e = entityEntries.value.find(
+    (x) =>
+      x.device_id === dev.id &&
+      x.platform === 'androidtv' &&
+      x.entity_id.startsWith('media_player.') &&
+      !x.disabled_by,
+  );
+  return e?.entity_id ?? null;
+}
+
+/** Android key codes, sent one per tap (a chained command drops HA's ADB link) */
+const KEY = { back10: 89, fwd30: 90, volDown: 25, volUp: 24, mute: 164 } as const;
+
+function CtlButton({
+  icon,
+  label,
+  onClick,
+  big,
+}: {
+  icon: string;
+  label: string;
+  onClick: () => void;
+  big?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      class={`${s.ctl}${big ? ` ${s.ctlBig}` : ''}`}
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+    >
+      <MdiIcon names={[icon]} class={s.ctlIcon} />
+    </button>
+  );
+}
+
+/**
+ * Remote buttons. Stop works for every stream (the Plex server ends it);
+ * the rest only when HA can control the device (a Fire TV over ADB).
+ * Stop needs a second tap within 4 s: it may be someone else's show.
+ */
+function Controls({
+  cur,
+  playing,
+  adb,
+  onDone,
+}: {
+  cur: PlexSession;
+  playing: boolean;
+  adb: string | null;
+  onDone: () => void;
+}) {
+  const [armed, setArmed] = useState(false);
+  const [err, setErr] = useState('');
+  const armTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(armTimer.current), []);
+
+  const key = (code: number) => {
+    if (!adb) return;
+    void callSvc(
+      'androidtv',
+      'adb_command',
+      { command: `input keyevent ${code}` },
+      { entity_id: adb },
+    );
+    onDone();
+  };
+  const playPause = () => {
+    if (!adb) return;
+    void callSvc('media_player', playing ? 'media_pause' : 'media_play', undefined, {
+      entity_id: adb,
+    });
+    onDone();
+  };
+  const stop = async () => {
+    if (!armed) {
+      setArmed(true);
+      setErr('');
+      clearTimeout(armTimer.current);
+      armTimer.current = setTimeout(() => setArmed(false), 4000);
+      return;
+    }
+    clearTimeout(armTimer.current);
+    setArmed(false);
+    try {
+      const r = await fetch('/plex/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
+        body: JSON.stringify({ key: cur.key }),
+      });
+      if (!r.ok) {
+        const d = (await r.json().catch(() => ({}))) as { error?: string };
+        setErr(d.error || `Could not stop it (${r.status}).`);
+      }
+    } catch {
+      setErr('Could not reach haview.');
+    }
+    onDone();
+  };
+
+  return (
+    <div class={s.controls}>
+      {adb && (
+        <>
+          <div class={s.ctlGroup}>
+            <CtlButton
+              icon="mdi:rewind-10"
+              label="Back 10 seconds"
+              onClick={() => key(KEY.back10)}
+            />
+            <CtlButton
+              icon={playing ? 'mdi:pause' : 'mdi:play'}
+              label={playing ? 'Pause' : 'Play'}
+              onClick={playPause}
+              big
+            />
+            <CtlButton
+              icon="mdi:fast-forward-30"
+              label="Forward 30 seconds"
+              onClick={() => key(KEY.fwd30)}
+            />
+          </div>
+          <div class={s.ctlGroup}>
+            <CtlButton
+              icon="mdi:volume-minus"
+              label="Volume down"
+              onClick={() => key(KEY.volDown)}
+            />
+            <CtlButton icon="mdi:volume-mute" label="Mute" onClick={() => key(KEY.mute)} />
+            <CtlButton icon="mdi:volume-plus" label="Volume up" onClick={() => key(KEY.volUp)} />
+          </div>
+        </>
+      )}
+      <button
+        type="button"
+        class={`${s.stop}${armed ? ` ${s.stopArmed}` : ''}`}
+        onClick={() => void stop()}
+      >
+        <MdiIcon names={['mdi:stop']} class={s.ctlIcon} />
+        {armed ? 'Tap again to stop' : 'Stop'}
+      </button>
+      {err && <p class={s.ctlErr}>{err}</p>}
+    </div>
+  );
+}
+
 /** extra seconds of playback shown per second while catching up with Plex */
 const CATCH_UP = 0.5;
 
@@ -271,7 +439,8 @@ export function PlexPopup({
 }) {
   const secs = settings.value.header.weatherClose;
   const round = useAutoClose(secs, onClose);
-  const { list } = usePlexSessions();
+  const { list, refresh } = usePlexSessions();
+  useEffect(ensureRegistries, []);
   const players = useEntitiesByDomain('media_player').value;
   const cur = list ? matchSession(list, user, player, title) : undefined;
   const playing = cur?.state === 'playing';
@@ -387,6 +556,14 @@ export function PlexPopup({
                   </div>
                 </div>
               )}
+
+              <Controls
+                key={cur.key}
+                cur={cur}
+                playing={playing}
+                adb={adbPlayerFor(cur.mac)}
+                onDone={refresh}
+              />
 
               {cur.summary && <p class={s.summary}>{cur.summary}</p>}
             </div>

@@ -7,6 +7,8 @@
  *                                 each with deviceName: the player's UniFi name while it is
  *                                 on the home network, else the name remembered from the last
  *                                 time it was (Plex itself only says "Chrome", "iPhone", ...)
+ *   POST /plex/stop {key}       → end that stream on the server (any player, home or away;
+ *                                 needs Plex Pass). Header X-Haview: 1 (same-origin guard).
  *   GET /plex/thumb?p=<path>    → a poster, resized by Plex (the token never reaches the browser);
  *                                 &ar=wide (16:9 backdrop) or &ar=square (album art)
  *
@@ -17,7 +19,7 @@
 import { readFileSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { clientNameForIp } from './unifi.mjs';
+import { clientForIp } from './unifi.mjs';
 import { DATA } from './config-store.mjs';
 
 const env = process.env;
@@ -169,6 +171,11 @@ function shapeSession(m) {
     address: m.Player?.address ?? '',
     deviceName: '',
     deviceNameFrom: '',
+    /** the player's MAC (from UniFi) while it is at home: lets the popup find
+        the HA device that can control it (a Fire TV over ADB) */
+    mac: '',
+    /** Plex's session id, for /plex/stop */
+    sid: m.Session?.id ?? '',
     state: m.Player?.state ?? 'playing',
     local: m.Player?.local === true || m.Session?.location === 'lan',
     viewOffset: Number(m.viewOffset) || 0,
@@ -231,7 +238,9 @@ async function nameDevices(list) {
     const ip = x.address;
     // only the private address of a player at home means anything to UniFi
     const home = x.local && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    const net = home ? tidy(await clientNameForIp(ip)) : '';
+    const client = home ? await clientForIp(ip) : null;
+    const net = tidy(client?.name);
+    if (client?.mac) x.mac = client.mac;
     if (net) {
       x.deviceName = net;
       x.deviceNameFrom = 'network';
@@ -284,8 +293,75 @@ function json(res, code, body) {
   res.end(JSON.stringify(body));
 }
 
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 2048) req.destroy();
+      else chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {});
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+/** writes must come from haview's own pages (cookie auth → CSRF guard) */
+function sameOrigin(req) {
+  const site = req.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin') return false;
+  return req.headers['x-haview'] === '1';
+}
+
+/** POST /plex/stop {key}: end one stream. Plex shows the viewer the reason. */
+async function stop(req, res) {
+  if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
+  if (!sameOrigin(req)) return json(res, 403, { error: 'forbidden' });
+  if (!isPlexConfigured()) return json(res, 503, { error: 'Plex is not set up' });
+  let body;
+  try {
+    body = await readJson(req);
+  } catch {
+    return json(res, 400, { error: 'bad JSON' });
+  }
+  const key = String(body?.key ?? '');
+  try {
+    sessCache = { at: 0, sessions: null }; // look it up fresh
+    const s = (await sessions()).find((x) => x.key === key);
+    if (!s || !s.sid) return json(res, 404, { error: 'That stream has already ended.' });
+    const t = new URL(URL_BASE + '/status/sessions/terminate');
+    t.searchParams.set('sessionId', s.sid);
+    t.searchParams.set('reason', 'Stopped from the haview dashboard');
+    const r = await fetch(t, {
+      headers: { 'X-Plex-Token': token() },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!r.ok) {
+      return json(res, 502, {
+        error:
+          r.status === 401 || r.status === 403
+            ? 'Plex refused: stopping streams needs Plex Pass on the server account.'
+            : `Plex answered ${r.status}`,
+      });
+    }
+    sessCache = { at: 0, sessions: null };
+    console.log(`plex: stopped ${s.user}'s stream of ${s.title} (${s.product})`);
+    return json(res, 200, { ok: true });
+  } catch (e) {
+    return json(res, 502, { error: e.message });
+  }
+}
+
 export async function handlePlex(req, res) {
   const u = new URL(req.url || '/', 'http://x');
+  if (u.pathname === '/plex/stop') return stop(req, res);
   if (req.method !== 'GET') return json(res, 405, { error: 'GET only' });
 
   if (u.pathname === '/plex/status') return json(res, 200, { configured: isPlexConfigured() });

@@ -376,16 +376,17 @@ function onlineClients() {
   });
 }
 
-/** the UniFi name of the online client at this IP, or '' (not set up,
-    not found, or UniFi unreachable). Used to name Plex players. */
-export async function clientNameForIp(ip) {
-  if (!ip || !isUnifiConfigured()) return '';
+/** the online client at this IP: { name, mac }, or null (not set up, not
+    found, or UniFi unreachable). Used to name and find Plex players. */
+export async function clientForIp(ip) {
+  if (!ip || !isUnifiConfigured()) return null;
   try {
-    for (const c of Object.values(await onlineClients())) if (c.ip === ip) return c.name;
+    for (const [mac, c] of Object.entries(await onlineClients()))
+      if (c.ip === ip) return { name: c.name, mac };
   } catch {
     /* UniFi down: the caller falls back */
   }
-  return '';
+  return null;
 }
 
 /** every client UniFi knows (online or not): mac → { name, first, last },

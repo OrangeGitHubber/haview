@@ -316,6 +316,92 @@
   overflow: hidden;
 }
 
+/* ---------- remote controls ---------- */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em 1em;
+  margin-top: 0.2em;
+}
+
+.ctlGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.25em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ctl {
+  width: 2.6em;
+  height: 2.6em;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.ctl:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ctl:active {
+  transform: scale(0.92);
+}
+
+.ctlBig {
+  width: 3.1em;
+  height: 3.1em;
+  background: #e5a00d;
+  color: #1a1206;
+}
+
+.ctlBig:hover {
+  background: #f6c453;
+}
+
+.ctlIcon {
+  width: 1.35em;
+  height: 1.35em;
+}
+
+.stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 44px;
+  padding: 0 1em;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stopArmed {
+  background: #b91c1c;
+  border-color: #ef4444;
+}
+
+.ctlErr {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85em;
+  color: #fca5a5;
+}
+
 /* phones: poster on top, smaller */
 @media (max-width: 560px) {
   .body {
@@ -327,7 +413,8 @@
     width: 55%;
   }
   .meta,
-  .who {
+  .who,
+  .controls {
     justify-content: center;
   }
   .title {
