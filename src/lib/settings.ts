@@ -143,6 +143,9 @@ export interface HeaderOptions {
   clockFollowAccent: boolean;
   /** their own colour when clockFollowAccent is off (kept while it's on) */
   clockColor: string;
+  /** the big page title under the greeting: shown, hidden on the main page
+      only, or hidden everywhere */
+  pageTitle: 'show' | 'hideMain' | 'hide';
 }
 
 export const DEFAULT_HEADER: HeaderOptions = {
@@ -158,6 +161,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   weatherClose: 30,
   clockFollowAccent: true,
   clockColor: '#ffffff',
+  pageTitle: 'show',
 };
 
 const ALERT_OPS = new Set(['on', 'off', 'gt', 'lt', 'eq', 'ne']);
@@ -218,6 +222,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
       typeof r.clockColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.clockColor)
         ? r.clockColor
         : DEFAULT_HEADER.clockColor,
+    pageTitle: r.pageTitle === 'hideMain' || r.pageTitle === 'hide' ? r.pageTitle : 'show',
   };
 }
 

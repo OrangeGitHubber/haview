@@ -252,7 +252,7 @@ export function PageHeader({ title }: { title: string }) {
     <header class={styles.head}>
       <div class={styles.left}>
         <div class={styles.greet}>{greeting(now)}</div>
-        <h1 class={styles.title}>{title}</h1>
+        {title && <h1 class={styles.title}>{title}</h1>}
         <div class={styles.chips}>
           {/* wet water sensors first (water alarm), unless a rule already shows them */}
           {wet

@@ -49,6 +49,9 @@ export function Shell() {
     const hdr = settings.value.pageHeader;
     if (page.kind !== 'floor' && (hdr === 'all' || (hdr === 'main' && page.id === pages[0]?.id)))
       header = page.title;
+    const ht = settings.value.header.pageTitle;
+    if (header !== null && (ht === 'hide' || (ht === 'hideMain' && page.id === pages[0]?.id)))
+      header = '';
     // 'aurora' is the reserved value for the animated gradient background
     aurora = page.background === 'aurora';
     bg = aurora ? null : backgroundUrl(page.background);
@@ -118,7 +121,7 @@ export function Shell() {
       <StatusBanner />
       <Nav />
       <main class="shell-main">
-        {header && <PageHeader title={header} />}
+        {header !== null && <PageHeader title={header} />}
         {content}
       </main>
       {nightDim && (

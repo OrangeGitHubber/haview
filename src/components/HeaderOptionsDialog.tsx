@@ -246,6 +246,26 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
         </button>
       </header>
       <div class={opt.form}>
+        <Section title="Page title">
+          <div class={opt.seg}>
+            {(
+              [
+                ['show', 'Show'],
+                ['hideMain', 'Hide on the main page'],
+                ['hide', 'Hide everywhere'],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                class={`${opt.segBtn}${h.pageTitle === v ? ` ${opt.segActive}` : ''}`}
+                onClick={() => updateHeader({ pageTitle: v })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Section>
+
         <Section title="House pills">
           <p class={opt.dim}>Tap a pill on the header to see the list (lights by room).</p>
           {pill('lights', 'Lights on (or "Lights off")')}
