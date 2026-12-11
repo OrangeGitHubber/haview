@@ -1,0 +1,272 @@
+import { useEffect, useState } from 'preact/hooks';
+import { Modal } from './Modal';
+import { MdiIcon } from './MdiIcon';
+import { DevicePopup } from '../elements/DevicePopup';
+import { settings } from '../lib/settings';
+import { useAutoClose } from '../lib/useAutoClose';
+import { fmtTime } from '../lib/datetime';
+import hs from './pageHeader.module.css';
+import s from './plexPopup.module.css';
+
+/** one stream, as the server's /plex/sessions shapes it (server/plex.mjs) */
+interface PlexSession {
+  key: string;
+  type: 'movie' | 'episode' | 'track' | string;
+  user: string;
+  player: string;
+  product: string;
+  state: 'playing' | 'paused' | 'buffering' | string;
+  local: boolean;
+  viewOffset: number;
+  duration: number;
+  rating: string;
+  summary: string;
+  year: number | null;
+  resolution: string;
+  decision: string;
+  library: string;
+  title: string;
+  episodeTitle?: string;
+  season?: number | null;
+  episode?: number | null;
+  artist?: string;
+  album?: string;
+  poster: string | null;
+  backdrop: string | null;
+}
+
+const POLL_MS = 5000;
+
+/** m:ss or h:mm:ss */
+function clock(ms: number): string {
+  const t = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+function subtitleOf(x: PlexSession): string {
+  if (x.type === 'episode') {
+    const se = x.season != null && x.episode != null ? `S${x.season} · E${x.episode}` : '';
+    const ep = x.episodeTitle && !/^episode \d+$/i.test(x.episodeTitle) ? x.episodeTitle : '';
+    return [se, ep].filter(Boolean).join(' — ');
+  }
+  if (x.type === 'track') return [x.artist, x.album].filter(Boolean).join(' — ');
+  return x.library;
+}
+
+/** the sessions, polled every few seconds while the popup is open;
+    null = still loading, false = Plex not reachable / not set up */
+function usePlexSessions(): { list: PlexSession[] | null | false; got: number } {
+  const [list, setList] = useState<PlexSession[] | null | false>(null);
+  const [got, setGot] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await fetch('/plex/sessions');
+        if (!r.ok) throw new Error(String(r.status));
+        const d = (await r.json()) as { sessions?: PlexSession[] };
+        if (!alive) return;
+        setList(Array.isArray(d.sessions) ? d.sessions : []);
+        setGot(Date.now());
+      } catch {
+        if (alive) setList((prev) => (prev ? prev : false));
+      }
+    };
+    void load();
+    const t = setInterval(load, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  return { list, got };
+}
+
+/** re-render every second while something plays, so the progress moves */
+function useTick(on: boolean): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [on]);
+  return now;
+}
+
+/**
+ * Now playing on Plex, opened from a Plex pill in the page header: the
+ * poster (album art for music) over a blurred backdrop, title, episode or
+ * album, who is watching on which player, a live progress bar with when it
+ * ends, and the summary. Several streams: thumbnails along the bottom switch
+ * between them. Falls back to the Plex sensor's card when the haview server
+ * has no Plex access (PLEX_URL / PLEX_TOKEN not set).
+ */
+export function PlexPopup({
+  user,
+  player,
+  entityId,
+  onClose,
+}: {
+  user: string;
+  player: string;
+  /** HA's Plex sensor, for the fallback card */
+  entityId: string;
+  onClose: () => void;
+}) {
+  const secs = settings.value.header.weatherClose;
+  const round = useAutoClose(secs, onClose);
+  const { list, got } = usePlexSessions();
+  const [pick, setPick] = useState<string | null>(null);
+
+  const sessions = list || [];
+  const cur =
+    sessions.find((x) => x.key === pick) ??
+    sessions.find((x) => x.user === user && x.player === player) ??
+    sessions.find((x) => x.user === user) ??
+    sessions[0];
+  const playing = cur?.state === 'playing';
+  const now = useTick(!!cur && playing);
+
+  if (list === false) return <DevicePopup entityId={entityId} onClose={onClose} />;
+
+  const offset = cur
+    ? Math.min(cur.viewOffset + (playing && got ? now - got : 0), cur.duration || Infinity)
+    : 0;
+  const pct = cur?.duration ? Math.min(100, (offset / cur.duration) * 100) : 0;
+  const left = cur?.duration ? cur.duration - offset : 0;
+  const ends = cur?.duration ? new Date(Date.now() + left) : null;
+  const square = cur?.type === 'track';
+  const sub = cur ? subtitleOf(cur) : '';
+  const meta = cur
+    ? [
+        cur.year && cur.type !== 'track' ? String(cur.year) : '',
+        cur.rating,
+        cur.resolution,
+        cur.decision,
+      ].filter(Boolean)
+    : [];
+
+  return (
+    <Modal onClose={onClose} maxWidth={820} label="Now playing on Plex">
+      <div class={s.pop}>
+        {cur?.backdrop && (
+          <div
+            class={s.backdrop}
+            style={{ backgroundImage: `url(${cur.backdrop}&w=960&ar=wide)` }}
+            aria-hidden="true"
+          />
+        )}
+        <div class={s.shade} aria-hidden="true" />
+
+        <header class={s.bar}>
+          <span class={s.brand}>
+            <MdiIcon names={['mdi:plex']} class={s.brandIcon} />
+            Now playing
+          </span>
+          {cur && (
+            <span class={`${s.state} ${playing ? s.live : s.paused}`}>
+              <span class={s.dot} />
+              {cur.state === 'buffering' ? 'Buffering' : playing ? 'Playing' : 'Paused'}
+            </span>
+          )}
+          <button type="button" class={s.close} onClick={onClose} aria-label="Close">
+            <MdiIcon names={['mdi:close']} class={s.closeIcon} />
+          </button>
+        </header>
+
+        {list === null && <p class={s.msg}>Asking Plex…</p>}
+        {list && !cur && <p class={s.msg}>Nothing is playing on Plex right now.</p>}
+
+        {cur && (
+          <div class={s.body}>
+            <div class={`${s.poster}${square ? ` ${s.square}` : ''}`}>
+              {cur.poster ? (
+                <img
+                  src={`${cur.poster}&w=480${square ? '&ar=square' : ''}`}
+                  alt=""
+                  loading="eager"
+                />
+              ) : (
+                <MdiIcon names={[square ? 'mdi:music' : 'mdi:movie-open']} class={s.posterIcon} />
+              )}
+            </div>
+
+            <div class={s.info}>
+              <h2 class={s.title}>{cur.title}</h2>
+              {sub && <p class={s.sub}>{sub}</p>}
+              {meta.length > 0 && (
+                <div class={s.meta}>
+                  {meta.map((m) => (
+                    <span key={m} class={s.tag}>
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div class={s.who}>
+                <span class={s.avatar}>{(cur.user || '?').slice(0, 1).toUpperCase()}</span>
+                <span class={s.whoText}>
+                  <strong>{cur.user || 'Someone'}</strong>
+                  <span>
+                    on {cur.player || cur.product || 'a player'}
+                    <span class={s.where}>{cur.local ? 'At home' : 'Away'}</span>
+                  </span>
+                </span>
+              </div>
+
+              {cur.duration > 0 && (
+                <div class={s.progress}>
+                  <div class={s.track}>
+                    <div class={s.fill} style={{ width: `${pct}%` }} />
+                  </div>
+                  <div class={s.times}>
+                    <span>{clock(offset)}</span>
+                    {ends && playing && (
+                      <span class={s.ends}>
+                        ends {fmtTime(ends, { hour: 'numeric', minute: '2-digit' })}
+                      </span>
+                    )}
+                    <span>-{clock(left)}</span>
+                  </div>
+                </div>
+              )}
+
+              {cur.summary && <p class={s.summary}>{cur.summary}</p>}
+            </div>
+          </div>
+        )}
+
+        {sessions.length > 1 && (
+          <nav class={s.others} aria-label="Other streams">
+            {sessions.map((x) => (
+              <button
+                key={x.key}
+                type="button"
+                class={`${s.other}${x.key === cur?.key ? ` ${s.otherOn}` : ''}`}
+                onClick={() => setPick(x.key)}
+              >
+                {x.poster ? (
+                  <img src={`${x.poster}&w=120${x.type === 'track' ? '&ar=square' : ''}`} alt="" />
+                ) : (
+                  <MdiIcon names={['mdi:plex']} class={s.otherIcon} />
+                )}
+                <span>
+                  <strong>{x.user}</strong>
+                  {x.title}
+                </span>
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {secs > 0 && (
+          <div key={round} class={hs.wxTimer} style={{ animationDuration: `${secs}s` }} />
+        )}
+      </div>
+    </Modal>
+  );
+}

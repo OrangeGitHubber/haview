@@ -1,0 +1,378 @@
+/* Plex "now playing" popup: artwork-led, always light text on a dark,
+   blurred backdrop of the show's art, whatever the look. */
+.pop {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background: #0b0d14;
+  min-height: 16em;
+  margin: -1px; /* sit over the panel's own border so the art reaches the edge */
+  border-radius: inherit;
+}
+
+.backdrop {
+  position: absolute;
+  inset: -40px;
+  z-index: -2;
+  background-size: cover;
+  background-position: center 25%;
+  filter: blur(26px) saturate(1.35);
+  transform: scale(1.08);
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(229, 160, 13, 0.22), transparent 55%),
+    linear-gradient(
+      180deg,
+      rgba(8, 10, 18, 0.45) 0%,
+      rgba(8, 10, 18, 0.78) 55%,
+      rgba(8, 10, 18, 0.92) 100%
+    );
+}
+
+/* ---------- top bar ---------- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.9em 1em 0.2em 1.5em;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 0.78em;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.brandIcon {
+  width: 1.5em;
+  height: 1.5em;
+  color: #e5a00d;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.22em 0.75em;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.dot {
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.live {
+  color: #4ade80;
+}
+
+.live .dot {
+  animation: plexLive 1.4s ease-in-out infinite;
+}
+
+.paused {
+  color: #fbbf24;
+}
+
+@keyframes plexLive {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+}
+
+.close {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.closeIcon {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.msg {
+  margin: 0;
+  padding: 2.5em 1.5em 3em;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* ---------- poster + details ---------- */
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(8.5em, 13em) 1fr;
+  gap: 1.6em;
+  align-items: start;
+  padding: 0.9em 1.6em 1.7em;
+}
+
+.poster {
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.poster.square {
+  aspect-ratio: 1;
+}
+
+.poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.posterIcon {
+  width: 40%;
+  height: 40%;
+  opacity: 0.5;
+}
+
+.info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  padding-top: 0.2em;
+}
+
+.title {
+  margin: 0;
+  font-size: 2.1em;
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+}
+
+.sub {
+  margin: -0.35em 0 0;
+  font-size: 1.1em;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+
+.tag {
+  padding: 0.15em 0.6em;
+  border-radius: 6px;
+  font-size: 0.78em;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-top: 0.2em;
+}
+
+.avatar {
+  width: 2.3em;
+  height: 2.3em;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: #1a1206;
+  background: linear-gradient(135deg, #f6c453, #e5a00d);
+}
+
+.whoText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.whoText > span {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.92em;
+}
+
+.where {
+  margin-left: 0.5em;
+  padding: 0.05em 0.5em;
+  border-radius: 999px;
+  font-size: 0.85em;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.progress {
+  margin-top: 0.3em;
+}
+
+.track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e5a00d, #f6c453);
+  box-shadow: 0 0 12px rgba(229, 160, 13, 0.6);
+  transition: width 1s linear;
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.4em;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.ends {
+  color: #fff;
+  font-weight: 700;
+}
+
+.summary {
+  margin: 0.2em 0 0;
+  font-size: 0.95em;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.78);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- other streams ---------- */
+
+.others {
+  display: flex;
+  gap: 0.6em;
+  padding: 0 1.6em 1.4em;
+  overflow-x: auto;
+}
+
+.other {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  flex: 0 0 auto;
+  max-width: 16em;
+  padding: 0.35em 0.8em 0.35em 0.35em;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.other img {
+  width: 2.4em;
+  height: 2.4em;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.other span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.otherOn {
+  border-color: #e5a00d;
+  background: rgba(229, 160, 13, 0.18);
+}
+
+.otherIcon {
+  width: 2.4em;
+  height: 2.4em;
+  color: #e5a00d;
+}
+
+/* phones: poster on top, smaller */
+@media (max-width: 560px) {
+  .body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  .poster {
+    width: 55%;
+  }
+  .meta,
+  .who {
+    justify-content: center;
+  }
+  .title {
+    font-size: 1.7em;
+  }
+  .progress {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live .dot {
+    animation: none;
+  }
+  .fill {
+    transition: none;
+  }
+}

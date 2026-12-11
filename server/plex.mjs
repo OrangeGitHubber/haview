@@ -3,7 +3,9 @@
  *
  *   GET /plex/status            → { configured }
  *   GET /plex/recent?hours=24   → { items: [...] } movies and episodes added in the window, newest first
- *   GET /plex/thumb?p=<path>    → a poster, resized by Plex (the token never reaches the browser)
+ *   GET /plex/sessions          → { sessions: [...] } what is playing right now, on every player
+ *   GET /plex/thumb?p=<path>    → a poster, resized by Plex (the token never reaches the browser);
+ *                                 &ar=wide (16:9 backdrop) or &ar=square (album art)
  *
  * Optional: set PLEX_URL (e.g. http://192.168.200.4:32400) and PLEX_TOKEN (or
  * PLEX_TOKEN_FILE) on the container. Without them the widget says how to set
@@ -122,6 +124,85 @@ async function recent() {
   return inflight;
 }
 
+/* ---------- now playing, cached briefly so many screens cost one Plex call ---------- */
+
+const SESSIONS_MS = 4000;
+let sessCache = { at: 0, sessions: null };
+let sessInflight = null;
+
+const art = (p) =>
+  typeof p === 'string' && /^\/library\/metadata\/\d+\/(thumb|art)\/\d+$/.test(p)
+    ? `/plex/thumb?p=${encodeURIComponent(p)}`
+    : null;
+
+function shapeSession(m) {
+  const media = (m.Media ?? [])[0] ?? {};
+  const tc = m.TranscodeSession;
+  const decision = !tc
+    ? 'Direct play'
+    : tc.videoDecision === 'transcode' || tc.audioDecision === 'transcode'
+      ? 'Transcode'
+      : 'Direct stream';
+  const res = media.videoResolution
+    ? /^\d+$/.test(String(media.videoResolution))
+      ? `${media.videoResolution}p`
+      : String(media.videoResolution).toUpperCase()
+    : '';
+  const base = {
+    key: String(m.sessionKey ?? m.ratingKey),
+    type: m.type,
+    user: m.User?.title ?? '',
+    player: m.Player?.title ?? '',
+    product: m.Player?.product ?? '',
+    state: m.Player?.state ?? 'playing',
+    local: m.Player?.local === true || m.Session?.location === 'lan',
+    viewOffset: Number(m.viewOffset) || 0,
+    duration: Number(m.duration) || 0,
+    rating: typeof m.contentRating === 'string' ? m.contentRating : '',
+    summary: typeof m.summary === 'string' ? m.summary : '',
+    year: Number(m.year) || null,
+    resolution: res,
+    decision,
+    library: m.librarySectionTitle ?? '',
+  };
+  if (m.type === 'episode')
+    return {
+      ...base,
+      title: m.grandparentTitle || m.title,
+      episodeTitle: m.title || '',
+      season: Number(m.parentIndex) || null,
+      episode: Number(m.index) || null,
+      poster: art(m.grandparentThumb) || art(m.parentThumb) || art(m.thumb),
+      backdrop: art(m.grandparentArt) || art(m.art),
+    };
+  if (m.type === 'track')
+    return {
+      ...base,
+      title: m.title || '',
+      artist: m.originalTitle || m.grandparentTitle || '',
+      album: m.parentTitle || '',
+      poster: art(m.parentThumb) || art(m.thumb) || art(m.grandparentThumb),
+      backdrop: art(m.grandparentArt) || art(m.art) || art(m.parentThumb),
+    };
+  return { ...base, title: m.title || '', poster: art(m.thumb), backdrop: art(m.art) };
+}
+
+async function sessions() {
+  if (sessCache.sessions && Date.now() - sessCache.at < SESSIONS_MS) return sessCache.sessions;
+  if (!sessInflight) {
+    sessInflight = plexGet('/status/sessions')
+      .then((d) => {
+        const list = (d?.MediaContainer?.Metadata ?? []).map(shapeSession);
+        sessCache = { at: Date.now(), sessions: list };
+        return list;
+      })
+      .finally(() => {
+        sessInflight = null;
+      });
+  }
+  return sessInflight;
+}
+
 /* ---------- HTTP ---------- */
 
 function json(res, code, body) {
@@ -153,18 +234,29 @@ export async function handlePlex(req, res) {
     }
   }
 
+  if (u.pathname === '/plex/sessions') {
+    try {
+      return json(res, 200, { sessions: await sessions(), at: Date.now() });
+    } catch (e) {
+      console.warn('plex: sessions failed:', e.message);
+      return json(res, 502, { error: e.message });
+    }
+  }
+
   if (u.pathname === '/plex/thumb') {
     const p = u.searchParams.get('p') || '';
     // only Plex's own artwork paths; nothing else can be fetched through here
     if (!/^\/library\/metadata\/\d+\/(thumb|art)\/\d+$/.test(p)) {
       return json(res, 400, { error: 'bad poster path' });
     }
-    const w = Math.min(Math.max(Number(u.searchParams.get('w')) || 300, 60), 800);
+    const w = Math.min(Math.max(Number(u.searchParams.get('w')) || 300, 60), 1280);
     try {
       const t = new URL(URL_BASE + '/photo/:/transcode');
       t.searchParams.set('url', p);
       t.searchParams.set('width', String(w));
-      t.searchParams.set('height', String(Math.round(w * 1.5)));
+      const ar = u.searchParams.get('ar');
+      const h = ar === 'wide' ? w * 0.5625 : ar === 'square' ? w : w * 1.5;
+      t.searchParams.set('height', String(Math.round(h)));
       t.searchParams.set('minSize', '1');
       const r = await fetch(t, {
         headers: { 'X-Plex-Token': token() },

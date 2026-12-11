@@ -14,6 +14,7 @@ import { useEntitiesByDomain, useEntity } from '../lib/ha/entities';
 import { fmtDate, fmtTime } from '../lib/datetime';
 import { conditionIcon, conditionLabel } from '../views/main/weather/weatherIcons';
 import { MdiIcon } from './MdiIcon';
+import { PlexPopup } from './PlexPopup';
 import styles from './pageHeader.module.css';
 
 /** re-render on each minute boundary (the shared minuteTick drifts up to 59 s) */
@@ -57,6 +58,8 @@ interface Chip {
   /** tapping lists these (house pills) or opens this entity (alert pills) */
   list?: HouseList;
   entityId?: string;
+  /** a Plex stream: tapping opens the now-playing popup */
+  plex?: { user: string; player: string };
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
@@ -214,6 +217,7 @@ function useHouseChips(h: HeaderOptions): Chip[] {
         icon: 'mdi:plex',
         tone: 'media',
         entityId: p.entityId,
+        plex: { user: p.user, player: p.player },
       });
   return chips;
 }
@@ -245,6 +249,9 @@ export function PageHeader({ title }: { title: string }) {
   const wet = useWetSensors();
   const [list, setList] = useState<HouseList | null>(null);
   const [details, setDetails] = useState<string | null>(null);
+  const [plex, setPlex] = useState<{ user: string; player: string; entityId: string } | null>(
+    null,
+  );
   const [weather, setWeather] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
@@ -273,6 +280,8 @@ export function PageHeader({ title }: { title: string }) {
             );
             const onTap = c.list
               ? () => setList(c.list ?? null)
+              : c.plex && c.entityId
+                ? () => setPlex({ ...c.plex!, entityId: c.entityId! })
               : c.entityId
                 ? () => setDetails(c.entityId ?? null)
                 : null;
@@ -315,6 +324,14 @@ export function PageHeader({ title }: { title: string }) {
       {list && <HouseListDialog list={list} onClose={() => setList(null)} />}
       {details && <DevicePopup entityId={details} onClose={() => setDetails(null)} />}
       {weather && <WeatherPopup onClose={() => setWeather(false)} />}
+      {plex && (
+        <PlexPopup
+          user={plex.user}
+          player={plex.player}
+          entityId={plex.entityId}
+          onClose={() => setPlex(null)}
+        />
+      )}
     </header>
   );
 }
