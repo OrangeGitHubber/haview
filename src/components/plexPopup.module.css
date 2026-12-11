@@ -7,8 +7,24 @@
   color: #fff;
   background: #0b0d14;
   min-height: 16em;
-  margin: -1px; /* sit over the panel's own border so the art reaches the edge */
   border-radius: inherit;
+}
+
+/* the dialog panel: the art is the frame, so no border, and it must never
+   grow scrollbars by a pixel. (The old -1px margin over the border made the
+   content 1px too big: scrollbars came, the text re-wrapped narrower, they
+   went, and round again.) Doubled class to beat the global .modal-panel. */
+.panel.panel {
+  border: none;
+  background: #0b0d14;
+  resize: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.panel.panel::-webkit-scrollbar {
+  display: none;
 }
 
 .backdrop {
@@ -30,7 +46,11 @@
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(120% 90% at 0% 0%, rgba(229, 160, 13, 0.22), transparent 55%),
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(229, 160, 13, 0.22),
+      transparent 55%
+    ),
     linear-gradient(
       180deg,
       rgba(8, 10, 18, 0.45) 0%,
@@ -298,59 +318,6 @@
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-/* ---------- other streams ---------- */
-
-.others {
-  display: flex;
-  gap: 0.6em;
-  padding: 0 1.6em 1.4em;
-  overflow-x: auto;
-}
-
-.other {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  flex: 0 0 auto;
-  max-width: 16em;
-  padding: 0.35em 0.8em 0.35em 0.35em;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.07);
-  color: #fff;
-  font: inherit;
-  font-size: 0.85em;
-  text-align: left;
-  cursor: pointer;
-}
-
-.other img {
-  width: 2.4em;
-  height: 2.4em;
-  border-radius: 6px;
-  object-fit: cover;
-}
-
-.other span {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.otherOn {
-  border-color: #e5a00d;
-  background: rgba(229, 160, 13, 0.18);
-}
-
-.otherIcon {
-  width: 2.4em;
-  height: 2.4em;
-  color: #e5a00d;
 }
 
 /* phones: poster on top, smaller */
