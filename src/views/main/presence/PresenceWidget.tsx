@@ -63,6 +63,27 @@ export interface PresenceOptions {
   fontScale?: number;
 }
 
+/**
+ * Columns for the full person cards in a tile: the grid whose cards come
+ * closest to a comfortable card (about 240×100 px), so four people in a
+ * 4×2 tile go 2×2 instead of 3 + 1 with squeezed names.
+ */
+export function bestCols(n: number, width: number, height: number): number {
+  if (n <= 1 || width <= 0 || height <= 0) return Math.max(1, n);
+  let best = 1;
+  let bestScore = -1;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const score = Math.min(width / cols / 240, height / rows / 100);
+    // ties go to fewer empty slots
+    if (score > bestScore + 0.01) {
+      best = cols;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 export default function PresenceWidget({ element }: ElementProps) {
   const o = (element.options ?? {}) as PresenceOptions;
   const people = useEntitiesByDomain('person').value;
@@ -70,6 +91,7 @@ export default function PresenceWidget({ element }: ElementProps) {
   const shown = ids === null ? people : people.filter((p) => ids.includes(p.entity_id));
   const home = shown.filter((p) => p.state === 'home').length;
   const { ref, size } = useElementSize<HTMLDivElement>();
+  const list = useElementSize<HTMLDivElement>();
   const bucket = presenceBucket(size.width, size.height);
   const scale = fontScaleOf(o.fontScale);
   const titlePx = Math.round(DEFAULT_PRESENCE_TITLE_FONT_SIZES[bucket] * scale);
@@ -135,7 +157,21 @@ export default function PresenceWidget({ element }: ElementProps) {
           ))}
         </div>
       ) : (
-        <div class={o.horizontal || tile ? styles.listH : styles.list}>
+        <div
+          ref={list.ref}
+          class={o.horizontal || tile ? styles.listH : styles.list}
+          style={
+            tile
+              ? {
+                  gridTemplateColumns: `repeat(${bestCols(
+                    shown.length,
+                    list.size.width,
+                    list.size.height,
+                  )}, minmax(0, 1fr))`,
+                }
+              : undefined
+          }
+        >
           {shown.map((p) => (
             <PersonCard
               key={p.entity_id}
