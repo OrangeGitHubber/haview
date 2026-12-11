@@ -104,7 +104,28 @@
 [data-tile] .listH > [role='button'] > * {
   font-size: clamp(
     calc(0.7rem * var(--card-scale, 1)),
-    calc(min(7.4cqi, 21cqh) * var(--ui-scale, 1) * var(--card-scale, 1)),
+    calc(min(7.4cqi, 20cqh) * var(--ui-scale, 1) * var(--card-scale, 1)),
     calc(1.85rem * var(--card-scale, 1))
   );
+}
+
+/* Tiles: "Last update" and the battery bar share the bottom line, so a card
+   with an address, last update and battery still fits a short tile row */
+[data-tile] .listH > [role='button'] > :nth-child(2) {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.7em;
+}
+
+[data-tile] .listH > [role='button'] > :nth-child(2) > :first-child {
+  align-self: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-tile] .listH > [role='button'] > :nth-child(2) > :last-child {
+  flex: 1 1 auto;
+  min-width: 3.5em;
 }
