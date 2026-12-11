@@ -6,7 +6,7 @@ import { isEmptyScene, moonAge, sceneOf, sceneOfMood, type FxScene } from '../li
 import { weatherLookEntity } from './WeatherLook';
 
 /**
- * Settings → Appearance → Weather effects: a quiet animated layer behind the
+ * Settings → Background & weather → Weather effects: a quiet animated layer behind the
  * cards that shows the current weather — falling rain or snow, a glowing,
  * pulsing sun by day, the moon (in its real phase) and twinkling stars at
  * night, drifting clouds, fog banks, far-off lightning, frost glints.

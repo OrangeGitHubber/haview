@@ -233,7 +233,7 @@ function WeatherChip() {
 }
 
 /**
- * Optional header above grid pages (Settings → Appearance → Page header):
+ * Optional header above grid pages (Settings → Header):
  * greeting and page title with house status on the left, a big clock with
  * the date and the weather on the right.
  */

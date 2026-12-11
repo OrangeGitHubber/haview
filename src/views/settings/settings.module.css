@@ -71,7 +71,24 @@
 .panelTitle {
   font-size: 1.25rem;
   font-weight: 650;
+  margin: 0 0 4px;
+}
+
+/* one line under the section title: what lives here */
+.panelHint {
   margin: 0 0 18px;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+/* a group inside a section (Cards, Pages, Backup…) */
+.subhead {
+  margin: 18px 0 2px;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .rows {
@@ -389,15 +406,6 @@
   outline-offset: -1px;
 }
 
-.pageTitleSel {
-  flex: 0 0 auto;
-  padding: 7px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--text-dim);
-  font-size: 0.78rem;
-}
 
 .pageHiddenToggle {
   flex: 0 0 auto;

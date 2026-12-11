@@ -8,13 +8,14 @@ import { PagesEditor } from './PagesEditor';
 import { ProfilesEditor } from './ProfilesEditor';
 import { ExportImport } from './ExportImport';
 import { LookRows } from './LookSettings';
+import { HeaderOptions } from '../../components/HeaderOptions';
 import { useWaterCandidates, useWaterSensors, watchesWater } from '../../lib/ha/water';
 import { EntityTokenInput } from '../../components/EntityTokenInput';
 import { displayName } from '../../lib/names';
 import styles from './settings.module.css';
 import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
 
-type CatId = 'appearance' | 'general' | 'night' | 'pages' | 'profiles' | 'connection' | 'backup';
+type CatId = 'look' | 'background' | 'header' | 'pages' | 'screen' | 'alarms' | 'profiles' | 'system';
 
 const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -43,29 +44,34 @@ const zoneOptions: string[] = (() => {
 
 // left-nav category icons (24×24 Material path data)
 const ICON: Record<CatId, string> = {
-  appearance:
-    'M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10c1.38 0 2.5-1.12 2.5-2.5 0-.61-.23-1.2-.64-1.67-.08-.1-.13-.21-.13-.33 0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 8 6.5 8 8 8.67 8 9.5 7.33 11 6.5 11zm3-4C8.67 7 8 6.33 8 5.5S8.67 4 9.5 4s1.5.67 1.5 1.5S10.33 7 9.5 7zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 4 14.5 4s1.5.67 1.5 1.5S15.33 7 14.5 7zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 8 17.5 8s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
-  general:
-    'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
-  night:
-    'M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z',
+  look: 'M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10c1.38 0 2.5-1.12 2.5-2.5 0-.61-.23-1.2-.64-1.67-.08-.1-.13-.21-.13-.33 0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 8 6.5 8 8 8.67 8 9.5 7.33 11 6.5 11zm3-4C8.67 7 8 6.33 8 5.5S8.67 4 9.5 4s1.5.67 1.5 1.5S10.33 7 9.5 7zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 4 14.5 4s1.5.67 1.5 1.5S15.33 7 14.5 7zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 8 17.5 8s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
+  // cloud
+  background:
+    'M19.36 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.64-4.96z',
+  // page-layout-header
+  header: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2m0 2v4h12V4H6m0 6v10h12V10H6z',
   pages: 'M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z',
+  // monitor
+  screen: 'M21 16H3V4h18m0-2H3c-1.11 0-2 .89-2 2v12a2 2 0 0 0 2 2h7v2H8v2h8v-2h-2v-2h7a2 2 0 0 0 2-2V4c0-1.11-.9-2-2-2z',
+  // bell-alert
+  alarms:
+    'M21 19v1H3v-1l2-2v-6c0-3.1 2.03-5.83 5-6.71V4a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.29c2.97.88 5 3.61 5 6.71v6l2 2m-7 2a2 2 0 0 1-2 2 2 2 0 0 1-2-2',
   profiles:
     'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
-  connection:
-    'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
-  backup:
-    'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.99 5.99 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z',
+  // cog
+  system:
+    'M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66z',
 };
 
-const CATEGORIES: { id: CatId; label: string }[] = [
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'general', label: 'General' },
-  { id: 'night', label: 'Night & screensaver' },
-  { id: 'pages', label: 'Pages' },
-  { id: 'profiles', label: 'Profiles' },
-  { id: 'connection', label: 'Connection' },
-  { id: 'backup', label: 'Backup' },
+const CATEGORIES: { id: CatId; label: string; hint: string }[] = [
+  { id: 'look', label: 'Look', hint: 'Colours, cards and state colours' },
+  { id: 'background', label: 'Background & weather', hint: 'Background photos, looks that follow the weather, weather effects' },
+  { id: 'header', label: 'Header', hint: 'The bar above the page: title, clock, pills, alerts, weather' },
+  { id: 'pages', label: 'Pages & navigation', hint: 'Dashboard name, sidebar or dock, the pages and their order' },
+  { id: 'screen', label: 'Screen', hint: 'Size, time zone, night dimming and screensaver' },
+  { id: 'alarms', label: 'Alarms', hint: 'Takes over the screen when something is wrong' },
+  { id: 'profiles', label: 'Profiles', hint: '' },
+  { id: 'system', label: 'System', hint: 'Home Assistant connection, backup, updates, troubleshooting' },
 ];
 
 function Toggle({
@@ -111,7 +117,7 @@ function Row({
 }
 
 export default function SettingsView() {
-  const [cat, setCat] = useState<CatId>('appearance');
+  const [cat, setCat] = useState<CatId>('look');
   useKeyboardSurface();
   const s = settings.value;
   const cfg = serverConfig.value;
@@ -146,9 +152,11 @@ export default function SettingsView() {
       <div class={styles.panel}>
         <h1 class={`view-title ${styles.panelTitle}`}>{current.label}</h1>
 
-        {cat === 'appearance' && (
+        {current.hint && <p class={styles.panelHint}>{current.hint}</p>}
+
+        {cat === 'look' && (
           <div class={styles.rows}>
-            <LookRows Row={Row} />
+            <LookRows Row={Row} part="look" />
             {s.look === 'classic' && (
               <Row label="Mode">
                 <div class={styles.modeRow}>
@@ -225,30 +233,8 @@ export default function SettingsView() {
                 </label>
               </div>
             </Row>
-            <Row label="Card titles" hint="Each card can override this">
-              <Toggle
-                label="Show card titles"
-                checked={s.showTitles}
-                onChange={(v) => updateSettings({ showTitles: v })}
-              />
-            </Row>
-            <Row label="Title color">
-              <div class={styles.inline}>
-                <input
-                  type="color"
-                  class={styles.colorInput}
-                  value={s.titleColor || '#f28c28'}
-                  onChange={(e) => updateSettings({ titleColor: (e.target as HTMLInputElement).value })}
-                  aria-label="Title color"
-                />
-                <button
-                  class={`${styles.modeBtn}${!s.titleColor ? ` ${styles.modeActive}` : ''}`}
-                  onClick={() => updateSettings({ titleColor: '' })}
-                >
-                  {s.look === 'classic' ? 'Accent' : 'Look'}
-                </button>
-              </div>
-            </Row>
+            <h2 class={styles.subhead}>Cards</h2>
+            <LookRows Row={Row} part="cards" />
             <Row label="Card opacity" hint={`${s.cardOpacity}%`}>
               <input
                 type="range"
@@ -279,26 +265,71 @@ export default function SettingsView() {
                 />
               </Row>
             )}
-            <Row label="Display scale" hint={`${s.uiScale}% · text size on this screen`}>
-              <input
-                type="range"
-                class={styles.slider}
-                min={70}
-                max={200}
-                step={5}
-                value={s.uiScale}
-                onInput={(e) =>
-                  updateSettings({ uiScale: Number((e.target as HTMLInputElement).value) })
-                }
+            <Row label="Card titles" hint="Default for every page; a page (✎ → Page…) or a card can override it">
+              <Toggle
+                label="Show card titles"
+                checked={s.showTitles}
+                onChange={(v) => updateSettings({ showTitles: v })}
               />
+            </Row>
+            <Row label="Title color">
+              <div class={styles.inline}>
+                <input
+                  type="color"
+                  class={styles.colorInput}
+                  value={s.titleColor || '#f28c28'}
+                  onChange={(e) => updateSettings({ titleColor: (e.target as HTMLInputElement).value })}
+                  aria-label="Title color"
+                />
+                <button
+                  class={`${styles.modeBtn}${!s.titleColor ? ` ${styles.modeActive}` : ''}`}
+                  onClick={() => updateSettings({ titleColor: '' })}
+                >
+                  {s.look === 'classic' ? 'Accent' : 'Look'}
+                </button>
+              </div>
             </Row>
           </div>
         )}
 
-        {cat === 'general' && (
+        {cat === 'background' && (
+          <div class={styles.rows}>
+            <LookRows Row={Row} part="background" />
+          </div>
+        )}
+
+        {cat === 'header' && (
+          <div class={styles.rows}>
+            <Row
+              label="Page header"
+              hint="Greeting, page title, big clock, date, weather and house status above the page. Tap a pill for the list behind it, tap the clock for the weather."
+            >
+              <div class={styles.modeRow}>
+                {(
+                  [
+                    ['off', 'Off'],
+                    ['main', 'Main page'],
+                    ['all', 'All pages'],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button
+                    key={v}
+                    class={`${styles.modeBtn}${s.pageHeader === v ? ` ${styles.modeActive}` : ''}`}
+                    onClick={() => updateSettings({ pageHeader: v })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            {s.pageHeader !== 'off' && <HeaderOptions />}
+          </div>
+        )}
+
+        {cat === 'pages' && (
           <div class={styles.rows}>
             <label class={styles.stackField}>
-              Dashboard title
+              Dashboard name (top of the sidebar)
               <input
                 type="text"
                 value={s.title}
@@ -313,25 +344,23 @@ export default function SettingsView() {
                 onInput={(e) => updateSettings({ subtitle: (e.target as HTMLInputElement).value })}
               />
             </label>
-            <Row
-              label="Timezone"
-              hint={
-                s.timeZone
-                  ? `Clock, event times and "today" follow ${s.timeZone} — now ${fmtTime(new Date(), { hour: '2-digit', minute: '2-digit' })} there`
-                  : `Follows this device (${deviceZone}). Set a zone to see the house's day when you're away.`
-              }
-            >
-              <select
-                value={s.timeZone}
-                onChange={(e) => updateSettings({ timeZone: (e.target as HTMLSelectElement).value })}
-              >
-                <option value="">Auto — this device ({deviceZone})</option>
-                {zoneOptions.map((z) => (
-                  <option key={z} value={z}>
-                    {z.replace(/_/g, ' ')}
-                  </option>
+            <Row label="Navigation" hint="Sidebar on the left, or a floating dock at the bottom of the screen">
+              <div class={styles.modeRow}>
+                {(
+                  [
+                    ['sidebar', 'Sidebar'],
+                    ['dock', 'Floating dock'],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button
+                    key={v}
+                    class={`${styles.modeBtn}${s.navStyle === v ? ` ${styles.modeActive}` : ''}`}
+                    onClick={() => updateSettings({ navStyle: v })}
+                  >
+                    {label}
+                  </button>
                 ))}
-              </select>
+              </div>
             </Row>
             <Row
               label="Return to main page"
@@ -345,7 +374,8 @@ export default function SettingsView() {
                 type="number"
                 min={0}
                 max={120}
-                style={{ width: '5rem' }}
+                class={styles.select}
+                style={{ width: '5.5rem' }}
                 value={s.returnHomeMinutes}
                 aria-label="Minutes before returning to the main page"
                 onChange={(e) => {
@@ -356,17 +386,63 @@ export default function SettingsView() {
                 }}
               />
             </Row>
+            <h2 class={styles.subhead}>Pages</h2>
             <Row
-              label="Water leak alarm"
-              hint="While a water sensor reads wet, the screen glows red with a banner (also over the night dim and screensaver) and the page header shows it, until the sensor is dry"
+              label="Floor tabs from Home Assistant"
+              hint="A tab per HA floor, with a panel per area and its devices. Built live: new floors, areas and devices in HA show up by themselves."
             >
               <Toggle
-                label="Water leak alarm"
-                checked={s.waterAlarm}
-                onChange={(v) => updateSettings({ waterAlarm: v })}
+                label="Floor tabs from Home Assistant"
+                checked={s.floorTabs}
+                onChange={(v) => updateSettings({ floorTabs: v })}
               />
             </Row>
-            {s.waterAlarm && <WaterSensorRows />}
+            <p class={styles.dim}>
+              Add, order, rename and hide the pages in the navigation. Everything about one page (its
+              cards, background, card titles, icon) is on the page itself: ✎, then Page…. Floor tabs
+              are arranged here too but can't be deleted (tick Hidden instead); their areas and cards
+              are set with the ⚙ button on the floor tab.
+            </p>
+            <PagesEditor />
+          </div>
+        )}
+
+        {cat === 'screen' && (
+          <div class={styles.rows}>
+            <Row label="Display scale" hint={`${s.uiScale}% · text size on this screen`}>
+              <input
+                type="range"
+                class={styles.slider}
+                min={70}
+                max={200}
+                step={5}
+                value={s.uiScale}
+                onInput={(e) =>
+                  updateSettings({ uiScale: Number((e.target as HTMLInputElement).value) })
+                }
+              />
+            </Row>
+            <Row
+              label="Timezone"
+              hint={
+                s.timeZone
+                  ? `Clock, event times and "today" follow ${s.timeZone} — now ${fmtTime(new Date(), { hour: '2-digit', minute: '2-digit' })} there`
+                  : `Follows this device (${deviceZone}). Set a zone to see the house's day when you're away.`
+              }
+            >
+              <select
+                class={styles.select}
+                value={s.timeZone}
+                onChange={(e) => updateSettings({ timeZone: (e.target as HTMLSelectElement).value })}
+              >
+                <option value="">Auto — this device ({deviceZone})</option>
+                {zoneOptions.map((z) => (
+                  <option key={z} value={z}>
+                    {z.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
+            </Row>
             <Row label="Refresh button" hint="Lower-left corner of the dashboard">
               <Toggle
                 label="Show refresh button"
@@ -374,18 +450,7 @@ export default function SettingsView() {
                 onChange={(v) => updateSettings({ showRefresh: v })}
               />
             </Row>
-            <Row label="Update banner" hint="Prompt to refresh when a new version deploys">
-              <Toggle
-                label="Show update banner"
-                checked={s.checkUpdates}
-                onChange={(v) => updateSettings({ checkUpdates: v })}
-              />
-            </Row>
-          </div>
-        )}
-
-        {cat === 'night' && (
-          <div class={styles.rows}>
+            <h2 class={styles.subhead}>Night: dim or screensaver</h2>
             <Row label="When idle at night">
               <div class={styles.modeRow}>
                 {(
@@ -533,6 +598,54 @@ export default function SettingsView() {
                 </p>
               </>
             )}
+          </div>
+        )}
+
+        {cat === 'alarms' && (
+          <div class={styles.rows}>
+            <Row
+              label="Water leak alarm"
+              hint="While a water sensor reads wet, the screen glows red with a banner (also over the night dim and screensaver) and the page header shows it, until the sensor is dry"
+            >
+              <Toggle
+                label="Water leak alarm"
+                checked={s.waterAlarm}
+                onChange={(v) => updateSettings({ waterAlarm: v })}
+              />
+            </Row>
+            {s.waterAlarm && <WaterSensorRows />}
+          </div>
+        )}
+
+        {cat === 'profiles' && (
+          <div class={styles.rows}>
+            <ProfilesEditor />
+          </div>
+        )}
+
+        {cat === 'system' && (
+          <div class={styles.rows}>
+            <h2 class={styles.subhead}>Home Assistant connection</h2>
+            <p class={styles.dim}>
+              Connected to <code>{cfg?.hassUrl ?? 'not configured'}</code>
+            </p>
+            <button
+              class={styles.primaryBtn}
+              style={{ justifySelf: 'start' }}
+              onClick={() => (setupRequested.value = true)}
+            >
+              Change connection…
+            </button>
+            <h2 class={styles.subhead}>Backup</h2>
+            <ExportImport />
+            <h2 class={styles.subhead}>Updates & troubleshooting</h2>
+            <Row label="Update banner" hint="Prompt to refresh when a new version deploys">
+              <Toggle
+                label="Show update banner"
+                checked={s.checkUpdates}
+                onChange={(v) => updateSettings({ checkUpdates: v })}
+              />
+            </Row>
             <Row label="Debug overlay" hint="Log input events (troubleshooting)">
               <Toggle
                 label="Show input-activity debug overlay"
@@ -547,54 +660,6 @@ export default function SettingsView() {
                 dim clears. Turn it off when done.
               </p>
             )}
-          </div>
-        )}
-
-        {cat === 'pages' && (
-          <div class={styles.rows}>
-            <Row
-              label="Floor tabs from Home Assistant"
-              hint="A tab per HA floor, with a panel per area and its devices. Built live: new floors, areas and devices in HA show up by themselves."
-            >
-              <Toggle
-                label="Floor tabs from Home Assistant"
-                checked={s.floorTabs}
-                onChange={(v) => updateSettings({ floorTabs: v })}
-              />
-            </Row>
-            <p class={styles.dim}>
-              Add and arrange the pages in the navigation. Edit a page's layout with the ✎ button on
-              the page itself. Floor tabs are arranged and renamed here too, but can't be deleted (tick
-              Hidden instead); their areas and cards are set with the ⚙ button on the floor tab.
-            </p>
-            <PagesEditor />
-          </div>
-        )}
-
-        {cat === 'profiles' && (
-          <div class={styles.rows}>
-            <ProfilesEditor />
-          </div>
-        )}
-
-        {cat === 'connection' && (
-          <div class={styles.rows}>
-            <p class={styles.dim}>
-              Connected to <code>{cfg?.hassUrl ?? 'not configured'}</code>
-            </p>
-            <button
-              class={styles.primaryBtn}
-              style={{ justifySelf: 'start' }}
-              onClick={() => (setupRequested.value = true)}
-            >
-              Change connection…
-            </button>
-          </div>
-        )}
-
-        {cat === 'backup' && (
-          <div class={styles.rows}>
-            <ExportImport />
           </div>
         )}
       </div>

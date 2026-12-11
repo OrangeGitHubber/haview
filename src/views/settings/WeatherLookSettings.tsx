@@ -22,7 +22,7 @@ const moodLabel = (m: WeatherMood | null) =>
   m ? (WEATHER_MOODS.find((x) => x.id === m)?.label ?? m) : 'unknown';
 
 /**
- * Appearance → "Follow the weather": the look changes with the current
+ * Settings → Background & weather → "Follow the weather": the look changes with the current
  * weather (components/WeatherLook.tsx). Each mood picks a look; Preview shows
  * a mood's look right away (not saved, ends when leaving Settings).
  */

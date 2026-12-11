@@ -8,6 +8,9 @@ import {
   setPageBackground,
   setPageBackgroundGlass,
   setPageFitHeight,
+  setPageHidden,
+  setPageIcon,
+  setPageShowTitles,
   setPageTiles,
   setElementTile,
   moveElementBefore,
@@ -16,6 +19,8 @@ import { elementDefs } from './elements';
 import { AsyncView } from '../components/AsyncView';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
+import { IconPickerModal } from '../views/settings/IconPickerModal';
+import { iconPath } from '../lib/icons';
 import { GridItem } from './GridItem';
 import { AddElementModal } from './AddElementModal';
 import { editOnArrive, openPageForEditing } from './editMode';
@@ -106,6 +111,7 @@ export default function GridPage({
   const wantEdit = editOnArrive.value === pageId && !readOnly;
   const [adding, setAdding] = useState(false);
   const [bgOpen, setBgOpen] = useState(false);
+  const [iconOpen, setIconOpen] = useState(false);
   const [bgMode, setBgMode] = useState<'none' | 'aurora' | 'image'>(() => {
     const b = settings.peek().pages.find((p) => p.id === pageId)?.background;
     return b === 'aurora' ? 'aurora' : b ? 'image' : 'none';
@@ -224,14 +230,60 @@ export default function GridPage({
       {bgOpen && (
         <Modal onClose={() => setBgOpen(false)} maxWidth={440}>
           <header class={opt.header}>
-            <span>Page background</span>
+            <span>Page settings</span>
             <button class={opt.close} onClick={() => setBgOpen(false)} aria-label="Close">
               ✕
             </button>
           </header>
           <div class={opt.form}>
             <label class={opt.row}>
-              Type
+              Name
+              <input
+                type="text"
+                value={page.title}
+                onInput={(e) => renamePage(pageId, (e.target as HTMLInputElement).value)}
+              />
+            </label>
+            <div class={opt.row}>
+              Icon
+              <button
+                class={opt.segBtn}
+                onClick={() => setIconOpen(true)}
+                aria-label="Change the page icon"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', width: 'fit-content' }}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path d={iconPath(page.icon)} fill="currentColor" />
+                </svg>
+                Change…
+              </button>
+            </div>
+            <label class={opt.row}>
+              Card titles
+              <select
+                value={page.showTitles === undefined ? 'system' : page.showTitles ? 'show' : 'hide'}
+                onChange={(e) => {
+                  const v = (e.target as HTMLSelectElement).value;
+                  setPageShowTitles(pageId, v === 'system' ? undefined : v === 'show');
+                }}
+              >
+                <option value="system">As in Settings → Look</option>
+                <option value="show">Show on this page</option>
+                <option value="hide">Hide on this page</option>
+              </select>
+            </label>
+            <label class={opt.checkItem}>
+              <input
+                type="checkbox"
+                checked={!!page.hidden}
+                onChange={(e) => setPageHidden(pageId, (e.target as HTMLInputElement).checked)}
+              />
+              <span class={opt.checkName} title="A Popup card or a link can still open it">
+                Hidden from the navigation
+              </span>
+            </label>
+            <label class={opt.row}>
+              Background
               <select
                 value={bgMode}
                 onChange={(e) => {
@@ -308,6 +360,13 @@ export default function GridPage({
             </div>
           </div>
         </Modal>
+      )}
+      {iconOpen && (
+        <IconPickerModal
+          current={page.icon}
+          onPick={(name) => setPageIcon(pageId, name)}
+          onClose={() => setIconOpen(false)}
+        />
       )}
 
       {sizeFor &&
@@ -449,7 +508,7 @@ export default function GridPage({
               ＋ Add
             </button>
             <button class={styles.addBtn} onClick={() => setBgOpen(true)}>
-              Background…
+              Page…
             </button>
             {layoutBtn}
             <input
@@ -717,7 +776,7 @@ export default function GridPage({
             ＋ Add
           </button>
           <button class={styles.addBtn} onClick={() => setBgOpen(true)}>
-            Background…
+            Page…
           </button>
           <button
             class={`${styles.addBtn}${page.fitHeight ? ` ${styles.addBtnOn}` : ''}`}

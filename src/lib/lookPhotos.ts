@@ -1,5 +1,5 @@
 /**
- * Background photo uploads (Settings → Appearance). The heavy work happens
+ * Background photo uploads (Settings → Background & weather). The heavy work happens
  * here, once, in the browser that uploads: the photo is resized to screen
  * size and a blurred copy is made, so the kiosk only ever shows still images.
  */

@@ -27,12 +27,15 @@ export function AlertRulesEditor({
   items,
   onChange,
   hint,
+  startClosed = false,
 }: {
   items: AlertItem[];
   onChange: (next: AlertItem[]) => void;
   hint: string;
+  /** don't open the add-rule picker just because the list is empty */
+  startClosed?: boolean;
 }) {
-  const [adding, setAdding] = useState(items.length === 0);
+  const [adding, setAdding] = useState(items.length === 0 && !startClosed);
   const setItems = onChange;
   const patchItem = (id: string, patch: Partial<AlertItem>) =>
     setItems(items.map((it) => (it.id === id ? { ...it, ...patch } : it)));

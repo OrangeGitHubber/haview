@@ -1,5 +1,4 @@
 import { useState } from 'preact/hooks';
-import { Modal } from './Modal';
 import { useEntitiesByDomain } from '../lib/ha/entities';
 import { isSettingEntity, labelsOf } from '../lib/ha/registryFlags';
 import { isLightEntity, isLightSwitch } from '../lib/lightish';
@@ -164,7 +163,12 @@ function LightLabels() {
         <div key={g.id} class={opt.groupRow}>
           <LabelSelect
             value={g.label}
-            onChange={(v) => setGroup(g.id, { label: v, name: g.name || (v ? labelName(v) : '') })}
+            onChange={(v) =>
+              setGroup(g.id, {
+                label: v,
+                name: g.name || (v ? labelName(v) : ''),
+              })
+            }
             none="Choose a label…"
           />
           <input
@@ -177,7 +181,9 @@ function LightLabels() {
           <button
             class={opt.segBtn}
             onClick={() =>
-              updateHeader({ lightGroups: h.lightGroups.filter((x) => x.id !== g.id) })
+              updateHeader({
+                lightGroups: h.lightGroups.filter((x) => x.id !== g.id),
+              })
             }
           >
             Remove
@@ -192,8 +198,18 @@ const DAY_CHOICES = [3, 4, 5, 6, 7];
 const CLOSE_CHOICES = [0, 15, 30, 60, 120];
 
 /** alert ribbons on any page, with their rules (to move them to the header) */
-function ribbons(): { pageId: string; pageTitle: string; id: string; items: HeaderAlert[] }[] {
-  const out: { pageId: string; pageTitle: string; id: string; items: HeaderAlert[] }[] = [];
+function ribbons(): {
+  pageId: string;
+  pageTitle: string;
+  id: string;
+  items: HeaderAlert[];
+}[] {
+  const out: {
+    pageId: string;
+    pageTitle: string;
+    id: string;
+    items: HeaderAlert[];
+  }[] = [];
   for (const p of settings.value.pages)
     for (const el of p.elements ?? []) {
       if (el.type !== 'alerts') continue;
@@ -207,11 +223,15 @@ const sameRule = (a: HeaderAlert, b: HeaderAlert) =>
   a.entityId === b.entityId && a.op === b.op && (a.value ?? '') === (b.value ?? '');
 
 /**
- * Settings → Appearance → Page header → Options: which house pills show,
+ * Settings → Header: which house pills show,
  * the "show while…" alert pills (the alert ribbon's rules, moved into the
  * header) and the weather popup behind the clock.
  */
-export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
+/**
+ * Settings → Header: everything about the page header (title, clock, pills,
+ * alert pills, weather popup), shown inline in the Settings panel.
+ */
+export function HeaderOptions() {
   const h = settings.value.header;
   const w = headerWeatherOf();
   const setWeather = (patch: Partial<HeaderWeather>) =>
@@ -238,202 +258,200 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <Modal onClose={onClose} maxWidth={560} label="Page header options">
-      <header class={opt.header}>
-        <span>Page header</span>
-        <button class={opt.close} onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-      </header>
-      <div class={opt.form}>
-        <Section title="Page title">
+    <div class={opt.form}>
+      <Section title="Page title">
+        <div class={opt.seg}>
+          {(
+            [
+              ['show', 'Show'],
+              ['hideMain', 'Hide on the main page'],
+              ['hide', 'Hide everywhere'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              class={`${opt.segBtn}${h.pageTitle === v ? ` ${opt.segActive}` : ''}`}
+              onClick={() => updateHeader({ pageTitle: v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Clock layout">
+        <div class={opt.seg}>
+          {(
+            [
+              ['stacked', 'Stacked'],
+              ['row', 'One row'],
+              ['side', 'Side block'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              class={`${opt.segBtn}${h.clockLayout === v ? ` ${opt.segActive}` : ''}`}
+              onClick={() => updateHeader({ clockLayout: v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p class={opt.dim}>
+          Stacked: time over the date and weather. One row: date and weather, then a bigger time at
+          the right. Side block: the biggest time, with the date and weather beside it. Phones
+          always use Stacked.
+        </p>
+      </Section>
+
+      <Section title="Clock and weather colour">
+        <label class={opt.checkItem}>
+          <input
+            type="checkbox"
+            checked={h.clockFollowAccent}
+            onChange={(e) =>
+              updateHeader({
+                clockFollowAccent: (e.target as HTMLInputElement).checked,
+              })
+            }
+          />
+          <span class={opt.checkName}>Follow the profile colour (accent)</span>
+        </label>
+        {!h.clockFollowAccent && (
+          <Field label="Own colour">
+            <input
+              type="color"
+              value={h.clockColor}
+              onInput={(e) =>
+                updateHeader({
+                  clockColor: (e.target as HTMLInputElement).value,
+                })
+              }
+              aria-label="Clock and weather colour"
+            />
+          </Field>
+        )}
+      </Section>
+
+      <Section title="Weather popup (tap the clock)">
+        {!h.weather && (
+          <p class={opt.dim}>Using the settings of your weather card until you change them here.</p>
+        )}
+        <EntityChooser
+          current={w.entityId}
+          filter={(en) => en.entity_id.startsWith('weather.')}
+          onPick={(entityId) => setWeather({ entityId })}
+          emptyLabel="The profile's weather entity"
+          startClosed
+        />
+        <Field label="Forecast days">
           <div class={opt.seg}>
-            {(
-              [
-                ['show', 'Show'],
-                ['hideMain', 'Hide on the main page'],
-                ['hide', 'Hide everywhere'],
-              ] as const
-            ).map(([v, label]) => (
+            {DAY_CHOICES.map((d) => (
               <button
-                key={v}
-                class={`${opt.segBtn}${h.pageTitle === v ? ` ${opt.segActive}` : ''}`}
-                onClick={() => updateHeader({ pageTitle: v })}
+                key={d}
+                class={`${opt.segBtn}${w.forecastDays === d ? ` ${opt.segActive}` : ''}`}
+                onClick={() => setWeather({ forecastDays: d })}
               >
-                {label}
+                {d}
               </button>
             ))}
           </div>
-        </Section>
+        </Field>
+        <TextSizeRow scale={w.fontScale} onChange={(pct) => setWeather({ fontScale: pct })} />
+        <Field label="Closes by itself (weather and lights popups)">
+          <div class={opt.seg}>
+            {CLOSE_CHOICES.map((n) => (
+              <button
+                key={n}
+                class={`${opt.segBtn}${h.weatherClose === n ? ` ${opt.segActive}` : ''}`}
+                onClick={() => updateHeader({ weatherClose: n })}
+              >
+                {n === 0 ? 'Never' : n < 60 ? `${n} s` : `${n / 60} min`}
+              </button>
+            ))}
+          </div>
+        </Field>
+      </Section>
 
-        <Section title="House pills">
-          <p class={opt.dim}>Tap a pill on the header to see the list (lights by room).</p>
-          {pill('lights', 'Lights on (or "Lights off")')}
-          {pill('locks', 'Unlocked locks (only while a lock is unlocked)')}
-          {pill('open', 'Doors and windows open (door sensors)')}
-          {pill('plex', 'Plex: one pill per person watching, at home or away (who and what)')}
-          <LightLabels />
-          <LightChooser />
-        </Section>
+      <Section title="House pills">
+        <p class={opt.dim}>Tap a pill on the header to see the list (lights by room).</p>
+        {pill('lights', 'Lights on (or "Lights off")')}
+        {pill('locks', 'Unlocked locks (only while a lock is unlocked)')}
+        {pill('open', 'Doors and windows open (door sensors)')}
+        {pill('plex', 'Plex: one pill per person watching, at home or away (who and what)')}
+        <LightLabels />
+        <LightChooser />
+      </Section>
 
-        <Section title="Alert pills">
-          <label class={opt.checkItem}>
-            <input
-              type="checkbox"
-              checked={h.sharedAlerts}
-              onChange={(e) => setUseShared((e.target as HTMLInputElement).checked)}
-            />
-            <span class={opt.checkName}>Share these rules with all profiles</span>
-          </label>
-          <p class={opt.dim}>
-            {h.sharedAlerts
-              ? 'One list for every screen: a change here shows on all profiles that share (within a minute). Pill names you set travel along.'
-              : "This profile keeps its own list. Turn sharing on to use the shared list again (this profile's list is kept, unused)."}
-          </p>
-          {!h.sharedAlerts && (
-            <div class={opt.summary}>
+      <Section title="Alert pills">
+        <label class={opt.checkItem}>
+          <input
+            type="checkbox"
+            checked={h.sharedAlerts}
+            onChange={(e) => setUseShared((e.target as HTMLInputElement).checked)}
+          />
+          <span class={opt.checkName}>Share these rules with all profiles</span>
+        </label>
+        <p class={opt.dim}>
+          {h.sharedAlerts
+            ? 'One list for every screen: a change here shows on all profiles that share (within a minute). Pill names you set travel along.'
+            : "This profile keeps its own list. Turn sharing on to use the shared list again (this profile's list is kept, unused)."}
+        </p>
+        {!h.sharedAlerts && (
+          <div class={opt.summary}>
+            <span class={opt.summaryText}>
+              <span class={opt.summaryName}>Replace the shared rules with this list</span>
+              <span class={opt.dim}>
+                {pushed
+                  ? 'Done: every sharing profile now shows these rules.'
+                  : `Shared now: ${sharedPills.value?.alerts.length ?? 0} rule(s)`}
+              </span>
+            </span>
+            <button
+              class={opt.segBtn}
+              onClick={() => void pushOwnToShared().then((ok) => setPushed(ok))}
+            >
+              Push to all
+            </button>
+          </div>
+        )}
+        <AlertRulesEditor
+          items={alerts}
+          onChange={setHeaderAlerts}
+          startClosed
+          hint="A pill appears on the header only while its rule holds (door open, temperature over a limit…). Tap it for the device."
+        />
+        {ribbons().map((r) => {
+          const fresh = r.items.filter((it) => !alerts.some((x) => sameRule(x, it)));
+          return (
+            <div key={r.id} class={opt.summary}>
               <span class={opt.summaryText}>
-                <span class={opt.summaryName}>Replace the shared rules with this list</span>
+                <span class={opt.summaryName}>Alert ribbon on {r.pageTitle}</span>
                 <span class={opt.dim}>
-                  {pushed
-                    ? 'Done: every sharing profile now shows these rules.'
-                    : `Shared now: ${sharedPills.value?.alerts.length ?? 0} rule(s)`}
+                  {r.items.length} rule{r.items.length === 1 ? '' : 's'}
+                  {fresh.length < r.items.length
+                    ? `, ${r.items.length - fresh.length} already here`
+                    : ''}
                 </span>
               </span>
-              <button
-                class={opt.segBtn}
-                onClick={() => void pushOwnToShared().then((ok) => setPushed(ok))}
-              >
-                Push to all
-              </button>
-            </div>
-          )}
-          <AlertRulesEditor
-            items={alerts}
-            onChange={setHeaderAlerts}
-            hint="A pill appears on the header only while its rule holds (door open, temperature over a limit…). Tap it for the device."
-          />
-          {ribbons().map((r) => {
-            const fresh = r.items.filter((it) => !alerts.some((x) => sameRule(x, it)));
-            return (
-              <div key={r.id} class={opt.summary}>
-                <span class={opt.summaryText}>
-                  <span class={opt.summaryName}>Alert ribbon on {r.pageTitle}</span>
-                  <span class={opt.dim}>
-                    {r.items.length} rule{r.items.length === 1 ? '' : 's'}
-                    {fresh.length < r.items.length
-                      ? `, ${r.items.length - fresh.length} already here`
-                      : ''}
-                  </span>
-                </span>
-                {fresh.length > 0 && (
-                  <button class={opt.segBtn} onClick={() => copyFrom(r.items)}>
-                    Copy rules
-                  </button>
-                )}
-                {fresh.length === 0 && (
-                  <button
-                    class={opt.segBtn}
-                    onClick={() => removeElement(r.pageId, r.id)}
-                    title="Its rules are all in the header now"
-                  >
-                    Remove ribbon
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </Section>
-
-        <Section title="Clock layout">
-          <div class={opt.seg}>
-            {(
-              [
-                ['stacked', 'Stacked'],
-                ['row', 'One row'],
-                ['side', 'Side block'],
-              ] as const
-            ).map(([v, label]) => (
-              <button
-                key={v}
-                class={`${opt.segBtn}${h.clockLayout === v ? ` ${opt.segActive}` : ''}`}
-                onClick={() => updateHeader({ clockLayout: v })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <p class={opt.dim}>
-            Stacked: time over the date and weather. One row: date and weather, then a bigger
-            time at the right. Side block: the biggest time, with the date and weather beside
-            it. Phones always use Stacked.
-          </p>
-        </Section>
-
-        <Section title="Clock and weather colour">
-          <label class={opt.checkItem}>
-            <input
-              type="checkbox"
-              checked={h.clockFollowAccent}
-              onChange={(e) =>
-                updateHeader({ clockFollowAccent: (e.target as HTMLInputElement).checked })
-              }
-            />
-            <span class={opt.checkName}>Follow the profile colour (accent)</span>
-          </label>
-          {!h.clockFollowAccent && (
-            <Field label="Own colour">
-              <input
-                type="color"
-                value={h.clockColor}
-                onInput={(e) => updateHeader({ clockColor: (e.target as HTMLInputElement).value })}
-                aria-label="Clock and weather colour"
-              />
-            </Field>
-          )}
-        </Section>
-
-        <Section title="Weather popup (tap the clock)">
-          {!h.weather && (
-            <p class={opt.dim}>
-              Using the settings of your weather card until you change them here.
-            </p>
-          )}
-          <EntityChooser
-            current={w.entityId}
-            filter={(en) => en.entity_id.startsWith('weather.')}
-            onPick={(entityId) => setWeather({ entityId })}
-            emptyLabel="The profile's weather entity"
-          />
-          <Field label="Forecast days">
-            <div class={opt.seg}>
-              {DAY_CHOICES.map((d) => (
-                <button
-                  key={d}
-                  class={`${opt.segBtn}${w.forecastDays === d ? ` ${opt.segActive}` : ''}`}
-                  onClick={() => setWeather({ forecastDays: d })}
-                >
-                  {d}
+              {fresh.length > 0 && (
+                <button class={opt.segBtn} onClick={() => copyFrom(r.items)}>
+                  Copy rules
                 </button>
-              ))}
-            </div>
-          </Field>
-          <TextSizeRow scale={w.fontScale} onChange={(pct) => setWeather({ fontScale: pct })} />
-          <Field label="Closes by itself (weather and lights popups)">
-            <div class={opt.seg}>
-              {CLOSE_CHOICES.map((n) => (
+              )}
+              {fresh.length === 0 && (
                 <button
-                  key={n}
-                  class={`${opt.segBtn}${h.weatherClose === n ? ` ${opt.segActive}` : ''}`}
-                  onClick={() => updateHeader({ weatherClose: n })}
+                  class={opt.segBtn}
+                  onClick={() => removeElement(r.pageId, r.id)}
+                  title="Its rules are all in the header now"
                 >
-                  {n === 0 ? 'Never' : n < 60 ? `${n} s` : `${n / 60} min`}
+                  Remove ribbon
                 </button>
-              ))}
+              )}
             </div>
-          </Field>
-        </Section>
-      </div>
-    </Modal>
+          );
+        })}
+      </Section>
+    </div>
   );
 }

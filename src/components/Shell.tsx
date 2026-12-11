@@ -45,7 +45,7 @@ export function Shell() {
     content = <AsyncView key="settings" load={settingsLoader} />;
   } else {
     const page = pages.find((p) => p.id === pageOfRoute(route)) ?? pages[0];
-    // optional header (Appearance → Page header); floor tabs have their own
+    // optional header (Settings → Header); floor tabs have their own
     const hdr = settings.value.pageHeader;
     if (page.kind !== 'floor' && (hdr === 'all' || (hdr === 'main' && page.id === pages[0]?.id)))
       header = page.title;

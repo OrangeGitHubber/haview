@@ -5,7 +5,6 @@ import {
   removePage,
   renamePage,
   setPageIcon,
-  setPageShowTitles,
   setPageHidden,
   movePage,
 } from '../../lib/settings';
@@ -48,19 +47,6 @@ export function PagesEditor() {
               value={p.title}
               onInput={(e) => renamePage(p.id, (e.target as HTMLInputElement).value)}
             />
-            <select
-              class={styles.pageTitleSel}
-              title="Card titles on this page"
-              value={p.showTitles === undefined ? 'system' : p.showTitles ? 'show' : 'hide'}
-              onChange={(e) => {
-                const v = (e.target as HTMLSelectElement).value;
-                setPageShowTitles(p.id, v === 'system' ? undefined : v === 'show');
-              }}
-            >
-              <option value="system">Titles: system</option>
-              <option value="show">Titles: show</option>
-              <option value="hide">Titles: hide</option>
-            </select>
             <label
               class={styles.pageHiddenToggle}
               title="Hidden pages don't show in the sidebar but can still be opened by a Popup element or by navigating to them directly"

@@ -245,6 +245,6 @@ export function sunPhaseOf(elevation: number | undefined): SunPhase {
   return 'night';
 }
 
-/** Settings → Appearance can preview a phase without waiting for the sun
+/** Settings → Background & weather can preview a phase without waiting for the sun
     (not saved; null = follow HA) */
 export const previewPhase = signal<SunPhase | null>(null);

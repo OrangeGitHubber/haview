@@ -242,7 +242,7 @@ export function WeekCalendar({ element }: ElementProps) {
       {error && events.length === 0 && !loading ? (
         <div class={styles.weekError}>
           {error.isLikelyCors
-            ? `Could not reach Home Assistant through the dashboard server. Check Settings → Connection and that HA is reachable from the container.`
+            ? `Could not reach Home Assistant through the dashboard server. Check Settings → System → Home Assistant connection and that HA is reachable from the container.`
             : `Could not load calendars (${error.message}).`}{' '}
           <button onClick={refresh}>Retry</button>
         </div>

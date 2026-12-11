@@ -19,13 +19,16 @@ export function EntityChooser({
   onPick,
   filter,
   emptyLabel = 'No entity selected',
+  startClosed = false,
 }: {
   current: string;
   onPick: (entityId: string) => void;
   filter?: (en: EntityEntry) => boolean;
   emptyLabel?: string;
+  /** keep the picker shut even with nothing picked (an empty pick is a valid default) */
+  startClosed?: boolean;
 }) {
-  const [open, setOpen] = useState(!current);
+  const [open, setOpen] = useState(!current && !startClosed);
   const entity = useEntity(current).value;
   const name = current ? (entity ? friendlyName(entity) : current) : emptyLabel;
 
