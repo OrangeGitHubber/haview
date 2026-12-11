@@ -6,7 +6,7 @@ import { settings } from '../lib/settings';
 import { useAutoClose } from '../lib/useAutoClose';
 import { fmtTime } from '../lib/datetime';
 import { useEntitiesByDomain } from '../lib/ha/entities';
-import { displayName } from '../lib/names';
+import { haName, nicknameOf } from '../lib/names';
 import type { HassEntity } from '../lib/types';
 import hs from './pageHeader.module.css';
 import s from './plexPopup.module.css';
@@ -18,6 +18,14 @@ interface PlexSession {
   user: string;
   player: string;
   product: string;
+  /** the library item: HA's Plex media_player has it as media_content_id */
+  item?: string;
+  /** e.g. "Chrome" / "Windows" for Plex Web */
+  platform?: string;
+  device?: string;
+  /** UniFi's name for the player while it is at home, else remembered */
+  deviceName?: string;
+  deviceNameFrom?: 'network' | 'remembered' | '';
   state: 'playing' | 'paused' | 'buffering' | string;
   local: boolean;
   viewOffset: number;
@@ -181,29 +189,45 @@ function matchSession(
   );
 }
 
+/** web players name themselves after the browser ("Chrome"); "Chrome on
+    Windows" says a little more */
+function plexOwnName(x: PlexSession): string {
+  if (/plex web/i.test(x.product) && x.platform)
+    return x.device && x.device !== x.platform ? `${x.platform} on ${x.device}` : x.platform;
+  return x.player || x.product || 'a player';
+}
+
 /**
- * The player's name as Home Assistant (or a haview nickname) has it. Plex
- * only knows the name the device gave itself, which lags a rename (a Fire TV
- * renamed in Alexa stays "Werner's 2nd Fire TV" in Plex until its app
- * restarts). HA's Plex integration has one media_player per player, showing
- * the same user and item, so find that one and use its name.
+ * Which device is playing, best name first:
+ *  1. a haview nickname on HA's Plex media_player for this stream
+ *  2. the device's name in UniFi, while it is on the home network (Plex only
+ *     knows the name a device gave itself: "Chrome", "iPhone", or a Fire TV's
+ *     old name long after a rename)
+ *  3. the UniFi name the server remembered from the last time this player
+ *     was at home (Plex keeps one ID per browser or app install)
+ *  4. HA's name for the Plex player, if someone renamed it from HA's default
+ *  5. Plex's own name ("Chrome on Windows")
  */
 function playerName(x: PlexSession, players: HassEntity[]): string {
-  const item = x.key.split('/').pop();
-  const ha = players.find(
-    (e) =>
-      e.attributes.player_source === 'session' &&
-      e.attributes.username === x.user &&
-      String(e.attributes.media_content_id) === item,
-  );
-  const fallback = x.player || x.product || 'a player';
-  if (!ha) return fallback;
-  const n = displayName(ha, ha.entity_id)
-    .replace(/\s*\(plex\)\s*$/i, '')
-    // HA's own default: "Plex (Plex for iOS - iPhone)"
-    .replace(/^plex \((?:.* - )?(.+)\)$/i, '$1')
-    .trim();
-  return n || fallback;
+  const ha = x.item
+    ? players.find(
+        (e) =>
+          e.attributes.player_source === 'session' &&
+          e.attributes.username === x.user &&
+          String(e.attributes.media_content_id) === x.item,
+      )
+    : undefined;
+  const nick = ha ? nicknameOf(ha.entity_id) : undefined;
+  if (nick) return nick;
+  if (x.deviceName) return x.deviceName;
+  // HA's default is "Plex (<app> - <device>)": nothing new; a rename is
+  if (ha) {
+    const n = haName(ha, ha.entity_id)
+      .replace(/\s*\(plex\)\s*$/i, '')
+      .trim();
+    if (n && !/^plex \(/i.test(n)) return n;
+  }
+  return plexOwnName(x);
 }
 
 /** extra seconds of playback shown per second while catching up with Plex */

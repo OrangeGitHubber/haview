@@ -3,7 +3,10 @@
  *
  *   GET /plex/status            → { configured }
  *   GET /plex/recent?hours=24   → { items: [...] } movies and episodes added in the window, newest first
- *   GET /plex/sessions          → { sessions: [...] } what is playing right now, on every player
+ *   GET /plex/sessions          → { sessions: [...] } what is playing right now, on every player;
+ *                                 each with deviceName: the player's UniFi name while it is
+ *                                 on the home network, else the name remembered from the last
+ *                                 time it was (Plex itself only says "Chrome", "iPhone", ...)
  *   GET /plex/thumb?p=<path>    → a poster, resized by Plex (the token never reaches the browser);
  *                                 &ar=wide (16:9 backdrop) or &ar=square (album art)
  *
@@ -12,6 +15,10 @@
  * it up and nothing else changes.
  */
 import { readFileSync } from 'node:fs';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { clientNameForIp } from './unifi.mjs';
+import { DATA } from './config-store.mjs';
 
 const env = process.env;
 const URL_BASE = (env.PLEX_URL || '').trim().replace(/\/+$/, '');
@@ -154,6 +161,14 @@ function shapeSession(m) {
     user: m.User?.title ?? '',
     player: m.Player?.title ?? '',
     product: m.Player?.product ?? '',
+    /** the library item, as HA's Plex media_player reports it (media_content_id) */
+    item: String(m.ratingKey ?? ''),
+    platform: m.Player?.platform ?? '',
+    device: m.Player?.device ?? '',
+    machineId: m.Player?.machineIdentifier ?? '',
+    address: m.Player?.address ?? '',
+    deviceName: '',
+    deviceNameFrom: '',
     state: m.Player?.state ?? 'playing',
     local: m.Player?.local === true || m.Session?.location === 'lan',
     viewOffset: Number(m.viewOffset) || 0,
@@ -187,12 +202,71 @@ function shapeSession(m) {
   return { ...base, title: m.title || '', poster: art(m.thumb), backdrop: art(m.art) };
 }
 
+/* ---------- player names: UniFi while at home, remembered when away ---------- */
+
+const NAMES_FILE = join(DATA, 'shared', 'plex-players.json');
+/** machineIdentifier → { name, at } */
+let known = null;
+
+async function loadKnown() {
+  if (known) return known;
+  try {
+    known = JSON.parse(await readFile(NAMES_FILE, 'utf8')) || {};
+  } catch {
+    known = {};
+  }
+  return known;
+}
+
+/** a UniFi name reads better without the link type: "Laptop(WiFi)" → "Laptop" */
+const tidy = (n) =>
+  String(n || '')
+    .replace(/\s*\((?:wi-?fi|wired|lan|ethernet|wlan|5g|2\.4g)\)\s*$/i, '')
+    .trim();
+
+async function nameDevices(list) {
+  const k = await loadKnown();
+  let changed = false;
+  for (const x of list) {
+    const ip = x.address;
+    // only the private address of a player at home means anything to UniFi
+    const home = x.local && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+    const net = home ? tidy(await clientNameForIp(ip)) : '';
+    if (net) {
+      x.deviceName = net;
+      x.deviceNameFrom = 'network';
+      if (x.machineId && k[x.machineId]?.name !== net) {
+        k[x.machineId] = { name: net, at: Date.now() };
+        changed = true;
+      }
+    } else if (x.machineId && k[x.machineId]) {
+      x.deviceName = k[x.machineId].name;
+      x.deviceNameFrom = 'remembered';
+    }
+    delete x.address;
+  }
+  if (changed) {
+    // keep the 300 most recent
+    const keep = Object.entries(k)
+      .sort((a, b) => b[1].at - a[1].at)
+      .slice(0, 300);
+    known = Object.fromEntries(keep);
+    try {
+      await mkdir(join(DATA, 'shared'), { recursive: true });
+      await writeFile(NAMES_FILE, JSON.stringify(known), { mode: 0o644 });
+    } catch (e) {
+      console.warn('plex: could not save player names:', e.message);
+    }
+  }
+  return list;
+}
+
 async function sessions() {
   if (sessCache.sessions && Date.now() - sessCache.at < SESSIONS_MS) return sessCache.sessions;
   if (!sessInflight) {
     sessInflight = plexGet('/status/sessions')
-      .then((d) => {
-        const list = (d?.MediaContainer?.Metadata ?? []).map(shapeSession);
+      .then(async (d) => {
+        const list = await nameDevices((d?.MediaContainer?.Metadata ?? []).map(shapeSession));
         sessCache = { at: Date.now(), sessions: list };
         return list;
       })

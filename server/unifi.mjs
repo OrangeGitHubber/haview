@@ -369,10 +369,23 @@ function onlineClients() {
         up: Math.round(Number(s['rx_bytes-r']) || 0),
         networkId: s.network_id || s.last_connection_network_id || '',
         name: s.name || s.hostname || '',
+        ip: s.ip || '',
       };
     }
     return out;
   });
+}
+
+/** the UniFi name of the online client at this IP, or '' (not set up,
+    not found, or UniFi unreachable). Used to name Plex players. */
+export async function clientNameForIp(ip) {
+  if (!ip || !isUnifiConfigured()) return '';
+  try {
+    for (const c of Object.values(await onlineClients())) if (c.ip === ip) return c.name;
+  } catch {
+    /* UniFi down: the caller falls back */
+  }
+  return '';
 }
 
 /** every client UniFi knows (online or not): mac → { name, first, last },
