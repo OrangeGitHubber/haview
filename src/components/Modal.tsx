@@ -22,6 +22,7 @@ export function Modal({
   maxWidth = 480,
   label,
   labelledBy,
+  solidOverlay = false,
   children,
 }: {
   onClose: () => void;
@@ -34,6 +35,9 @@ export function Modal({
   /** accessible name; prefer labelledBy pointing at the visible title */
   label?: string;
   labelledBy?: string;
+  /** a plain dark backdrop instead of the blurred one: for popups with
+      moving parts, where the page blur is redone on every frame */
+  solidOverlay?: boolean;
   children: ComponentChildren;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -89,7 +93,7 @@ export function Modal({
     // stopPropagation on the overlay too: a modal may logically belong to a
     // clickable card, and its clicks must never reach that card's handlers
     <div
-      class="modal-overlay"
+      class={solidOverlay ? 'modal-overlay modal-overlay-solid' : 'modal-overlay'}
       onPointerDown={(e) => {
         pressedBackdrop.current = e.target === e.currentTarget;
       }}

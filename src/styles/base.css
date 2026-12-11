@@ -414,6 +414,14 @@ video {
   animation: modal-fade 0.15s ease;
 }
 
+/* no backdrop-filter: it re-blurs the whole page on every frame while
+   anything in the dialog animates (Plex popup measured 20 fps → 60 fps) */
+.modal-overlay-solid {
+  background: rgba(4, 6, 12, 0.78);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .modal-panel {
   /* initial size comes from the inline width (in rem, so it scales with the
      root font); resize may grow it up to nearly the whole viewport. min-width

@@ -17,8 +17,12 @@
   z-index: -2;
   background-size: cover;
   background-position: center 25%;
-  filter: blur(26px) saturate(1.35);
+  /* a 160 px image stretched: mostly pre-blurred already, so a light blur
+     smooths it without the cost of a big one */
+  filter: blur(14px) saturate(1.35);
   transform: scale(1.08);
+  /* its own layer: blurred once, not again whenever the text or bar changes */
+  will-change: transform;
 }
 
 .shade {
@@ -254,6 +258,7 @@
 }
 
 .track {
+  contain: paint;
   height: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
@@ -264,8 +269,10 @@
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, #e5a00d, #f6c453);
-  box-shadow: 0 0 12px rgba(229, 160, 13, 0.6);
-  transition: width 1s linear;
+  /* scaleX, not width: moves on the compositor, no layout or repaint per frame */
+  transform-origin: left;
+  will-change: transform;
+  transition: transform 1s linear;
 }
 
 .times {

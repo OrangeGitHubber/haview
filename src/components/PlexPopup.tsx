@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { MdiIcon } from './MdiIcon';
 import { DevicePopup } from '../elements/DevicePopup';
@@ -85,6 +85,59 @@ function usePlexSessions(): { list: PlexSession[] | null | false; got: number } 
   return { list, got };
 }
 
+/**
+ * A smooth playback clock for one stream. Plex only learns a player's
+ * position every ~10 s, so the reported viewOffset sits still and then jumps;
+ * re-anchoring on every poll made the time run, snap back and run again.
+ * Keep our own anchor and only re-sync when Plex is clearly ahead of it, the
+ * stream was sought back, it changed, or it paused/resumed.
+ */
+function useSmoothOffset(cur: PlexSession | undefined, now: number): number {
+  const anchor = useRef<{
+    key: string;
+    state: string;
+    offset: number;
+    at: number;
+    /** ms Plex is ahead of us, absorbed by running a little fast */
+    lag: number;
+    lagAt: number;
+  } | null>(null);
+  if (!cur) return 0;
+  const a = anchor.current;
+  const shown = (x: NonNullable<typeof a>, t: number) =>
+    x.offset + (x.state === 'playing' ? t - x.at + Math.min(x.lag, (t - x.lagAt) * CATCH_UP) : 0);
+  if (!a || a.key !== cur.key || a.state !== cur.state) {
+    anchor.current = {
+      key: cur.key,
+      state: cur.state,
+      offset: cur.viewOffset,
+      at: now,
+      lag: 0,
+      lagAt: now,
+    };
+  } else {
+    const predicted = shown(a, now);
+    if (cur.viewOffset < predicted - 15000 || cur.viewOffset > predicted + 30000) {
+      // sought, or far off: jump
+      anchor.current = { ...a, offset: cur.viewOffset, at: now, lag: 0, lagAt: now };
+    } else if (cur.viewOffset > predicted + 1500) {
+      // Plex is a little ahead (its first report was stale): glide up to it
+      anchor.current = {
+        ...a,
+        offset: predicted,
+        at: now,
+        lag: cur.viewOffset - predicted,
+        lagAt: now,
+      };
+    }
+  }
+  const off = shown(anchor.current!, now);
+  return Math.max(0, Math.min(off, cur.duration || Infinity));
+}
+
+/** extra seconds of playback shown per second while catching up with Plex */
+const CATCH_UP = 0.5;
+
 /** re-render every second while something plays, so the progress moves */
 function useTick(on: boolean): number {
   const [now, setNow] = useState(Date.now());
@@ -118,7 +171,7 @@ export function PlexPopup({
 }) {
   const secs = settings.value.header.weatherClose;
   const round = useAutoClose(secs, onClose);
-  const { list, got } = usePlexSessions();
+  const { list } = usePlexSessions();
   const [pick, setPick] = useState<string | null>(null);
 
   const sessions = list || [];
@@ -129,12 +182,10 @@ export function PlexPopup({
     sessions[0];
   const playing = cur?.state === 'playing';
   const now = useTick(!!cur && playing);
+  const offset = useSmoothOffset(cur, now);
 
   if (list === false) return <DevicePopup entityId={entityId} onClose={onClose} />;
 
-  const offset = cur
-    ? Math.min(cur.viewOffset + (playing && got ? now - got : 0), cur.duration || Infinity)
-    : 0;
   const pct = cur?.duration ? Math.min(100, (offset / cur.duration) * 100) : 0;
   const left = cur?.duration ? cur.duration - offset : 0;
   const ends = cur?.duration ? new Date(Date.now() + left) : null;
@@ -150,12 +201,12 @@ export function PlexPopup({
     : [];
 
   return (
-    <Modal onClose={onClose} maxWidth={820} label="Now playing on Plex">
+    <Modal onClose={onClose} maxWidth={820} label="Now playing on Plex" solidOverlay>
       <div class={s.pop}>
         {cur?.backdrop && (
           <div
             class={s.backdrop}
-            style={{ backgroundImage: `url(${cur.backdrop}&w=960&ar=wide)` }}
+            style={{ backgroundImage: `url(${cur.backdrop}&w=160&ar=wide)` }}
             aria-hidden="true"
           />
         )}
@@ -221,7 +272,7 @@ export function PlexPopup({
               {cur.duration > 0 && (
                 <div class={s.progress}>
                   <div class={s.track}>
-                    <div class={s.fill} style={{ width: `${pct}%` }} />
+                    <div class={s.fill} style={{ transform: `scaleX(${pct / 100})` }} />
                   </div>
                   <div class={s.times}>
                     <span>{clock(offset)}</span>
