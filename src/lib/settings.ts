@@ -146,6 +146,10 @@ export interface HeaderOptions {
   /** the big page title under the greeting: shown, hidden on the main page
       only, or hidden everywhere */
   pageTitle: 'show' | 'hideMain' | 'hide';
+  /** clock, date and weather: stacked (time over date + weather), one row
+      (date, weather, then a bigger time at the right edge) or side (the
+      biggest time with date and weather in a small block beside it) */
+  clockLayout: 'stacked' | 'row' | 'side';
 }
 
 export const DEFAULT_HEADER: HeaderOptions = {
@@ -162,6 +166,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   clockFollowAccent: true,
   clockColor: '#ffffff',
   pageTitle: 'show',
+  clockLayout: 'stacked',
 };
 
 const ALERT_OPS = new Set(['on', 'off', 'gt', 'lt', 'eq', 'ne']);
@@ -223,6 +228,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
         ? r.clockColor
         : DEFAULT_HEADER.clockColor,
     pageTitle: r.pageTitle === 'hideMain' || r.pageTitle === 'hide' ? r.pageTitle : 'show',
+    clockLayout: r.clockLayout === 'row' || r.clockLayout === 'side' ? r.clockLayout : 'stacked',
   };
 }
 

@@ -296,7 +296,9 @@ export function PageHeader({ title }: { title: string }) {
       </div>
       <button
         type="button"
-        class={styles.right}
+        class={`${styles.right}${
+          h.clockLayout === 'row' ? ` ${styles.clockRow}` : h.clockLayout === 'side' ? ` ${styles.clockSide}` : ''
+        }`}
         style={{ '--clock-color': h.clockFollowAccent ? 'var(--accent)' : h.clockColor }}
         onClick={() => setWeather(true)}
         aria-label="Show the weather"

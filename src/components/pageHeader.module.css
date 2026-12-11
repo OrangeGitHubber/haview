@@ -140,6 +140,46 @@
   color: inherit;
 }
 
+/* Clock layout "One row": date and weather, then a bigger time at the right */
+.clockRow {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  gap: 18px;
+}
+
+.clockRow .time {
+  font-size: 5.2rem;
+}
+
+.clockRow .date {
+  margin-top: 0;
+  gap: 14px;
+  font-size: var(--fs-base);
+}
+
+/* Clock layout "Side block": the biggest time, date and weather stacked
+   small beside it behind a thin line */
+.clockSide {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.clockSide .time {
+  font-size: 5.6rem;
+}
+
+.clockSide .date {
+  margin-top: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-left: 16px;
+  border-left: 2px solid color-mix(in srgb, var(--clock-color, var(--text)) 35%, transparent);
+  font-size: var(--fs-base);
+}
+
 /* phones: smaller, and the clock sits under the title */
 @media (max-width: 767px) {
   .title {
@@ -157,6 +197,27 @@
 
   .date {
     justify-content: flex-start;
+  }
+
+  /* one row / side block don't fit a phone: stack them like the default */
+  .clockRow,
+  .clockSide {
+    display: block;
+  }
+
+  .clockRow .time,
+  .clockSide .time {
+    font-size: 2.4rem;
+  }
+
+  .clockRow .date,
+  .clockSide .date {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
+    padding-left: 0;
+    border-left: 0;
+    font-size: var(--fs-sm);
   }
 }
 

@@ -345,6 +345,31 @@ export function HeaderOptionsDialog({ onClose }: { onClose: () => void }) {
           })}
         </Section>
 
+        <Section title="Clock layout">
+          <div class={opt.seg}>
+            {(
+              [
+                ['stacked', 'Stacked'],
+                ['row', 'One row'],
+                ['side', 'Side block'],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                class={`${opt.segBtn}${h.clockLayout === v ? ` ${opt.segActive}` : ''}`}
+                onClick={() => updateHeader({ clockLayout: v })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p class={opt.dim}>
+            Stacked: time over the date and weather. One row: date and weather, then a bigger
+            time at the right. Side block: the biggest time, with the date and weather beside
+            it. Phones always use Stacked.
+          </p>
+        </Section>
+
         <Section title="Clock and weather colour">
           <label class={opt.checkItem}>
             <input
