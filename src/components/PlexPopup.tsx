@@ -1,21 +1,21 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import { Modal } from "./Modal";
-import { MdiIcon } from "./MdiIcon";
-import { DevicePopup } from "../elements/DevicePopup";
-import { settings } from "../lib/settings";
-import { useAutoClose } from "../lib/useAutoClose";
-import { fmtTime } from "../lib/datetime";
-import hs from "./pageHeader.module.css";
-import s from "./plexPopup.module.css";
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Modal } from './Modal';
+import { MdiIcon } from './MdiIcon';
+import { DevicePopup } from '../elements/DevicePopup';
+import { settings } from '../lib/settings';
+import { useAutoClose } from '../lib/useAutoClose';
+import { fmtTime } from '../lib/datetime';
+import hs from './pageHeader.module.css';
+import s from './plexPopup.module.css';
 
 /** one stream, as the server's /plex/sessions shapes it (server/plex.mjs) */
 interface PlexSession {
   key: string;
-  type: "movie" | "episode" | "track" | string;
+  type: 'movie' | 'episode' | 'track' | string;
   user: string;
   player: string;
   product: string;
-  state: "playing" | "paused" | "buffering" | string;
+  state: 'playing' | 'paused' | 'buffering' | string;
   local: boolean;
   viewOffset: number;
   duration: number;
@@ -42,24 +42,17 @@ function clock(ms: number): string {
   const t = Math.max(0, Math.round(ms / 1000));
   const h = Math.floor(t / 3600);
   const m = Math.floor((t % 3600) / 60);
-  const sec = String(t % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  const sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
 
 function subtitleOf(x: PlexSession): string {
-  if (x.type === "episode") {
-    const se =
-      x.season != null && x.episode != null
-        ? `S${x.season} · E${x.episode}`
-        : "";
-    const ep =
-      x.episodeTitle && !/^episode \d+$/i.test(x.episodeTitle)
-        ? x.episodeTitle
-        : "";
-    return [se, ep].filter(Boolean).join(" — ");
+  if (x.type === 'episode') {
+    const se = x.season != null && x.episode != null ? `S${x.season} · E${x.episode}` : '';
+    const ep = x.episodeTitle && !/^episode \d+$/i.test(x.episodeTitle) ? x.episodeTitle : '';
+    return [se, ep].filter(Boolean).join(' — ');
   }
-  if (x.type === "track")
-    return [x.artist, x.album].filter(Boolean).join(" — ");
+  if (x.type === 'track') return [x.artist, x.album].filter(Boolean).join(' — ');
   return x.library;
 }
 
@@ -75,7 +68,7 @@ function usePlexSessions(): {
     let alive = true;
     const load = async () => {
       try {
-        const r = await fetch("/plex/sessions");
+        const r = await fetch('/plex/sessions');
         if (!r.ok) throw new Error(String(r.status));
         const d = (await r.json()) as { sessions?: PlexSession[] };
         if (!alive) return;
@@ -115,10 +108,7 @@ function useSmoothOffset(cur: PlexSession | undefined, now: number): number {
   if (!cur) return 0;
   const a = anchor.current;
   const shown = (x: NonNullable<typeof a>, t: number) =>
-    x.offset +
-    (x.state === "playing"
-      ? t - x.at + Math.min(x.lag, (t - x.lagAt) * CATCH_UP)
-      : 0);
+    x.offset + (x.state === 'playing' ? t - x.at + Math.min(x.lag, (t - x.lagAt) * CATCH_UP) : 0);
   if (!a || a.key !== cur.key || a.state !== cur.state) {
     anchor.current = {
       key: cur.key,
@@ -130,10 +120,7 @@ function useSmoothOffset(cur: PlexSession | undefined, now: number): number {
     };
   } else {
     const predicted = shown(a, now);
-    if (
-      cur.viewOffset < predicted - 15000 ||
-      cur.viewOffset > predicted + 30000
-    ) {
+    if (cur.viewOffset < predicted - 15000 || cur.viewOffset > predicted + 30000) {
       // sought, or far off: jump
       anchor.current = {
         ...a,
@@ -155,6 +142,40 @@ function useSmoothOffset(cur: PlexSession | undefined, now: number): number {
   }
   const off = shown(anchor.current!, now);
   return Math.max(0, Math.min(off, cur.duration || Infinity));
+}
+
+/**
+ * The stream behind the pill that was tapped. HA's Plex sensor names a stream
+ * "<user> - <app>" ("OrangePlexy - Plex for iOS"), while Plex's own session
+ * list has the device ("iPhone") and the app separately, so match the user,
+ * then the app or device, then the title HA showed. Never another user's or
+ * another title's stream: one person can watch two things at once.
+ */
+function matchSession(
+  list: PlexSession[],
+  user: string,
+  player: string,
+  title: string,
+): PlexSession | undefined {
+  const norm = (x: string) =>
+    x
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const pill = norm(title);
+  const sameTitle = (x: PlexSession) => {
+    const t = norm(x.title);
+    return !!t && pill.startsWith(t);
+  };
+  const samePlayer = (x: PlexSession) => !!player && (x.player === player || x.product === player);
+  const mine = list.filter((x) => x.user === user);
+  const pick = (xs: PlexSession[]) => (xs.length === 1 ? xs[0] : undefined);
+  return (
+    pick(mine.filter((x) => samePlayer(x) && sameTitle(x))) ??
+    pick(mine.filter(samePlayer)) ??
+    pick(mine.filter(sameTitle)) ??
+    (mine.find((x) => samePlayer(x) && sameTitle(x)) || pick(mine))
+  );
 }
 
 /** extra seconds of playback shown per second while catching up with Plex */
@@ -182,11 +203,16 @@ function useTick(on: boolean): number {
 export function PlexPopup({
   user,
   player,
+  title,
   entityId,
   onClose,
 }: {
   user: string;
+  /** what HA's Plex sensor names the player: usually the app ("Plex for
+      iOS"), sometimes the device */
   player: string;
+  /** the pill's text from HA, e.g. "Dig (2026) - s01e03 - Dirt Crush" */
+  title: string;
   /** HA's Plex sensor, for the fallback card */
   entityId: string;
   onClose: () => void;
@@ -194,27 +220,21 @@ export function PlexPopup({
   const secs = settings.value.header.weatherClose;
   const round = useAutoClose(secs, onClose);
   const { list } = usePlexSessions();
-  // only the stream behind the pill that was tapped: same user on the same
-  // player (the user alone if Plex renamed the player meanwhile)
-  const sessions = list || [];
-  const cur =
-    sessions.find((x) => x.user === user && x.player === player) ??
-    sessions.find((x) => x.user === user);
-  const playing = cur?.state === "playing";
+  const cur = list ? matchSession(list, user, player, title) : undefined;
+  const playing = cur?.state === 'playing';
   const now = useTick(!!cur && playing);
   const offset = useSmoothOffset(cur, now);
 
-  if (list === false)
-    return <DevicePopup entityId={entityId} onClose={onClose} />;
+  if (list === false) return <DevicePopup entityId={entityId} onClose={onClose} />;
 
   const pct = cur?.duration ? Math.min(100, (offset / cur.duration) * 100) : 0;
   const left = cur?.duration ? cur.duration - offset : 0;
   const ends = cur?.duration ? new Date(Date.now() + left) : null;
-  const square = cur?.type === "track";
-  const sub = cur ? subtitleOf(cur) : "";
+  const square = cur?.type === 'track';
+  const sub = cur ? subtitleOf(cur) : '';
   const meta = cur
     ? [
-        cur.year && cur.type !== "track" ? String(cur.year) : "",
+        cur.year && cur.type !== 'track' ? String(cur.year) : '',
         cur.rating,
         cur.resolution,
         cur.decision,
@@ -241,50 +261,36 @@ export function PlexPopup({
 
         <header class={s.bar}>
           <span class={s.brand}>
-            <MdiIcon names={["mdi:plex"]} class={s.brandIcon} />
+            <MdiIcon names={['mdi:plex']} class={s.brandIcon} />
             Now playing
           </span>
           {cur && (
             <span class={`${s.state} ${playing ? s.live : s.paused}`}>
               <span class={s.dot} />
-              {cur.state === "buffering"
-                ? "Buffering"
-                : playing
-                  ? "Playing"
-                  : "Paused"}
+              {cur.state === 'buffering' ? 'Buffering' : playing ? 'Playing' : 'Paused'}
             </span>
           )}
-          <button
-            type="button"
-            class={s.close}
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <MdiIcon names={["mdi:close"]} class={s.closeIcon} />
+          <button type="button" class={s.close} onClick={onClose} aria-label="Close">
+            <MdiIcon names={['mdi:close']} class={s.closeIcon} />
           </button>
         </header>
 
         {list === null && <p class={s.msg}>Asking Plex…</p>}
         {list && !cur && (
-          <p class={s.msg}>
-            {user || "This player"} isn’t playing anything on Plex right now.
-          </p>
+          <p class={s.msg}>{user || 'This player'} isn’t playing anything on Plex right now.</p>
         )}
 
         {cur && (
           <div class={s.body}>
-            <div class={`${s.poster}${square ? ` ${s.square}` : ""}`}>
+            <div class={`${s.poster}${square ? ` ${s.square}` : ''}`}>
               {cur.poster ? (
                 <img
-                  src={`${cur.poster}&w=480${square ? "&ar=square" : ""}`}
+                  src={`${cur.poster}&w=480${square ? '&ar=square' : ''}`}
                   alt=""
                   loading="eager"
                 />
               ) : (
-                <MdiIcon
-                  names={[square ? "mdi:music" : "mdi:movie-open"]}
-                  class={s.posterIcon}
-                />
+                <MdiIcon names={[square ? 'mdi:music' : 'mdi:movie-open']} class={s.posterIcon} />
               )}
             </div>
 
@@ -302,16 +308,12 @@ export function PlexPopup({
               )}
 
               <div class={s.who}>
-                <span class={s.avatar}>
-                  {(cur.user || "?").slice(0, 1).toUpperCase()}
-                </span>
+                <span class={s.avatar}>{(cur.user || '?').slice(0, 1).toUpperCase()}</span>
                 <span class={s.whoText}>
-                  <strong>{cur.user || "Someone"}</strong>
+                  <strong>{cur.user || 'Someone'}</strong>
                   <span>
-                    on {cur.player || cur.product || "a player"}
-                    <span class={s.where}>
-                      {cur.local ? "At home" : "Away"}
-                    </span>
+                    on {cur.player || cur.product || 'a player'}
+                    <span class={s.where}>{cur.local ? 'At home' : 'Away'}</span>
                   </span>
                 </span>
               </div>
@@ -319,17 +321,13 @@ export function PlexPopup({
               {cur.duration > 0 && (
                 <div class={s.progress}>
                   <div class={s.track}>
-                    <div
-                      class={s.fill}
-                      style={{ transform: `scaleX(${pct / 100})` }}
-                    />
+                    <div class={s.fill} style={{ transform: `scaleX(${pct / 100})` }} />
                   </div>
                   <div class={s.times}>
                     <span>{clock(offset)}</span>
                     {ends && playing && (
                       <span class={s.ends}>
-                        ends{" "}
-                        {fmtTime(ends, { hour: "numeric", minute: "2-digit" })}
+                        ends {fmtTime(ends, { hour: 'numeric', minute: '2-digit' })}
                       </span>
                     )}
                     <span>-{clock(left)}</span>
@@ -343,11 +341,7 @@ export function PlexPopup({
         )}
 
         {secs > 0 && (
-          <div
-            key={round}
-            class={hs.wxTimer}
-            style={{ animationDuration: `${secs}s` }}
-          />
+          <div key={round} class={hs.wxTimer} style={{ animationDuration: `${secs}s` }} />
         )}
       </div>
     </Modal>

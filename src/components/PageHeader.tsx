@@ -59,7 +59,7 @@ interface Chip {
   list?: HouseList;
   entityId?: string;
   /** a Plex stream: tapping opens the now-playing popup */
-  plex?: { user: string; player: string };
+  plex?: { user: string; player: string; title: string };
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
@@ -217,7 +217,7 @@ function useHouseChips(h: HeaderOptions): Chip[] {
         icon: 'mdi:plex',
         tone: 'media',
         entityId: p.entityId,
-        plex: { user: p.user, player: p.player },
+        plex: { user: p.user, player: p.player, title: p.title },
       });
   return chips;
 }
@@ -249,9 +249,12 @@ export function PageHeader({ title }: { title: string }) {
   const wet = useWetSensors();
   const [list, setList] = useState<HouseList | null>(null);
   const [details, setDetails] = useState<string | null>(null);
-  const [plex, setPlex] = useState<{ user: string; player: string; entityId: string } | null>(
-    null,
-  );
+  const [plex, setPlex] = useState<{
+    user: string;
+    player: string;
+    title: string;
+    entityId: string;
+  } | null>(null);
   const [weather, setWeather] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
@@ -328,6 +331,7 @@ export function PageHeader({ title }: { title: string }) {
         <PlexPopup
           user={plex.user}
           player={plex.player}
+          title={plex.title}
           entityId={plex.entityId}
           onClose={() => setPlex(null)}
         />

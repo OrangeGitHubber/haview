@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "preact/hooks";
-import { createPortal } from "preact/compat";
-import type { ComponentChildren } from "preact";
-import { useKeyboardSurface } from "./OnScreenKeyboard";
+import { useEffect, useRef } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
+import type { ComponentChildren } from 'preact';
+import { useKeyboardSurface } from './OnScreenKeyboard';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -59,14 +59,14 @@ export function Modal({
     (first ?? panel.current)?.focus();
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === 'Escape') {
         closeRef.current();
         return;
       }
-      if (e.key !== "Tab" || !panel.current) return;
-      const items = [
-        ...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-      ].filter((el) => el.offsetParent !== null);
+      if (e.key !== 'Tab' || !panel.current) return;
+      const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => el.offsetParent !== null,
+      );
       if (items.length === 0) return;
       const firstEl = items[0];
       const lastEl = items[items.length - 1];
@@ -80,9 +80,9 @@ export function Modal({
       }
     };
 
-    window.addEventListener("keydown", onKey);
+    window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener('keydown', onKey);
       opener?.focus?.();
     };
   }, []);
@@ -96,21 +96,18 @@ export function Modal({
     // stopPropagation on the overlay too: a modal may logically belong to a
     // clickable card, and its clicks must never reach that card's handlers
     <div
-      class={
-        solidOverlay ? "modal-overlay modal-overlay-solid" : "modal-overlay"
-      }
+      class={solidOverlay ? 'modal-overlay modal-overlay-solid' : 'modal-overlay'}
       onPointerDown={(e) => {
         pressedBackdrop.current = e.target === e.currentTarget;
       }}
       onClick={(e) => {
         e.stopPropagation();
-        if (pressedBackdrop.current && e.target === e.currentTarget)
-          closeRef.current();
+        if (pressedBackdrop.current && e.target === e.currentTarget) closeRef.current();
       }}
     >
       <div
         ref={panel}
-        class={panelClass ? `modal-panel ${panelClass}` : "modal-panel"}
+        class={panelClass ? `modal-panel ${panelClass}` : 'modal-panel'}
         role="dialog"
         aria-modal="true"
         aria-label={labelledBy ? undefined : label}
