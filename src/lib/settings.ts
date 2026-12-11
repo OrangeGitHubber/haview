@@ -342,6 +342,12 @@ export interface AppSettings {
   /** per moisture sensor: true = watch, false = ignore; unset = watch unless
       it's a rain sensor (src/lib/ha/water.ts) */
   waterSensors: Record<string, boolean>;
+  /** package alarm: while packageEntity is on the screen glows brown with a
+      banner whose "Picked up" button turns it off (src/components/PackageAlarm.tsx) */
+  packageAlarm: boolean;
+  /** the on/off entity that means "a package is waiting" (HA automation
+      "Doorbell Package Detected Announcement" turns it on) */
+  packageEntity: string;
   /** build a nav tab per Home Assistant floor (kind 'floor' pages) */
   floorTabs: boolean;
   floorOptions: Record<string, FloorOptions>;
@@ -436,6 +442,8 @@ function defaults(): AppSettings {
     returnHomeMinutes: 1,
     waterAlarm: true,
     waterSensors: {},
+    packageAlarm: true,
+    packageEntity: 'input_boolean.package_at_front_door',
     floorTabs: false,
     floorOptions: {},
     weather: { entityId: null },
@@ -728,6 +736,12 @@ function normalize(raw: unknown): AppSettings {
         ? Math.min(Math.max(Math.round(r.returnHomeMinutes), 0), 120)
         : base.returnHomeMinutes,
     waterAlarm: r.waterAlarm !== false,
+    packageAlarm: r.packageAlarm !== false,
+    packageEntity:
+      typeof r.packageEntity === 'string' &&
+      /^(input_boolean|binary_sensor|switch)\.[a-z0-9_]+$/.test(r.packageEntity)
+        ? r.packageEntity
+        : base.packageEntity,
     waterSensors: Object.fromEntries(
       Object.entries(
         r.waterSensors && typeof r.waterSensors === 'object' ? (r.waterSensors as object) : {},

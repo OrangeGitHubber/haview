@@ -13,6 +13,7 @@ import { StatusBanner } from './StatusBanner';
 import { AsyncView } from './AsyncView';
 import { Screensaver } from './Screensaver';
 import { WaterAlarm } from './WaterAlarm';
+import { PackageAlarm } from './PackageAlarm';
 import { useWetSensors } from '../lib/ha/water';
 import { useWaterWake } from '../lib/useWaterWake';
 import { IdleDebugOverlay } from './IdleDebugOverlay';
@@ -138,6 +139,7 @@ export function Shell() {
           intensity={s.screensaverIntensity}
         />
       )}
+      <PackageAlarm />
       <WaterAlarm />
       {s.idleDebug && <IdleDebugOverlay nightActive={nightDim || showSaver} />}
       <ToastHost />

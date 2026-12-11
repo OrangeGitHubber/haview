@@ -11,6 +11,7 @@ import { LookRows } from './LookSettings';
 import { HeaderOptions } from '../../components/HeaderOptions';
 import { useWaterCandidates, useWaterSensors, watchesWater } from '../../lib/ha/water';
 import { EntityTokenInput } from '../../components/EntityTokenInput';
+import { useEntitiesByDomain } from '../../lib/ha/entities';
 import { displayName } from '../../lib/names';
 import styles from './settings.module.css';
 import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
@@ -614,6 +615,17 @@ export default function SettingsView() {
               />
             </Row>
             {s.waterAlarm && <WaterSensorRows />}
+            <Row
+              label="Package alarm"
+              hint="While the package entity is on, the screen glows brown with a banner (also over the night dim and screensaver). Tap Picked up twice on the banner to clear it"
+            >
+              <Toggle
+                label="Package alarm"
+                checked={s.packageAlarm}
+                onChange={(v) => updateSettings({ packageAlarm: v })}
+              />
+            </Row>
+            {s.packageAlarm && <PackageEntityRow />}
           </div>
         )}
 
@@ -664,6 +676,38 @@ export default function SettingsView() {
         )}
       </div>
     </div>
+  );
+}
+
+/** which on/off entity means "a package is waiting" (input_boolean,
+    binary_sensor or switch) */
+function PackageEntityRow() {
+  const s = settings.value;
+  const all = [
+    ...useEntitiesByDomain('input_boolean').value,
+    ...useEntitiesByDomain('binary_sensor').value,
+    ...useEntitiesByDomain('switch').value,
+  ];
+  const opts = [...all].sort((a, b) =>
+    displayName(a, a.entity_id).localeCompare(displayName(b, b.entity_id)),
+  );
+  if (!opts.some((e) => e.entity_id === s.packageEntity)) {
+    opts.unshift({ entity_id: s.packageEntity, state: 'unknown', attributes: {} } as (typeof opts)[0]);
+  }
+  return (
+    <Row label="Package entity" hint="Turned on by Home Assistant when a package is delivered">
+      <select
+        class={styles.select}
+        value={s.packageEntity}
+        onChange={(e) => updateSettings({ packageEntity: (e.target as HTMLSelectElement).value })}
+      >
+        {opts.map((e) => (
+          <option key={e.entity_id} value={e.entity_id}>
+            {displayName(e, e.entity_id)} ({e.entity_id})
+          </option>
+        ))}
+      </select>
+    </Row>
   );
 }
 
