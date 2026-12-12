@@ -377,11 +377,17 @@ function Controls({
       void callSvc('remote', 'send_command', { command: KEYS[k].atvr }, { entity_id: ctl.remote });
     onDone();
   };
+  // what the button shows right after a tap, until Plex catches up (it can
+  // lag well behind, or keep saying "playing" while paused)
+  const [assumed, setAssumed] = useState<{ playing: boolean; until: number } | null>(null);
+  const shown = assumed && Date.now() < assumed.until ? assumed.playing : playing;
   const playPause = () => {
     if (!ctl) return;
-    void callSvc('media_player', playing ? 'media_pause' : 'media_play', undefined, {
-      entity_id: ctl.player,
-    });
+    // a toggle (the remote's play/pause key), never "pause" or "play" by
+    // Plex's state: Plex kept reporting "playing" after a pause, so the
+    // next tap paused again instead of resuming
+    void callSvc('media_player', 'media_play_pause', undefined, { entity_id: ctl.player });
+    setAssumed({ playing: !shown, until: Date.now() + 15000 });
     onDone();
   };
   const stop = async () => {
@@ -417,8 +423,8 @@ function Controls({
           <div class={s.ctlGroup}>
             <CtlButton icon="mdi:rewind-10" label="Back 10 seconds" onClick={() => key('back10')} />
             <CtlButton
-              icon={playing ? 'mdi:pause' : 'mdi:play'}
-              label={playing ? 'Pause' : 'Play'}
+              icon={shown ? 'mdi:pause' : 'mdi:play'}
+              label={shown ? 'Pause' : 'Play'}
               onClick={playPause}
               big
             />
@@ -457,6 +463,24 @@ function Controls({
     </div>
   );
 }
+
+/**
+ * True when Plex says a stream is playing but its position has not moved for
+ * a while. Plex updates the position about every 10 s while playing; a Fire
+ * TV paused from HA kept reporting "playing" with a frozen position.
+ */
+function useStuck(cur: PlexSession | undefined, now: number): boolean {
+  const seen = useRef<{ key: string; off: number; at: number } | null>(null);
+  if (!cur) return false;
+  const s = seen.current;
+  if (!s || s.key !== cur.key || s.off !== cur.viewOffset) {
+    seen.current = { key: cur.key, off: cur.viewOffset, at: now };
+    return false;
+  }
+  return cur.state === 'playing' && now - s.at > STUCK_MS;
+}
+
+const STUCK_MS = 25000;
 
 /** extra seconds of playback shown per second while catching up with Plex */
 const CATCH_UP = 0.5;
@@ -519,9 +543,11 @@ export function PlexPopup({
     ? (controllerForDevice(deviceIdForMac(cur.mac)) ??
       (cur.local ? controllerForDevice(dev?.id) : null))
     : null;
-  const playing = cur?.state === 'playing';
-  const now = useTick(!!cur && playing);
-  const offset = useSmoothOffset(cur, now);
+  const now = useTick(!!cur && cur.state === 'playing');
+  const stuck = useStuck(cur, now);
+  // Plex can keep saying "playing" after a pause: trust the position instead
+  const playing = cur?.state === 'playing' && !stuck;
+  const offset = useSmoothOffset(cur && stuck ? { ...cur, state: 'paused' } : cur, now);
 
   if (list === false || (device && list && !cur))
     return <DevicePopup entityId={entityId} onClose={onClose} />;
