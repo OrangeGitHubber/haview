@@ -8,6 +8,7 @@
  *   GET  /unifi/live            → current down/up rate per online device
  *   POST /unifi/block           → { mac, appId, block } turn a per-device app block on/off
  *   POST /unifi/block-device    → { mac, block } turn "block all internet" for a device on/off
+ *                                  (both reconnect the device's Wi-Fi after a change, see reconnectSoon)
  *   POST /unifi/unlock          → { pin } → { token, until }: changes allowed for 2 min (TRAFFIC_PIN[_FILE])
  *   POST /unifi/lock            → drop the unlock token early
  *
@@ -370,6 +371,7 @@ function onlineClients() {
         networkId: s.network_id || s.last_connection_network_id || '',
         name: s.name || s.hostname || '',
         ip: s.ip || '',
+        wired: !!s.is_wired,
       };
     }
     return out;
@@ -645,7 +647,46 @@ async function clientName(mac) {
   }
 }
 
+/** time for the gateway to apply a changed rule before the device comes back */
+const RECONNECT_DELAY_MS = 4000;
+/** mac → timer; several quick changes give one reconnect */
+const reconnects = new Map();
+
+/**
+ * Make a device reconnect its Wi-Fi shortly after one of its rules changed, so
+ * connections opened under the old rule don't carry on. Runs after the reply is
+ * sent: the device may be the very screen that asked.
+ * Returns 'wifi' (will reconnect), 'wired' (has no Wi-Fi link to drop),
+ * 'offline' (nothing to do) or 'unknown' (couldn't ask UniFi).
+ */
+async function reconnectSoon(mac) {
+  let client;
+  try {
+    forget('sta');
+    client = (await onlineClients())[mac];
+  } catch (e) {
+    console.warn(`unifi: can't reconnect ${mac}: ${e.message}`);
+    return 'unknown';
+  }
+  if (!client) return 'offline';
+  if (client.wired) return 'wired';
+  clearTimeout(reconnects.get(mac));
+  const timer = setTimeout(async () => {
+    reconnects.delete(mac);
+    try {
+      await api('POST', v1('/cmd/stamgr'), { cmd: 'kick-sta', mac });
+      forget('sta');
+      console.log(`unifi: reconnected ${mac} after a rule change`);
+    } catch (e) {
+      console.warn(`unifi: reconnecting ${mac} failed: ${e.message}`);
+    }
+  }, RECONNECT_DELAY_MS);
+  reconnects.set(mac, timer);
+  return 'wifi';
+}
+
 async function setBlock(mac, appId, block) {
+  let changed = false;
   forget('policies');
   const all = await policies();
   const existing = all.find(
@@ -662,6 +703,7 @@ async function setBlock(mac, appId, block) {
         ...existing,
         enabled: block,
       });
+      changed = true;
     }
   } else if (block) {
     const zs = await zones();
@@ -705,8 +747,10 @@ async function setBlock(mac, appId, block) {
         zone_id: external._id,
       },
     });
+    changed = true;
   }
 
+  const reconnect = changed ? await reconnectSoon(mac) : 'unchanged';
   forget('policies');
   const after = await policies();
   const mine = after.find(
@@ -719,6 +763,7 @@ async function setBlock(mac, appId, block) {
   const others = otherRulesFor(after, mac, net, appId);
   return {
     blocked: !!(mine && mine.enabled),
+    reconnect,
     // an earlier hand-made ALLOW for the same app wins over our block
     overriddenBy: block ? others.filter((o) => o.action === 'allow' && o.index < (mine?.index ?? Infinity)) : [],
   };
@@ -726,6 +771,7 @@ async function setBlock(mac, appId, block) {
 
 /** Block / unblock all internet traffic for one device (device → External, any). */
 async function setDeviceBlock(mac, block) {
+  let changed = false;
   forget('policies');
   const all = await policies();
   const existing = all.find(
@@ -738,6 +784,7 @@ async function setDeviceBlock(mac, block) {
         ...existing,
         enabled: block,
       });
+      changed = true;
     }
   } else if (block) {
     const zs = await zones();
@@ -778,12 +825,14 @@ async function setDeviceBlock(mac, block) {
         zone_id: external._id,
       },
     });
+    changed = true;
   }
 
+  const reconnect = changed ? await reconnectSoon(mac) : 'unchanged';
   forget('policies');
   const after = await policies();
   const mine = after.find((p) => isHaviewDevicePolicy(p) && String(p.source.client_macs[0]).toLowerCase() === mac);
-  return { blocked: !!(mine && mine.enabled) };
+  return { blocked: !!(mine && mine.enabled), reconnect };
 }
 
 /* ---------- HTTP handler ---------- */

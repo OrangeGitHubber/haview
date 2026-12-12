@@ -17,6 +17,7 @@ import {
   fmtSeenAt,
   fmtStamp,
   fmtRate,
+  reconnectNote,
   setBlock,
   setDeviceBlock,
   unlock,
@@ -368,7 +369,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
         });
       } else {
         showToast({
-          message: `${cell.app} ${r.blocked ? 'blocked' : 'unblocked'} for ${cell.device}.`,
+          message: `${cell.app} ${r.blocked ? 'blocked' : 'unblocked'} for ${cell.device}.${reconnectNote(r.reconnect)}`,
           actionLabel: 'Undo',
           onAction: () => guarded(() => setBlock(cell.mac, cell.appId, !r.blocked).then(load)),
           duration: 8000,
@@ -389,7 +390,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
       const r = await setDeviceBlock(dev.mac, block);
       setOpenDev(null);
       showToast({
-        message: r.blocked ? `All internet blocked for ${dev.name}.` : `Internet unblocked for ${dev.name}.`,
+        message: (r.blocked ? `All internet blocked for ${dev.name}.` : `Internet unblocked for ${dev.name}.`) + reconnectNote(r.reconnect),
         actionLabel: 'Undo',
         onAction: () => guarded(() => setDeviceBlock(dev.mac, !r.blocked).then(load)),
         duration: 8000,

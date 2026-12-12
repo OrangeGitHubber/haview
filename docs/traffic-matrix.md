@@ -35,6 +35,14 @@ for that device** with a UniFi firewall policy.
   also need the same-origin `X-Haview: 1` header (CSRF guard).
 - If an earlier hand-made **ALLOW** rule matches the same app (for example
   "Allow Spotify on KIDS"), UniFi applies it first; the tile warns about this.
+- After every block, unblock or undo that changes a rule, haview **reconnects
+  the device's Wi-Fi** (about 4 s later, so the gateway has the new rule
+  first). Otherwise connections that were already open can keep going for a few
+  minutes. The device drops off Wi-Fi for a few seconds; changes in quick
+  succession give one reconnect. Wired devices can't be reconnected this way
+  (the message says so), content an app already loaded stays visible, and a
+  phone can still use mobile data. Rules switched in the UniFi app itself don't
+  trigger this.
 - Phones with a *rotating* private Wi-Fi address get a new MAC and escape the
   block. Set the phone's Private Wi-Fi Address to **Fixed**.
 

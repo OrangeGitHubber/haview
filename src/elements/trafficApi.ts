@@ -183,14 +183,25 @@ async function postChange(url: string, body: unknown): Promise<Response> {
   return r;
 }
 
+/** what happens to the device's connection after a change (see reconnectSoon in server/unifi.mjs) */
+export type Reconnect = 'wifi' | 'wired' | 'offline' | 'unknown' | 'unchanged';
+
+/** sentence to add to the "blocked / unblocked" message, with a leading space */
+export function reconnectNote(r: Reconnect | undefined): string {
+  if (r === 'wifi') return ' Reconnecting its Wi-Fi…';
+  if (r === 'wired') return " It's wired, so it can't be reconnected from here; open connections may take a few minutes to follow.";
+  if (r === 'unknown') return " Couldn't reconnect it; open connections may take a few minutes to follow.";
+  return '';
+}
+
 export async function setBlock(
   mac: string,
   appId: number,
   block: boolean,
-): Promise<{ blocked: boolean; overriddenBy: OtherRule[] }> {
+): Promise<{ blocked: boolean; overriddenBy: OtherRule[]; reconnect?: Reconnect }> {
   const r = await postChange('/unifi/block', { mac, appId, block });
   if (!r.ok) throw new Error(await readError(r));
-  return (await r.json()) as { blocked: boolean; overriddenBy: OtherRule[] };
+  return (await r.json()) as { blocked: boolean; overriddenBy: OtherRule[]; reconnect?: Reconnect };
 }
 
 export function appLabel(a: Pick<TrafficApp, 'id' | 'cat' | 'app' | 'name'>, labels?: Record<string, string>): string {
@@ -220,10 +231,10 @@ export function fmtRate(bytesPerSec: number): string {
   return `${(bits / 1e9).toFixed(1)} Gbit/s`;
 }
 
-export async function setDeviceBlock(mac: string, block: boolean): Promise<{ blocked: boolean }> {
+export async function setDeviceBlock(mac: string, block: boolean): Promise<{ blocked: boolean; reconnect?: Reconnect }> {
   const r = await postChange('/unifi/block-device', { mac, block });
   if (!r.ok) throw new Error(await readError(r));
-  return (await r.json()) as { blocked: boolean };
+  return (await r.json()) as { blocked: boolean; reconnect?: Reconnect };
 }
 
 /** "online", "4 min ago", "3 h ago", "2 d ago" */
