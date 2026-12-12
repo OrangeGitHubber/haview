@@ -61,8 +61,15 @@ export function hoursOf(o: RecentlyAddedOptions): number {
   return Number.isFinite(h) && h >= 1 ? Math.min(h, 24 * 14) : DEFAULT_HOURS;
 }
 
+/** the last list per window, kept across page switches so a page comes back
+    filled in while it refreshes */
+const lastGood = new Map<number, PlexItem[]>();
+
 function useRecent(hours: number): Load {
-  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [load, setLoad] = useState<Load>(() => {
+    const items = lastGood.get(hours);
+    return items ? { state: 'ok', items } : { state: 'loading' };
+  });
   useEffect(() => {
     let stop = false;
     const run = async () => {
@@ -72,7 +79,11 @@ function useRecent(hours: number): Load {
         if (stop) return;
         if (r.status === 503) setLoad({ state: 'off' });
         else if (!r.ok) setLoad({ state: 'error', message: body.error || `HTTP ${r.status}` });
-        else setLoad({ state: 'ok', items: Array.isArray(body.items) ? body.items : [] });
+        else {
+          const items: PlexItem[] = Array.isArray(body.items) ? body.items : [];
+          lastGood.set(hours, items);
+          setLoad({ state: 'ok', items });
+        }
       } catch (e) {
         if (!stop) setLoad({ state: 'error', message: (e as Error).message });
       }
@@ -171,7 +182,8 @@ export default function RecentlyAdded({ element, editing }: ElementProps) {
   if (load.state === 'error') {
     return shell(<p class={styles.note}>Can't reach Plex: {load.message}</p>);
   }
-  if (load.state === 'loading') return editing ? shell(<p class={styles.note}>Loading…</p>) : null;
+  // holds its place while loading, so the cards after it don't jump
+  if (load.state === 'loading') return shell(<p class={styles.note}>Loading…</p>);
 
   const since = now - hours * 3600 * 1000;
   const items = load.items.filter(

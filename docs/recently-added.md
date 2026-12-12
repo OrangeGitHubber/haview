@@ -16,7 +16,7 @@ Without them the widget says how to set it up. The token stays on the server: th
 ## How it works
 
 - `server/plex.mjs`: lists the movie and TV libraries (`/library/sections`), then the newest 60 items of each (`type=1` movies, `type=4` episodes, `sort=addedAt:desc`), cached 2 minutes. `/plex/thumb` only passes Plex artwork paths (`/library/metadata/<n>/thumb|art/<n>`) to Plex's photo transcoder.
-- `src/elements/RecentlyAdded.tsx`: polls every 5 minutes, re-checks the window every minute. Tile sizes: large (2x2: exactly two posters across, each filling the height, the rest scroll sideways), strip (4x1), full-width strip, extra large, full width. A short row switches to small posters with the text beside them (container query on the row height).
+- `src/elements/RecentlyAdded.tsx`: polls every 5 minutes, re-checks the window every minute. The last list is kept in memory, so it shows at once after a page switch; on a first load the card holds its place with "Loading…". Tile sizes: large (2x2: exactly two posters across, each filling the height, the rest scroll sideways), strip (4x1), full-width strip, extra large, full width. A short row switches to small posters with the text beside them (container query on the row height).
 
 ## Getting a Plex token
 

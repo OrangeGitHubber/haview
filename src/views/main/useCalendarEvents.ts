@@ -24,6 +24,26 @@ export interface CalendarState {
 const REFRESH_MS = 5 * 60_000;
 const STALE_MS = 2 * 60_000;
 
+const EMPTY: CalendarState = {
+  events: [],
+  calendars: [],
+  loading: true,
+  error: null,
+  lastFetched: null,
+};
+
+/**
+ * The last answer per set of calendars, kept across page switches so a page
+ * comes back filled in while it refreshes. `day` is the midnight the window
+ * started at: yesterday's answer would be missing the last day.
+ */
+const lastGood = new Map<string, { day: number; state: CalendarState }>();
+
+function kept(key: string): CalendarState {
+  const hit = lastGood.get(key);
+  return hit && hit.day === startOfDay().getTime() ? hit.state : EMPTY;
+}
+
 /** Deterministic per-calendar accent color. */
 export function calendarColor(calendarId: string): string {
   let hash = 0;
@@ -77,14 +97,6 @@ export function useCalendarEvents(
   days = 7,
   only: string[] | null = null,
 ): CalendarState & { refresh: () => void } {
-  const [state, setState] = useState<CalendarState>({
-    events: [],
-    calendars: [],
-    loading: true,
-    error: null,
-    lastFetched: null,
-  });
-  const lastFetchedRef = useRef<number | null>(null);
   const inFlight = useRef(false);
   // stable dep key: array identity changes every render
   const onlyKey = only === null ? '*' : only.join(',');
@@ -93,6 +105,9 @@ export function useCalendarEvents(
   // the fetch window is anchored to midnight in the dashboard's zone, so a
   // change of zone has to refetch (and subscribes this hook to the setting)
   const zoneKey = settings.value.timeZone;
+  const cacheKey = `${days}|${zoneKey}|${onlyKey}`;
+  const [state, setState] = useState<CalendarState>(() => kept(cacheKey));
+  const lastFetchedRef = useRef<number | null>(state.lastFetched);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
@@ -122,13 +137,15 @@ export function useCalendarEvents(
 
       const events = perCalendar.flat().sort((a, b) => a.start.getTime() - b.start.getTime());
       lastFetchedRef.current = Date.now();
-      setState({
+      const next: CalendarState = {
         events,
         calendars,
         loading: false,
         error: null,
         lastFetched: lastFetchedRef.current,
-      });
+      };
+      lastGood.set(cacheKey, { day: start.getTime(), state: next });
+      setState(next);
     } catch (err) {
       const error = err instanceof HaRestError ? err : new HaRestError(0, String(err));
       // keep showing stale events if we have them
@@ -136,7 +153,7 @@ export function useCalendarEvents(
     } finally {
       inFlight.current = false;
     }
-  }, [days, onlyKey, zoneKey]);
+  }, [days, onlyKey, zoneKey, cacheKey]);
 
   useEffect(() => {
     refresh();
