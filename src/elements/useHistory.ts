@@ -21,8 +21,12 @@ interface RawHistoryItem {
 const REFRESH_MS = 5 * 60_000;
 const MAX_POINTS = 240;
 
-/** Numeric state history of one sensor over the last `hours` hours. */
-export function useHistory(entityId: string, hours: number): HistoryState {
+/**
+ * Numeric state history of one sensor over the last `hours` hours.
+ * holdLast: end with the last reading at the current time, so a sensor that
+ * only reports changes (battery temperature / humidity) is drawn up to now.
+ */
+export function useHistory(entityId: string, hours: number, holdLast = false): HistoryState {
   const [state, setState] = useState<HistoryState>({ points: [], loading: true, error: null });
 
   useEffect(() => {
@@ -47,6 +51,10 @@ export function useHistory(entityId: string, hours: number): HistoryState {
         }
         const step = Math.ceil(pts.length / MAX_POINTS);
         const out = step > 1 ? pts.filter((_, i) => i % step === 0) : pts;
+        const last = data[0]?.[data[0].length - 1];
+        // not when it went unavailable: nothing is known since then
+        if (holdLast && pts.length && last?.state.trim() && Number.isFinite(Number(last.state)))
+          out.push({ t: Math.max(Date.now(), pts[pts.length - 1].t), v: pts[pts.length - 1].v });
         if (!disposed) setState({ points: out, loading: false, error: null });
       } catch (err) {
         if (!disposed) {
@@ -67,7 +75,7 @@ export function useHistory(entityId: string, hours: number): HistoryState {
       disposed = true;
       clearInterval(timer);
     };
-  }, [entityId, hours]);
+  }, [entityId, hours, holdLast]);
 
   return state;
 }

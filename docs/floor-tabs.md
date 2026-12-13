@@ -53,6 +53,16 @@ open whenever HA's area/device/entity registries change.
 Areas named like server gear (unRAID, Server Rack, Home Assistant, network) are
 hidden by default and listed under the panels.
 
+## Temperature and humidity history
+
+On room pages and panels, a sensor with device class temperature or humidity
+shows a small line of its last 24 h (`Sparkline`), and a tap opens its full
+graph with a choice of 3 h to 7 d (`GraphPopup`, which reuses the History
+graph card). Holding the card still gives it a nickname. The line runs on to
+now at the last reading (`useHistory(…, holdLast)`), because battery sensors
+only report changes; not when the sensor went unavailable. Cards on normal
+pages are unchanged: this is `options.spark`, set only by `FloorPage`.
+
 ## Options (⚙ on the floor tab, stored in `settings.floorOptions[floor_id]`)
 
 Layout (room cards / panels), show/hide and reorder areas, card types, cards per panel, summary chips on/off, reset.

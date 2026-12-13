@@ -4,6 +4,8 @@ import { useEntity } from '../lib/ha/entities';
 import { callSvc } from '../lib/ha/service';
 import { hasExtraControls } from './lightCaps';
 import { EntityDetailsModal } from './EntityDetailsModal';
+import { GraphPopup } from './GraphPopup';
+import { Sparkline } from './Sparkline';
 import { NameDialog } from './NameDialog';
 import { displayName, haName, nicknameOf } from '../lib/names';
 import { useLongPress } from '../lib/useLongPress';
@@ -234,6 +236,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
   const entity = useEntity(entityId).value;
   const [details, setDetails] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [graph, setGraph] = useState(false);
   // hold a card to give it a nickname (not while the page is being edited)
   const press = useLongPress(entityId && !editing ? () => setNaming(true) : null);
   const [flash, setFlash] = useState(false);
@@ -312,6 +315,14 @@ export default function EntityCard({ element, editing }: ElementProps) {
     domain === 'media_player' ||
     (domain === 'light' && hasExtraControls(entity));
 
+  // options.spark (room pages): a temperature or humidity sensor gets a small
+  // 24 h line, and a tap opens its full graph
+  const sensorDc = entity.attributes.device_class;
+  const spark =
+    element.options?.spark === true &&
+    domain === 'sensor' &&
+    (sensorDc === 'temperature' || sensorDc === 'humidity');
+
   let onTap: (() => void) | null = null;
   if (!unavailable) {
     if (TOGGLE_DOMAINS.has(domain)) {
@@ -337,6 +348,8 @@ export default function EntityCard({ element, editing }: ElementProps) {
         setTimeout(() => setFlash(false), 350);
         callSvc(d, s, undefined, { entity_id: entityId });
       };
+    } else if (spark) {
+      onTap = () => setGraph(true);
     } else if (hasDetails) {
       onTap = () => setDetails(true);
     }
@@ -365,6 +378,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
     unavailable ? styles.cardDead : '',
     flash ? styles.flash : '',
     armed ? styles.armed : '',
+    spark ? styles.sparkCard : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -496,6 +510,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
           )}
         </div>
       </div>
+      {spark && !unavailable && <Sparkline entityId={entityId} />}
       {briPct !== null && (
         <span class={styles.briBar} aria-hidden="true">
           <span style={{ width: `${briPct}%` }} />
@@ -504,6 +519,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
     </div>
     {/* outside the card div: its clicks must not bubble into onTap */}
     {details && <EntityDetailsModal entityId={entityId} onClose={() => setDetails(false)} />}
+    {graph && <GraphPopup entityId={entityId} onClose={() => setGraph(false)} />}
     {naming && <NameDialog entityId={entityId} onClose={() => setNaming(false)} />}
     </>
   );

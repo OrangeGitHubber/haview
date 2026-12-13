@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { useEntity } from '../lib/ha/entities';
 import { useHistory, type HistoryPoint } from './useHistory';
+import { GRAPH_H, GRAPH_W, graphPaths } from './graphPath';
 import { friendlyName } from './EntityCard';
 import { MdiIcon } from '../components/MdiIcon';
 import { domainIconNames } from '../lib/entityIcons';
@@ -22,12 +23,21 @@ export interface GraphOptions {
   icon?: string;
   /** text-size multiplier (percent, 50–200; 100 = default) */
   fontScale?: number;
+  /** draw the last reading on to now (for sensors that only report changes) */
+  holdLast?: boolean;
 }
 
-// viewBox units; stretched to the card (line width stays fixed via
-// vector-effect: non-scaling-stroke)
-const W = 100;
-const H = 36;
+/** the time windows a graph offers (card options and the graph popup) */
+export const GRAPH_WINDOWS: { hours: number; label: string }[] = [
+  { hours: 3, label: '3 h' },
+  { hours: 12, label: '12 h' },
+  { hours: 24, label: '24 h' },
+  { hours: 48, label: '2 d' },
+  { hours: 168, label: '7 d' },
+];
+
+const W = GRAPH_W;
+const H = GRAPH_H;
 
 function fmtVal(v: number): string {
   return Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
@@ -38,7 +48,7 @@ export default function GraphCard({ element }: ElementProps) {
   const entityId = typeof o.entityId === 'string' ? o.entityId : '';
   const hours = typeof o.hours === 'number' ? Math.min(Math.max(o.hours, 1), 168) : 24;
   const entity = useEntity(entityId).value;
-  const { points, loading, error } = useHistory(entityId, hours);
+  const { points, loading, error } = useHistory(entityId, hours, o.holdLast === true);
   const [hover, setHover] = useState<HistoryPoint | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
@@ -67,34 +77,7 @@ export default function GraphCard({ element }: ElementProps) {
       ? points[points.length - 1].v
       : null;
 
-  let min = 0;
-  let max = 0;
-  let avg = 0;
-  let linePath = '';
-  let areaPath = '';
-  let xOf: (t: number) => number = () => 0;
-  if (points.length >= 2) {
-    min = Infinity;
-    max = -Infinity;
-    let sum = 0;
-    for (const p of points) {
-      if (p.v < min) min = p.v;
-      if (p.v > max) max = p.v;
-      sum += p.v;
-    }
-    avg = sum / points.length;
-    const t0 = points[0].t;
-    const span = Math.max(points[points.length - 1].t - t0, 1);
-    const pad = Math.max(max - min, 1e-9) * 0.08;
-    const lo = min - pad;
-    const vspan = max + pad - lo;
-    const y = (v: number) => H - ((v - lo) / vspan) * H;
-    xOf = (t: number) => ((t - t0) / span) * W;
-    linePath = points
-      .map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.t).toFixed(2)} ${y(p.v).toFixed(2)}`)
-      .join(' ');
-    areaPath = `${linePath} L${W} ${H} L0 ${H} Z`;
-  }
+  const g = graphPaths(points);
 
   const onMove = (e: JSX.TargetedPointerEvent<SVGSVGElement>) => {
     if (points.length < 2 || !svgRef.current) return;
@@ -125,15 +108,15 @@ export default function GraphCard({ element }: ElementProps) {
               {unit ? ` ${unit}` : ''}
             </span>
           </div>
-          {points.length >= 2 && (
+          {g && (
             <svg
               class={styles.tileSpark}
               viewBox={`0 0 ${W} ${H}`}
               preserveAspectRatio="none"
               aria-hidden="true"
             >
-              <path d={areaPath} class={styles.graphArea} />
-              <path d={linePath} class={styles.graphLine} />
+              <path d={g.area} class={styles.graphArea} />
+              <path d={g.line} class={styles.graphLine} />
             </svg>
           )}
         </div>
@@ -162,7 +145,7 @@ export default function GraphCard({ element }: ElementProps) {
         )}
       </span>
       <div class={styles.graphPlot}>
-        {points.length < 2 ? (
+        {!g ? (
           <span class={styles.graphEmpty}>
             {loading ? 'Loading history…' : error ? `No history (${error})` : 'Not enough history yet.'}
           </span>
@@ -178,15 +161,15 @@ export default function GraphCard({ element }: ElementProps) {
             <line x1="0" y1={H / 2} x2={W} y2={H / 2} class={styles.graphGrid} />
             <line x1="0" y1="0.5" x2={W} y2="0.5" class={styles.graphGrid} />
             <line x1="0" y1={H - 0.5} x2={W} y2={H - 0.5} class={styles.graphGrid} />
-            <path d={areaPath} class={styles.graphArea} />
-            <path d={linePath} class={styles.graphLine} />
-            {hover && <line x1={xOf(hover.t)} y1="0" x2={xOf(hover.t)} y2={H} class={styles.graphCross} />}
+            <path d={g.area} class={styles.graphArea} />
+            <path d={g.line} class={styles.graphLine} />
+            {hover && <line x1={g.xOf(hover.t)} y1="0" x2={g.xOf(hover.t)} y2={H} class={styles.graphCross} />}
           </svg>
         )}
       </div>
-      {points.length >= 2 && (
+      {g && (
         <span class={styles.graphSummary}>
-          min {fmtVal(min)} · avg {fmtVal(avg)} · max {fmtVal(max)}
+          min {fmtVal(g.min)} · avg {fmtVal(g.avg)} · max {fmtVal(g.max)}
           {unit ? ` ${unit}` : ''}
         </span>
       )}

@@ -172,7 +172,15 @@ function card(pageId: string, id: string) {
     <EntityCard
       pageId={pageId}
       editing={false}
-      element={{ id, type: 'entity', x: 0, y: 0, w: 6, h: 4, options: { entityId: id } }}
+      element={{
+        id,
+        type: 'entity',
+        x: 0,
+        y: 0,
+        w: 6,
+        h: 4,
+        options: { entityId: id, spark: true },
+      }}
     />
   );
 }

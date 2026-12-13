@@ -410,6 +410,8 @@ video {
   -webkit-backdrop-filter: blur(4px);
   display: grid;
   place-items: center;
+  /* a panel wider than the padded area (96vw on a phone) stays centred */
+  justify-content: center;
   padding: 16px;
   animation: modal-fade 0.15s ease;
 }

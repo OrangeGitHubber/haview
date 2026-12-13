@@ -5,16 +5,8 @@ import { EntityChooser } from './EntityChooser';
 import { TextSizeRow } from './TextSizeRow';
 import { DEFAULT_FONT_SCALE } from '../lib/fontSizePresets';
 import type { EditorProps } from './domainOptionsEditor';
-import type { GraphOptions } from './GraphCard';
+import { GRAPH_WINDOWS, type GraphOptions } from './GraphCard';
 import opt from '../components/options.module.css';
-
-const WINDOWS: { hours: number; label: string }[] = [
-  { hours: 3, label: '3 h' },
-  { hours: 12, label: '12 h' },
-  { hours: 24, label: '24 h' },
-  { hours: 48, label: '2 d' },
-  { hours: 168, label: '7 d' },
-];
 
 // common stat-tile icons (the mdi set HA uses)
 const TILE_ICONS = [
@@ -75,7 +67,7 @@ export default function GraphOptionsEditor({ pageId, element, onClose }: EditorP
         </Field>
         <Field label="Window">
           <div class={opt.seg}>
-            {WINDOWS.map((w) => (
+            {GRAPH_WINDOWS.map((w) => (
               <button
                 key={w.hours}
                 class={`${opt.segBtn}${(o.hours ?? 24) === w.hours ? ` ${opt.segActive}` : ''}`}
