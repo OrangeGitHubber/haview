@@ -53,15 +53,28 @@ open whenever HA's area/device/entity registries change.
 Areas named like server gear (unRAID, Server Rack, Home Assistant, network) are
 hidden by default and listed under the panels.
 
-## Temperature and humidity history
+## Cards on room pages and panels
 
-On room pages and panels, a sensor with device class temperature or humidity
-shows a small line of its last 24 h (`Sparkline`), and a tap opens its full
-graph with a choice of 3 h to 7 d (`GraphPopup`, which reuses the History
-graph card). Holding the card still gives it a nickname. The line runs on to
-now at the last reading (`useHistory(…, holdLast)`), because battery sensors
-only report changes; not when the sensor went unavailable. Cards on normal
-pages are unchanged: this is `options.spark`, set only by `FloorPage`.
+`FloorPage` draws its cards with `options.room`, which gives `EntityCard` a
+richer look (`roomFace.ts`, `roomFace.module.css`). Cards on normal pages are
+unchanged.
+
+- Icon badge in the card's colour: its state (`stateTone`), the kind of sensor
+  (`kindColor`: orange temperature, blue humidity, yellow power and light,
+  green battery), else the accent. Filled and glowing when on.
+- The name leaves out what the heading above says (`options.headings`: device
+  and area name). Display only; the popup and `aria-label` keep the full name,
+  nicknames are never shortened.
+- Numbers are big; on/off things show a small switch and the state in words;
+  moments (events, last seen) read "3 h ago"; a playing player shows its cover.
+- Numeric sensors in `GRAPHED` (temperature, humidity, power, light level…)
+  show their last 24 h (`Sparkline`); a tap opens `GraphPopup` with low,
+  average and high and a choice of 3 h to 7 d. `GRAPHED` also holds the least
+  range the line's height stands for, so small wobbles stay small.
+- The line runs on to now at the last reading (`useHistory(…, holdLast)`),
+  because battery sensors only report changes; not when the sensor went
+  unavailable. Low, high and average come from every reading, not the thinned
+  out points. Holding a card still gives it a nickname.
 
 ## Options (⚙ on the floor tab, stored in `settings.floorOptions[floor_id]`)
 

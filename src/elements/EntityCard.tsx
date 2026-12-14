@@ -14,7 +14,11 @@ import { MdiIcon } from '../components/MdiIcon';
 import { domainIconNames } from '../lib/entityIcons';
 import { fontScaleOf } from '../lib/fontSizePresets';
 import type { ElementProps } from '../grid/elements';
+import { isLightSwitch } from '../lib/lightish';
+import { useArtwork } from './MediaCard';
+import { historySpan, kindColor, momentText, namedIcon, reading, roomName } from './roomFace';
 import styles from './elements.module.css';
+import face from './roomFace.module.css';
 
 /** Card glyphs (24x24 Material paths). */
 const GLYPHS: Record<string, string> = {
@@ -259,7 +263,22 @@ export default function EntityCard({ element, editing }: ElementProps) {
     string
   >;
 
-  const titleRef = useFitTitle<HTMLSpanElement>(entity ? friendlyName(entity) : '');
+  // options.room (room pages and panels): the card's richer look, with a name
+  // shortened by options.headings (what is already written above the card)
+  const room = element.options?.room === true;
+  const headings = element.options?.headings;
+  const shownName = !entity
+    ? ''
+    : room
+      ? roomName(entity, Array.isArray(headings) ? (headings as string[]) : [])
+      : friendlyName(entity);
+  const playing =
+    room &&
+    entityId.startsWith('media_player.') &&
+    (entity?.state === 'playing' || entity?.state === 'paused');
+  const art = useArtwork(playing ? entity : undefined);
+
+  const titleRef = useFitTitle<HTMLSpanElement>(shownName);
 
   if (!entityId || !entity) {
     return (
@@ -315,13 +334,8 @@ export default function EntityCard({ element, editing }: ElementProps) {
     domain === 'media_player' ||
     (domain === 'light' && hasExtraControls(entity));
 
-  // options.spark (room pages): a temperature or humidity sensor gets a small
-  // 24 h line, and a tap opens its full graph
-  const sensorDc = entity.attributes.device_class;
-  const spark =
-    element.options?.spark === true &&
-    domain === 'sensor' &&
-    (sensorDc === 'temperature' || sensorDc === 'humidity');
+  // room pages: a numeric sensor gets a 24 h line, and a tap opens its graph
+  const span = room ? historySpan(entity) : null;
 
   let onTap: (() => void) | null = null;
   if (!unavailable) {
@@ -348,7 +362,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
         setTimeout(() => setFlash(false), 350);
         callSvc(d, s, undefined, { entity_id: entityId });
       };
-    } else if (spark) {
+    } else if (span !== null) {
       onTap = () => setGraph(true);
     } else if (hasDetails) {
       onTap = () => setDetails(true);
@@ -378,7 +392,6 @@ export default function EntityCard({ element, editing }: ElementProps) {
     unavailable ? styles.cardDead : '',
     flash ? styles.flash : '',
     armed ? styles.armed : '',
-    spark ? styles.sparkCard : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -432,6 +445,146 @@ export default function EntityCard({ element, editing }: ElementProps) {
         typeof unit === 'string' && unit ? ` ${unit}` : ''
       }`;
     }
+  }
+
+  const popups = (
+    <>
+      {details && <EntityDetailsModal entityId={entityId} onClose={() => setDetails(false)} />}
+      {graph && <GraphPopup entityId={entityId} onClose={() => setGraph(false)} />}
+      {naming && <NameDialog entityId={entityId} onClose={() => setNaming(false)} />}
+    </>
+  );
+
+  if (room) {
+    const big = reading(entity);
+    const toggles = TOGGLE_DOMAINS.has(domain);
+    const on = tone !== null && tone !== 'off';
+    // a switch that is really a lamp gets a bulb
+    const icons =
+      isLightSwitch(entity) && !haIcon.length
+        ? [isOn ? 'mdi:lightbulb-on' : 'mdi:lightbulb', ...iconNames]
+        : [...haIcon, ...defaultIconNames(domain, entity), ...namedIcon(entity), ...iconNames];
+    const words =
+      domain === 'climate' || (domain === 'media_player' && subText)
+        ? domain === 'climate'
+          ? subText
+          : mainText
+        : big
+          ? null
+          : ACTIVATE[domain]
+            ? 'Tap to run'
+            : (momentText(entity) ?? stateText(entity));
+    const kind = unavailable ? 'var(--text-dim)' : (toneColor ?? kindColor(entity));
+    return (
+      <>
+        <div
+          class={[
+            styles.card,
+            face.face,
+            on ? face.on : '',
+            art ? face.hasArt : '',
+            onTap ? styles.tappable : '',
+            unavailable ? styles.cardDead : '',
+            flash ? styles.flash : '',
+            armed ? styles.armed : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={{ ...cardScale, ...(kind ? { '--tone': kind } : {}) }}
+          data-tone={tone ?? undefined}
+          onClick={onTap ?? undefined}
+          role={onTap ? 'button' : undefined}
+          aria-label={name}
+          {...press}
+        >
+          {art && (
+            <span
+              class={face.art}
+              style={{ backgroundImage: `url(${JSON.stringify(art)})` }}
+              aria-hidden="true"
+            />
+          )}
+          {span !== null && !unavailable && <Sparkline entityId={entityId} minSpan={span} />}
+          <div class={face.top}>
+            <span class={face.badge}>
+              <MdiIcon names={icons} fallbackPath={fallbackPath} />
+            </span>
+            {big && (
+              <span class={face.value}>
+                {big.value}
+                {big.unit && (
+                  <span class={face.unit}> {big.unit}</span>
+                )}
+              </span>
+            )}
+            {domain === 'light' && hasDetails && !unavailable && (
+              <button
+                class={face.btn}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDetails(true);
+                }}
+                aria-label={`More controls: ${name}`}
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d={CHEVRON} fill="currentColor" />
+                </svg>
+              </button>
+            )}
+            {domain === 'media_player' && !unavailable && (
+              <button
+                class={face.btn}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  callSvc('media_player', 'media_play_pause', undefined, { entity_id: entityId });
+                }}
+                aria-label={`Play/pause: ${name}`}
+              >
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d={
+                      entity.state === 'playing'
+                        ? 'M6 19h4V5H6v14zm8-14v14h4V5h-4z'
+                        : 'M8 5v14l11-7z'
+                    }
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+            )}
+            {toggles && !(domain === 'light' && hasDetails) && !unavailable && (
+              <span class={face.toggle} aria-hidden="true" />
+            )}
+          </div>
+          <div class={face.text}>
+            <span ref={titleRef} class={face.name}>
+              {shownName}
+              {renamed && (
+                <span class={styles.renamed} title={`Home Assistant: ${haName(entity, entityId)}`}>
+                  {' '}✎
+                </span>
+              )}
+            </span>
+            {armed ? (
+              <span class={styles.armAsk}>Tap again to {domain === 'lock' ? 'unlock' : 'open'}</span>
+            ) : (
+              words && (
+                <span class={face.words}>
+                  {words === shownName ? 'Detected' : words}
+                  {toggles && isOn && mainText ? ` · ${mainText}` : ''}
+                </span>
+              )
+            )}
+          </div>
+          {briPct !== null && (
+            <span class={styles.briBar} aria-hidden="true">
+              <span style={{ width: `${briPct}%` }} />
+            </span>
+          )}
+        </div>
+        {popups}
+      </>
+    );
   }
 
   return (
@@ -510,7 +663,6 @@ export default function EntityCard({ element, editing }: ElementProps) {
           )}
         </div>
       </div>
-      {spark && !unavailable && <Sparkline entityId={entityId} />}
       {briPct !== null && (
         <span class={styles.briBar} aria-hidden="true">
           <span style={{ width: `${briPct}%` }} />
@@ -518,9 +670,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
       )}
     </div>
     {/* outside the card div: its clicks must not bubble into onTap */}
-    {details && <EntityDetailsModal entityId={entityId} onClose={() => setDetails(false)} />}
-    {graph && <GraphPopup entityId={entityId} onClose={() => setGraph(false)} />}
-    {naming && <NameDialog entityId={entityId} onClose={() => setNaming(false)} />}
+    {popups}
     </>
   );
 }

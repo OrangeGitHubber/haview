@@ -17,7 +17,7 @@ const PLAY = 'M8 5v14l11-7z';
 const PAUSE = 'M6 19h4V5H6v14zm8-14v14h4V5h-4z';
 
 /** Album art / screenshot; media entity_picture URLs carry their own token. */
-function useArtwork(entity: HassEntity | undefined): string | null {
+export function useArtwork(entity: HassEntity | undefined): string | null {
   const picture = entity?.attributes.entity_picture as string | undefined;
   const [url, setUrl] = useState<string | null>(null);
 

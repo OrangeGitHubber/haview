@@ -167,7 +167,8 @@ export default function FloorPage({ pageId }: { pageId: string }) {
   );
 }
 
-function card(pageId: string, id: string) {
+/** `headings`: what is written above the card, left out of its name */
+function card(pageId: string, id: string, headings: string[]) {
   return (
     <EntityCard
       pageId={pageId}
@@ -179,7 +180,7 @@ function card(pageId: string, id: string) {
         y: 0,
         w: 6,
         h: 4,
-        options: { entityId: id, spark: true },
+        options: { entityId: id, room: true, headings },
       }}
     />
   );
@@ -297,7 +298,7 @@ function AreaPanel({
         <div class={styles.cards}>
           {cards.map((id) => (
             <div key={id} class={styles.cardCell}>
-              {card('', id)}
+              {card('', id, [area.name])}
             </div>
           ))}
         </div>
@@ -391,11 +392,11 @@ function RoomPage({
     }
   };
 
-  const cell = (id: string) => {
+  const cell = (id: string, heading = '') => {
     const on = shownOnFloor(id, opts, data);
     return (
       <div key={id} class={`${styles.cardCell}${choosing ? ` ${styles.choosing}` : ''}`}>
-        {card(pageId, id)}
+        {card(pageId, id, [heading, area.name])}
         {choosing && (
           <button
             class={`${styles.pick}${on ? ` ${styles.pickOn}` : ''}`}
@@ -476,7 +477,7 @@ function RoomPage({
         </p>
       )}
 
-      {cards.length > 0 && <div class={styles.roomCards}>{cards.map(cell)}</div>}
+      {cards.length > 0 && <div class={styles.roomCards}>{cards.map((id) => cell(id))}</div>}
       {cards.length === 0 && !choosing && (
         <p class={styles.hint}>
           {moreCount > 0 ? 'No controls chosen for this room.' : 'Nothing in this room yet.'}
@@ -491,11 +492,13 @@ function RoomPage({
       {moreOpen && moreCount > 0 && (
         <div class={styles.modalBody}>
           {groups.map((g) => (
-            <section key={g.name} class={styles.group}>
+            <section
+              key={g.name}
+              class={styles.group}
+              style={{ '--n': String(Math.min(g.ids.length, 6)) }}
+            >
               <h3 class={styles.groupTitle}>{g.name}</h3>
-              <div class={styles.groupCards} style={{ '--n': String(Math.min(g.ids.length, 6)) }}>
-                {g.ids.map(cell)}
-              </div>
+              <div class={styles.groupCards}>{g.ids.map((id) => cell(id, g.name))}</div>
             </section>
           ))}
         </div>

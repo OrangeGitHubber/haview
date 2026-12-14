@@ -248,18 +248,6 @@
   opacity: 0.85;
 }
 
-/* room cards are 7rem high: a smaller icon leaves room for a two-line name
-   above the value and its line */
-.sparkCard .glyph {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-
-/* the graph popup of a room page's sensor */
-.popGraph {
-  height: min(20rem, 45vh);
-}
-
 /* ---------- history graph card ---------- */
 
 .graphCard {

@@ -9,8 +9,31 @@ export interface HistoryPoint {
 
 interface HistoryState {
   points: HistoryPoint[];
+  stats?: HistoryStats;
   loading: boolean;
   error: string | null;
+}
+
+/** low, high and average of every reading (the points are thinned out) */
+export interface HistoryStats {
+  low: HistoryPoint;
+  high: HistoryPoint;
+  /** weighted by how long each reading lasted */
+  avg: number;
+}
+
+function statsOf(pts: HistoryPoint[], end: number): HistoryStats | undefined {
+  if (!pts.length) return undefined;
+  let low = pts[0];
+  let high = pts[0];
+  let sum = 0;
+  pts.forEach((p, i) => {
+    if (p.v < low.v) low = p;
+    if (p.v > high.v) high = p;
+    sum += p.v * Math.max((pts[i + 1]?.t ?? end) - p.t, 0);
+  });
+  const span = end - pts[0].t;
+  return { low, high, avg: span > 0 ? sum / span : pts[0].v };
 }
 
 interface RawHistoryItem {
@@ -55,7 +78,8 @@ export function useHistory(entityId: string, hours: number, holdLast = false): H
         // not when it went unavailable: nothing is known since then
         if (holdLast && pts.length && last?.state.trim() && Number.isFinite(Number(last.state)))
           out.push({ t: Math.max(Date.now(), pts[pts.length - 1].t), v: pts[pts.length - 1].v });
-        if (!disposed) setState({ points: out, loading: false, error: null });
+        const stats = statsOf(pts, out[out.length - 1]?.t ?? 0);
+        if (!disposed) setState({ points: out, stats, loading: false, error: null });
       } catch (err) {
         if (!disposed) {
           setState((p) => ({

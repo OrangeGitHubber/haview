@@ -1,0 +1,413 @@
+/* Entity cards on room pages and panels (options.room), and the graph popup
+   they open. --tone is the card's colour: its state (stateTone), the kind of
+   sensor (kindColor), or the look's accent. Everything here is static, so
+   the Pi kiosk pays nothing extra while a room page is open. */
+
+.face {
+  position: relative;
+  isolation: isolate;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  padding: 0.65rem 0.7rem;
+  --c: var(--tone, var(--accent));
+  background:
+    radial-gradient(
+      130% 110% at 0% 0%,
+      color-mix(in srgb, var(--c) 17%, transparent),
+      transparent 72%
+    ),
+    var(--surface-card, var(--surface));
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.badge {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.7rem;
+  color: var(--c, var(--tone, var(--accent)));
+  background: color-mix(in srgb, var(--c, var(--tone, var(--accent))) 20%, transparent);
+}
+
+.badge svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+/* on, open, playing…: a filled badge with a soft glow */
+.on .badge {
+  color: #17130f;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--c) 78%, #fff), var(--c));
+  box-shadow: 0 0.15rem 0.9rem color-mix(in srgb, var(--c) 45%, transparent);
+}
+
+.face[data-tone='alert'] .badge {
+  color: #fff;
+}
+
+.face[data-tone='off'] .badge {
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--text-dim) 14%, transparent);
+}
+
+.value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.unit {
+  font-size: 0.6em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-dim);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* without a graph the name sits at the bottom of the card */
+.face:not(:has(> .spark)) .text {
+  margin-top: auto;
+}
+
+.name {
+  font-size: calc(var(--fs-sm) * var(--title-fit, 1));
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--text);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.face:has(> .spark) .name {
+  color: var(--text-dim);
+}
+
+.words {
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.on .words {
+  color: color-mix(in srgb, var(--c) 60%, var(--text));
+  font-weight: 600;
+}
+
+/* a small picture of a switch; the whole card is the button */
+.toggle {
+  flex: 0 0 auto;
+  position: relative;
+  width: 2.1rem;
+  height: 1.2rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-dim) 28%, transparent);
+  transition: background 0.2s ease;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: transform 0.2s ease;
+}
+
+.on .toggle {
+  background: color-mix(in srgb, var(--c) 55%, transparent);
+}
+
+.on .toggle::after {
+  transform: translateX(0.9rem);
+  background: #fff;
+}
+
+.btn {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-dim) 16%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: color-mix(in srgb, var(--c) 30%, transparent);
+}
+
+.btn svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+/* cover art of what is playing, shaded so the text stays readable */
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-position: center;
+  background-size: cover;
+}
+
+.art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.8));
+}
+
+.hasArt .name,
+.hasArt .words {
+  color: #fff;
+}
+
+.hasArt .btn {
+  color: #fff;
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* ---------- history line ---------- */
+
+.spark {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 36%;
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.25), #000 55%);
+  -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.25), #000 55%);
+}
+
+.line {
+  fill: none;
+  stroke: var(--c, var(--tone, var(--accent)));
+  stroke-width: 2.25px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.fillTop {
+  stop-color: var(--c, var(--tone, var(--accent)));
+  stop-opacity: 0.42;
+}
+
+.fillEnd {
+  stop-color: var(--c, var(--tone, var(--accent)));
+  stop-opacity: 0.02;
+}
+
+/* ---------- graph popup ---------- */
+
+.now {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+}
+
+.now .badge {
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 0.9rem;
+}
+
+.now .badge svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.nowValue {
+  font-family: var(--font-display);
+  font-size: 2.3rem;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.nowValue .unit {
+  font-size: 0.5em;
+}
+
+.nowSub {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface-2));
+  min-width: 0;
+}
+
+.statLabel {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statValue {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.graph {
+  display: grid;
+  grid-template: min(16rem, 34vh) 1.4rem / 2.6rem minmax(0, 1fr);
+  padding-top: 0.5rem;
+}
+
+.graphEmpty {
+  display: grid;
+  place-items: center;
+  height: calc(min(16rem, 34vh) + 6.4rem);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.yAxis,
+.xAxis,
+.plot {
+  position: relative;
+}
+
+.yAxis span,
+.xAxis span {
+  position: absolute;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.yAxis span {
+  right: 0.6rem;
+  transform: translateY(-50%);
+}
+
+.xAxis {
+  grid-column: 2;
+}
+
+.xAxis span {
+  top: 0.4rem;
+  transform: translateX(-50%);
+}
+
+.plot {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gridLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid color-mix(in srgb, var(--text-dim) 18%, transparent);
+}
+
+.cross {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--text-dim);
+}
+
+.dot {
+  position: absolute;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin: -0.35rem 0 0 -0.35rem;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--tone) 30%, transparent);
+  pointer-events: none;
+}
+
+.tip {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  padding: 0.3rem 0.6rem;
+  transform: translate(-50%, calc(-100% - 0.8rem));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 40%, var(--bg));
+  box-shadow: var(--shadow);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tip b {
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.tip[data-below] {
+  transform: translate(-50%, 0.8rem);
+}

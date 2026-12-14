@@ -23,8 +23,6 @@ export interface GraphOptions {
   icon?: string;
   /** text-size multiplier (percent, 50–200; 100 = default) */
   fontScale?: number;
-  /** draw the last reading on to now (for sensors that only report changes) */
-  holdLast?: boolean;
 }
 
 /** the time windows a graph offers (card options and the graph popup) */
@@ -48,7 +46,7 @@ export default function GraphCard({ element }: ElementProps) {
   const entityId = typeof o.entityId === 'string' ? o.entityId : '';
   const hours = typeof o.hours === 'number' ? Math.min(Math.max(o.hours, 1), 168) : 24;
   const entity = useEntity(entityId).value;
-  const { points, loading, error } = useHistory(entityId, hours, o.holdLast === true);
+  const { points, loading, error } = useHistory(entityId, hours);
   const [hover, setHover] = useState<HistoryPoint | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
