@@ -40,7 +40,11 @@ export interface PageDef {
   icon: string;
   /** 'floor' = a tab built live from a Home Assistant floor (see
       src/lib/ha/floors.ts); it keeps no elements of its own */
-  kind: 'grid' | 'floor';
+  /** 'plugin' = a page drawn by a plugin (src/plugins); it keeps no
+      elements either and exists while the plugin is on */
+  kind: 'grid' | 'floor' | 'plugin';
+  /** plugin id, for kind 'plugin' */
+  pluginId?: string;
   /** HA floor_id, for kind 'floor' */
   floorId?: string;
   /** the HA floor name last synced into `title`, so a rename in HA follows
@@ -89,6 +93,13 @@ export interface FloorOptions {
   areaPhotos?: Record<string, LookPhoto>;
   /** seconds a room keeps showing motion after its sensors clear (default 60) */
   motionHold?: number;
+}
+
+/** One plugin in this profile (src/plugins): on or off, and its options.
+    Options are checked by the plugin itself when it reads them. */
+export interface PluginState {
+  on: boolean;
+  options: Record<string, unknown>;
 }
 
 /** One "show while…" rule (same shape as the alert ribbon's AlertItem). */
@@ -351,6 +362,8 @@ export interface AppSettings {
   /** build a nav tab per Home Assistant floor (kind 'floor' pages) */
   floorTabs: boolean;
   floorOptions: Record<string, FloorOptions>;
+  /** optional plugins by id; one that isn't listed is off */
+  plugins: Record<string, PluginState>;
   weather: { entityId: string | null };
   presence: { personIds: string[] | null };
   calendars: { selected: string[] | null };
@@ -446,6 +459,7 @@ function defaults(): AppSettings {
     packageEntity: 'input_boolean.package_at_front_door',
     floorTabs: false,
     floorOptions: {},
+    plugins: {},
     weather: { entityId: null },
     presence: { personIds: null },
     calendars: { selected: null },
@@ -562,6 +576,25 @@ function normalizeFloorOptions(raw: unknown): Record<string, FloorOptions> {
   return out;
 }
 
+const pluginPageId = (pluginId: string) => `plugin-${pluginId}`;
+
+function normalizePlugins(raw: unknown): Record<string, PluginState> {
+  const out: Record<string, PluginState> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^[a-z][a-z0-9-]*$/.test(id) || !v || typeof v !== 'object') continue;
+    const p = v as Record<string, unknown>;
+    out[id] = {
+      on: p.on === true,
+      options:
+        p.options && typeof p.options === 'object' && !Array.isArray(p.options)
+          ? (p.options as Record<string, unknown>)
+          : {},
+    };
+  }
+  return out;
+}
+
 function normalizePages(raw: unknown): PageDef[] {
   const out: PageDef[] = [];
   const seen = new Set<string>();
@@ -575,14 +608,18 @@ function normalizePages(raw: unknown): PageDef[] {
       while (seen.has(id)) id = newId('p');
       seen.add(id);
       const floor = pg.kind === 'floor' && typeof pg.floorId === 'string' && pg.floorId;
+      // told by its id, so the page survives a save by a screen still running
+      // an older haview (which turns unknown kinds into empty grid pages)
+      const plugin = /^plugin-([a-z][a-z0-9-]*)$/.exec(id)?.[1];
       out.push({
         id,
         title: typeof pg.title === 'string' && pg.title.trim() ? pg.title : 'Page',
         icon: typeof pg.icon === 'string' && pg.icon ? pg.icon : 'home',
-        kind: floor ? 'floor' : 'grid',
+        kind: floor ? 'floor' : plugin ? 'plugin' : 'grid',
+        ...(plugin ? { pluginId: plugin } : {}),
         ...(floor ? { floorId: pg.floorId as string } : {}),
         ...(floor && typeof pg.floorName === 'string' ? { floorName: pg.floorName } : {}),
-        elements: floor ? [] : normalizeElements(pg.elements),
+        elements: floor || plugin ? [] : normalizeElements(pg.elements),
         ...(typeof pg.background === 'string' && pg.background
           ? { background: pg.background }
           : {}),
@@ -591,7 +628,7 @@ function normalizePages(raw: unknown): PageDef[] {
           : {}),
         ...(typeof pg.showTitles === 'boolean' ? { showTitles: pg.showTitles } : {}),
         ...(typeof pg.fitHeight === 'boolean' ? { fitHeight: pg.fitHeight } : {}),
-        ...(pg.layout === 'tiles' && !floor ? { layout: 'tiles' as const } : {}),
+        ...(pg.layout === 'tiles' && !floor && !plugin ? { layout: 'tiles' as const } : {}),
         ...(typeof pg.hidden === 'boolean' ? { hidden: pg.hidden } : {}),
       });
     }
@@ -749,6 +786,7 @@ function normalize(raw: unknown): AppSettings {
     ),
     floorTabs: r.floorTabs === true,
     floorOptions: normalizeFloorOptions(r.floorOptions),
+    plugins: normalizePlugins(r.plugins),
     weather: {
       entityId:
         r.weather && typeof (r.weather as { entityId?: unknown }).entityId === 'string'
@@ -975,6 +1013,33 @@ export function updateFloorOptions(floorId: string, patch: Partial<FloorOptions>
   updateSettings({ floorOptions: { ...all, [floorId]: next } });
 }
 
+/* ---------- plugins ---------- */
+
+/** Turn a plugin on or off in this profile. On adds its page to the
+    navigation, off takes it away; the plugin's options are kept. */
+export function setPluginOn(pluginId: string, on: boolean, title: string, icon: string): void {
+  const s = settings.peek();
+  const id = pluginPageId(pluginId);
+  let pages = s.pages;
+  if (on && !pages.some((p) => p.id === id))
+    pages = [...pages, { id, title, icon, kind: 'plugin', pluginId, elements: [] }];
+  if (!on) pages = pages.filter((p) => p.id !== id);
+  // never leave a profile without a page
+  if (pages.length === 0) pages = [defaultMainPage()];
+  updateSettings({
+    pages,
+    plugins: { ...s.plugins, [pluginId]: { on, options: s.plugins[pluginId]?.options ?? {} } },
+  });
+}
+
+export function updatePluginOptions(pluginId: string, patch: Record<string, unknown>): void {
+  const s = settings.peek();
+  const cur = s.plugins[pluginId] ?? { on: false, options: {} };
+  updateSettings({
+    plugins: { ...s.plugins, [pluginId]: { ...cur, options: { ...cur.options, ...patch } } },
+  });
+}
+
 /* ---------- elements ---------- */
 
 /** Switch a page between Tiles and Free layout. Turning Tiles on stores each
@@ -1075,7 +1140,7 @@ export function moveElementToPage(fromPageId: string, elementId: string, toPageI
   const from = pages.find((p) => p.id === fromPageId);
   const to = pages.find((p) => p.id === toPageId);
   const el = from?.elements.find((e) => e.id === elementId);
-  if (!from || !to || !el) return;
+  if (!from || !to || !el || to.kind !== 'grid') return;
   const moved: GridElement = { ...el, ...findFreeSlot(to.elements, el.w, el.h) };
   updateSettings({
     pages: pages.map((p) => {

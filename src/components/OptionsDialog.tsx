@@ -204,7 +204,8 @@ function AppearanceSection({
 function PlacementSection({ pageId, element }: { pageId: string; element: GridElement }) {
   const pages = settings.value.pages;
   const here = pages.find((p) => p.id === pageId);
-  const others = pages.filter((p) => p.id !== pageId);
+  // floor tabs and plugin pages hold no cards: one moved there would be lost
+  const others = pages.filter((p) => p.id !== pageId && p.kind === 'grid');
   const [picking, setPicking] = useState(false);
   if (others.length === 0) return null;
 

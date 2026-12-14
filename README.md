@@ -78,6 +78,9 @@ UniFi Network API key, and a few `UNIFI_*` env vars; see
 [docs/traffic-matrix.md](docs/traffic-matrix.md) for step-by-step setup. Without them
 everything else works and the tile just says it isn't set up.
 
+**Optional: plugins.** Settings → Plugins adds pages that show another app, such as the
+services board of an EnvView server; see [docs/plugins.md](docs/plugins.md).
+
 Or build from source on any Docker host:
 
 ```bash

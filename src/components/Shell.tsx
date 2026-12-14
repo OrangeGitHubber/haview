@@ -8,6 +8,7 @@ import { useIdle } from '../lib/useIdle';
 import { useReturnHome } from '../lib/useReturnHome';
 import { useFloorTabsSync } from '../lib/ha/floors';
 import { settingsLoader } from '../views/registry';
+import { pluginPageLoader } from '../plugins/registry';
 import { Nav } from './Nav';
 import { StatusBanner } from './StatusBanner';
 import { AsyncView } from './AsyncView';
@@ -60,7 +61,13 @@ export function Shell() {
     content = (
       <AsyncView
         key={page.id}
-        load={page.kind === 'floor' ? floorPageLoader : gridPageLoader}
+        load={
+          page.kind === 'floor'
+            ? floorPageLoader
+            : page.kind === 'plugin'
+              ? pluginPageLoader(page.pluginId)
+              : gridPageLoader
+        }
         props={{ pageId: page.id }}
       />
     );

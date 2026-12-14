@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'preact/hooks';
+
+export type Status = 'online' | 'offline';
+
+/** one EnvView item, as server/plugins/envview.mjs shapes it */
+export interface Item {
+  id: string;
+  name: string;
+  type: string;
+  url?: string;
+  icon?: string;
+  description?: string;
+  /** id of the item it sits in */
+  parent?: string;
+  statusCheck: boolean;
+  x: number;
+  y: number;
+}
+
+export interface Board {
+  title: string;
+  /** EnvView's own address */
+  url: string;
+  items: Item[];
+  statuses: Record<string, Status>;
+  checkedAt: string | null;
+  /** a new round of checks is running */
+  checking: boolean;
+  /** why this is an old board, when EnvView can't be reached */
+  stale?: string;
+}
+
+export interface Node {
+  item: Item;
+  children: Node[];
+}
+
+/** Items in their groups, each level in reading order of EnvView's layout. */
+export function buildTree(items: Item[]): Node[] {
+  const nodes = new Map(items.map((item) => [item.id, { item, children: [] as Node[] }]));
+  const parentOf = (n: Node) => (n.item.parent ? nodes.get(n.item.parent) : undefined);
+  const inLoop = (n: Node) => {
+    const seen = new Set<Node>();
+    for (let p: Node | undefined = n; p; p = parentOf(p)) {
+      if (seen.has(p)) return true;
+      seen.add(p);
+    }
+    return false;
+  };
+  const roots: Node[] = [];
+  for (const n of nodes.values()) {
+    const p = parentOf(n);
+    // items that contain each other would never be drawn: show them loose
+    if (p && !inLoop(n)) p.children.push(n);
+    else roots.push(n);
+  }
+  const order = (a: Node, b: Node) => a.item.y - b.item.y || a.item.x - b.item.x;
+  for (const n of nodes.values()) n.children.sort(order);
+  return roots.sort(order);
+}
+
+/** the item and everything inside it */
+export function flatten(n: Node): Item[] {
+  return [n.item, ...n.children.flatMap(flatten)];
+}
+
+/** names of the groups an item sits in, outermost first */
+export function pathOf(item: Item, items: Item[]): string[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const path: string[] = [];
+  const seen = new Set([item.id]);
+  for (let p = item.parent; p && !seen.has(p); p = byId.get(p)?.parent) {
+    seen.add(p);
+    const i = byId.get(p);
+    if (i) path.unshift(i.name);
+  }
+  return path;
+}
+
+const POLL_MS = 30_000;
+/** a dead service takes EnvView 5 s to give up on */
+const CHECKING_MS = 6000;
+
+export type BoardState =
+  | { state: 'loading' }
+  | { state: 'setup' }
+  | { state: 'error'; error: string }
+  | { state: 'ok'; board: Board };
+
+// the last board, so coming back to the page shows it at once
+let last: BoardState = { state: 'loading' };
+export const forgetBoard = () => {
+  last = { state: 'loading' };
+};
+
+async function load(): Promise<BoardState> {
+  const r = await fetch('/plugins/envview/board', { cache: 'no-store' });
+  const body = await r.json();
+  if (r.ok) return { state: 'ok', board: body as Board };
+  if (body.setup) return { state: 'setup' };
+  return { state: 'error', error: String(body.error ?? `haview answered ${r.status}`) };
+}
+
+export function useBoard(): BoardState {
+  const [s, setS] = useState<BoardState>(last);
+  useEffect(() => {
+    let alive = true;
+    let timer: number | undefined;
+    const tick = async () => {
+      let next: BoardState;
+      try {
+        next = await load();
+      } catch {
+        // haview itself is unreachable for a moment: keep what is showing
+        next = last.state === 'ok' ? last : { state: 'error', error: "Can't reach haview." };
+      }
+      if (!alive) return;
+      last = next;
+      setS(next);
+      const soon = next.state === 'ok' && next.board.checking;
+      timer = window.setTimeout(tick, soon ? CHECKING_MS : POLL_MS);
+    };
+    void tick();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, []);
+  return s;
+}

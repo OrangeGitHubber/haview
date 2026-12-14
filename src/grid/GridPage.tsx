@@ -427,7 +427,8 @@ export default function GridPage({
             </p>
             <div class={styles.moveList}>
               {settings.value.pages
-                .filter((p) => p.id !== pageId)
+                // floor tabs and plugin pages hold no cards
+                .filter((p) => p.id !== pageId && p.kind === 'grid')
                 .map((p) => (
                   <button
                     key={p.id}

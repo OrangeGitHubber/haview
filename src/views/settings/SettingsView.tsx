@@ -14,9 +14,10 @@ import { EntityTokenInput } from '../../components/EntityTokenInput';
 import { useEntitiesByDomain } from '../../lib/ha/entities';
 import { displayName } from '../../lib/names';
 import styles from './settings.module.css';
+import { PluginSettings } from './PluginSettings';
 import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
 
-type CatId = 'look' | 'background' | 'header' | 'pages' | 'screen' | 'alarms' | 'profiles' | 'system';
+type CatId = 'look' | 'background' | 'header' | 'pages' | 'screen' | 'alarms' | 'plugins' | 'profiles' | 'system';
 
 const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -57,6 +58,9 @@ const ICON: Record<CatId, string> = {
   // bell-alert
   alarms:
     'M21 19v1H3v-1l2-2v-6c0-3.1 2.03-5.83 5-6.71V4a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.29c2.97.88 5 3.61 5 6.71v6l2 2m-7 2a2 2 0 0 1-2 2 2 2 0 0 1-2-2',
+  // puzzle
+  plugins:
+    'M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z',
   profiles:
     'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
   // cog
@@ -71,6 +75,7 @@ const CATEGORIES: { id: CatId; label: string; hint: string }[] = [
   { id: 'pages', label: 'Pages & navigation', hint: 'Dashboard name, sidebar or dock, the pages and their order' },
   { id: 'screen', label: 'Screen', hint: 'Size, time zone, night dimming and screensaver' },
   { id: 'alarms', label: 'Alarms', hint: 'Takes over the screen when something is wrong' },
+  { id: 'plugins', label: 'Plugins', hint: 'Extra pages that show another app. Off until you turn them on, per profile' },
   { id: 'profiles', label: 'Profiles', hint: '' },
   { id: 'system', label: 'System', hint: 'Home Assistant connection, backup, updates, troubleshooting' },
 ];
@@ -626,6 +631,12 @@ export default function SettingsView() {
               />
             </Row>
             {s.packageAlarm && <PackageEntityRow />}
+          </div>
+        )}
+
+        {cat === 'plugins' && (
+          <div class={styles.rows}>
+            <PluginSettings Row={Row} Toggle={Toggle} />
           </div>
         )}
 

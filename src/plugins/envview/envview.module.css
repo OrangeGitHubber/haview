@@ -1,0 +1,334 @@
+/* EnvView plugin page: groups as panels, services as tiles. Nothing moves,
+   so it costs a Raspberry Pi nothing while it is open. */
+
+.page {
+  --tile: 7.5rem;
+  --tile-h: 6.25rem;
+  --icon: 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.page[data-size='s'] {
+  --tile: 5.75rem;
+  --tile-h: 5rem;
+  --icon: 1.8rem;
+}
+
+.page[data-size='l'] {
+  --tile: 10rem;
+  --tile-h: 8.5rem;
+  --icon: 3.6rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.8rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+}
+
+.sum {
+  color: var(--green);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.sum[data-bad],
+.count[data-bad] {
+  color: var(--red);
+}
+
+.when {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.edit {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  text-decoration: none;
+}
+
+.edit:hover {
+  color: var(--accent);
+}
+
+.stale {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--yellow) 45%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--yellow) 12%, var(--surface));
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--red) 13%, var(--surface-card, var(--surface)));
+  font-size: var(--fs-sm);
+}
+
+.offline span {
+  margin-right: 0.25rem;
+  color: var(--red);
+  font-weight: 650;
+}
+
+.offline button {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* groups share a row by how many tiles they hold and wrap when they don't fit */
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.group {
+  flex: var(--n, 2) 1 min(100%, calc(var(--n, 2) * (var(--tile) + 0.5rem) + 1.5rem));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface-card, var(--surface));
+  box-shadow: var(--shadow-card, none);
+  backdrop-filter: var(--card-blur, none);
+  -webkit-backdrop-filter: var(--card-blur, none);
+}
+
+/* a group inside a group: a lighter box, no second blur */
+.group .group {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border-color: var(--border-card, var(--border));
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+button.groupHead,
+a.groupHead {
+  cursor: pointer;
+}
+
+.groupHead .icon {
+  --icon: 1.6rem;
+}
+
+.groupName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-title);
+  font-weight: 650;
+}
+
+a.groupHead:hover .groupName {
+  color: var(--accent);
+}
+
+.count {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr));
+  grid-auto-rows: minmax(var(--tile-h), auto);
+  gap: 0.5rem;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.6rem 0.5rem;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--surface-2-card, var(--surface-2));
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.tile:hover {
+  border-color: var(--accent);
+}
+
+.tile[data-status='offline'] {
+  border-color: color-mix(in srgb, var(--red) 55%, transparent);
+  background: color-mix(in srgb, var(--red) 15%, var(--surface-2-card, var(--surface-2)));
+}
+
+.tile > .dot {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+.name {
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+}
+
+.page[data-size='l'] .name {
+  font-size: var(--fs-sm);
+}
+
+.icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--icon, 2.5rem);
+  height: var(--icon, 2.5rem);
+  border-radius: 0.5rem;
+  color: var(--accent);
+  font-size: calc(var(--icon, 2.5rem) * 0.5);
+  font-weight: 700;
+}
+
+.icon:not(:has(img)) {
+  background: var(--accent-dim);
+}
+
+.icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.dot[data-status='online'] {
+  background: var(--green);
+}
+
+.dot[data-status='offline'] {
+  background: var(--red);
+}
+
+/* ---------- details popup ---------- */
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.1rem;
+}
+
+.detail p {
+  margin: 0;
+}
+
+.detailTop {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.detailType {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.detailStatus {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+
+.detail dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.35rem 0.9rem;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.detail dt {
+  color: var(--text-dim);
+}
+
+.detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.open {
+  align-self: flex-start;
+  padding: 0.55rem 1.2rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent, #1d1206);
+  font-weight: 650;
+  text-decoration: none;
+}
