@@ -10,8 +10,8 @@
  * /campus/api/portal/assignment/listView and /campus/resources/portal/grades).
  * Optional container variables:
  *
- *   CAMPUS_URL          https://campus.fultonschools.org
- *   CAMPUS_DISTRICT     fulton   (the appName in the login page address: …/parents/fulton.jsp)
+ *   CAMPUS_URL          https://campus.example.org
+ *   CAMPUS_DISTRICT     mydistrict   (the appName in the login page address: …/parents/mydistrict.jsp)
  *   CAMPUS_USERNAME     the parent username
  *   CAMPUS_PASSWORD     (or CAMPUS_PASSWORD_FILE)
  *

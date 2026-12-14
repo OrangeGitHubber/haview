@@ -2,7 +2,7 @@
  * Device type → icon for the traffic tile.
  *
  * The type comes from, in order: the user's choice in the tile settings, the
- * device's name ("Ian's iPhone", "Lisa's desktop", "Office Fire TV"…), then
+ * device's name ("Emma's iPhone", "Noah's desktop", "Office Fire TV"…), then
  * UniFi's fingerprint. Names go before the fingerprint because most clients
  * have no fingerprint, and UniFi puts laptops, desktops and even e-readers in
  * one "computer" family.

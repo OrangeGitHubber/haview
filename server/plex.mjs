@@ -12,7 +12,7 @@
  *   GET /plex/thumb?p=<path>    → a poster, resized by Plex (the token never reaches the browser);
  *                                 &ar=wide (16:9 backdrop) or &ar=square (album art)
  *
- * Optional: set PLEX_URL (e.g. http://192.168.200.4:32400) and PLEX_TOKEN (or
+ * Optional: set PLEX_URL (e.g. http://192.168.1.20:32400) and PLEX_TOKEN (or
  * PLEX_TOKEN_FILE) on the container. Without them the widget says how to set
  * it up and nothing else changes.
  */

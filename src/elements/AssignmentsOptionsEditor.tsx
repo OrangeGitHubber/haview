@@ -93,7 +93,7 @@ export default function AssignmentsOptionsEditor({ pageId, element, onClose }: E
           <input
             type="text"
             value={o.students ?? ''}
-            placeholder="Ian, Lisa"
+            placeholder="Emma, Noah"
             onInput={(e) => set({ students: (e.target as HTMLInputElement).value })}
           />
         </WideField>

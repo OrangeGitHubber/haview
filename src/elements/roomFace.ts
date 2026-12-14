@@ -11,8 +11,8 @@ import { displayName, nicknameOf } from '../lib/names';
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The card's name without what its heading already says: in the group "Ian's
- * Bathroom Temp_Hum sensor", "Ian's Bathroom Temp_Hum sensor Humidity" reads
+ * The card's name without what its heading already says: in the group "Emma's
+ * Bathroom Temp_Hum sensor", "Emma's Bathroom Temp_Hum sensor Humidity" reads
  * "Humidity". Only the display is shortened; nicknames are left alone.
  */
 export function roomName(entity: HassEntity, headings: string[]): string {
