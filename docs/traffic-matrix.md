@@ -18,11 +18,33 @@ for that device** with a UniFi firewall policy.
 - The **24 h ↓** column is each device's total download over the last 24 h,
   all apps, whatever window is selected (refreshed every 5 min); the bar is
   relative to the busiest shown device, which gets a 🏆.
+- The **Other** column is the traffic of every app that has no column of its
+  own, for the selected window, so a row always adds up. It can be hidden in
+  the tile's settings.
+- App cells and **Other** count download plus upload; **24 h ↓** and the
+  traffic flow below count download only.
 - Apps are identified by UniFi's compound DPI id = `category × 65536 + app`
   (the same id UniFi firewall policies use).
 - Cell outlines: **solid red + ⛔** = a haview block is on; **dotted red** =
   a hand-made UniFi rule blocks it; **dashed red** = a hand-made rule blocks
   it only at scheduled times.
+
+## Where did it go: the traffic flow
+
+Click a device's **24 h ↓** number (or its **Other** cell, for the selected
+window) to see its download as strings that fan out from the total to groups
+and then to apps. More strings means more traffic.
+
+- Click a **group** to open it on its own; **←** goes back.
+- Click an **app** for its exact numbers, to move it to another group, or to
+  block it (same rules and PIN as a cell).
+- Small apps are gathered as "N more"; click that to see them.
+
+There are 10 standard groups (Social, Video & music, Games, Calls & messages,
+Apple services, Google & Microsoft, Work & tools, Downloads & VPN, Web &
+encrypted, Unidentified). In the tile's settings, **Traffic groups** lets you
+add, rename, recolour and delete groups and choose their apps. An app is
+always in one group; the groups apply to every device in the tile.
 
 ## Blocking
 

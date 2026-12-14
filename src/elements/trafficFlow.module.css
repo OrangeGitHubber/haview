@@ -1,0 +1,261 @@
+/* ---------- traffic flow: total → groups → apps, as strings ---------- */
+
+.flow {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: min(88vh, 52rem);
+  box-sizing: border-box;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.crumb {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.sub {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.back {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px 6px -8px -8px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.back:hover {
+  background: var(--accent-dim);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  display: grid;
+}
+
+.plot {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+}
+
+.svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+
+.string {
+  fill: none;
+  opacity: var(--o, 0.8);
+  stroke-dasharray: 1;
+  transition: opacity 0.2s;
+  animation: draw 0.9s cubic-bezier(0.4, 0.1, 0.2, 1) var(--delay, 0ms) backwards;
+}
+
+.faded {
+  opacity: 0.1;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.root {
+  fill: var(--text-dim);
+}
+
+/* labels: real text over the drawing, each on its own patch of surface */
+.total,
+.group,
+.app {
+  position: absolute;
+  transform: translateY(-50%);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.total {
+  display: grid;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  pointer-events: none;
+}
+
+.total strong {
+  font-size: 1.35em;
+  font-variant-numeric: tabular-nums;
+}
+
+.total span {
+  color: var(--text-dim);
+}
+
+.group {
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  max-width: 15rem;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--c) 70%, var(--surface));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 16%, var(--surface));
+  cursor: pointer;
+}
+
+.group:hover {
+  background: color-mix(in srgb, var(--c) 30%, var(--surface));
+}
+
+.groupName,
+.appName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.groupName {
+  font-weight: 600;
+}
+
+.app {
+  right: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.appName {
+  flex: 1;
+  min-width: 0;
+}
+
+.more {
+  color: var(--text-dim);
+}
+
+.app:hover,
+.appOn {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.num,
+.pct {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.pct {
+  min-width: 2.6em;
+  text-align: right;
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-height: 44px;
+}
+
+.detail,
+.hint {
+  flex: 1 1 14rem;
+}
+
+.hint {
+  color: var(--text-dim);
+}
+
+.move {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+}
+
+.move select {
+  min-height: 44px;
+  max-width: 14rem;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+
+@media (max-width: 640px) {
+  .flow {
+    padding: 14px;
+  }
+
+  .total,
+  .group,
+  .app {
+    font-size: var(--fs-xs);
+  }
+
+  .group {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    max-width: 6.5rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: var(--radius-sm);
+  }
+
+  .groupName {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .string {
+    animation: none;
+  }
+}

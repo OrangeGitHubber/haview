@@ -159,3 +159,122 @@
   font: inherit;
   font-size: var(--fs-xs);
 }
+
+/* ---------- flow groups ---------- */
+
+.groupList {
+  display: grid;
+  gap: 4px;
+}
+
+.group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.groupHead {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dot {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.groupBody {
+  display: grid;
+  gap: 10px;
+  padding: 4px 12px 12px;
+}
+
+.swatches,
+.chips,
+.groupTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.swatchOn {
+  outline: 2px solid var(--text);
+}
+
+.chip,
+.addChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.chip {
+  padding-right: 4px;
+  background: var(--surface-2);
+}
+
+.chip button {
+  width: 30px;
+  height: 32px;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 1.2em;
+  cursor: pointer;
+}
+
+/* in the catch-all the chips have no × */
+.chip:not(:has(button)) {
+  padding-right: 12px;
+}
+
+.addChip {
+  border-style: dashed;
+  background: none;
+  cursor: pointer;
+}
+
+.addChip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.linkBtn {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}

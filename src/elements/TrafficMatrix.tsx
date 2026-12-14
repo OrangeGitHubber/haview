@@ -29,6 +29,8 @@ import {
   type DeviceSeen,
   type TrafficData,
 } from './trafficApi';
+import { TrafficFlow } from './TrafficFlow';
+import type { FlowApp, TrafficGroup } from './trafficGroups';
 import styles from './trafficMatrix.module.css';
 import { useTile } from '../grid/tileContext';
 import { useElementSize } from '../lib/useElementSize';
@@ -83,6 +85,12 @@ export interface TrafficMatrixOptions {
   lastSeen?: 'off' | 'ago' | 'time';
   /** leave out the "Unidentified" (encrypted) column (default on) */
   hideUnidentified?: boolean;
+  /** "Other" column: everything that has no column of its own (default on) */
+  showOther?: boolean;
+  /** groups of the flow diagram behind the 24 h number; unset = haview's own */
+  groups?: TrafficGroup[];
+  /** apps moved to another group by hand (app id → group id) */
+  appGroups?: Record<string, string>;
   title?: string;
   fontScale?: number;
 }
@@ -94,6 +102,8 @@ interface Cell {
   app: string;
   down: number;
   up: number;
+  /** period the numbers are for, when it isn't the chosen window */
+  period?: string;
 }
 
 const LIVE_MS = 15000;
@@ -135,6 +145,8 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   };
   const [busy, setBusy] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
+  /** device whose flow diagram is open; `day` = last 24 h, else the chosen window */
+  const [flow, setFlow] = useState<{ mac: string; name: string; infra: boolean; day: boolean } | null>(null);
 
   // Tiles layout: show only the app columns that fit the tile's width, so a
   // tile never scrolls sideways. Widths are in em of the table text (device,
@@ -143,7 +155,11 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   const { ref: cardRef, size: cardSize } = useElementSize<HTMLDivElement>();
   const cardEl = (cardRef as { current: HTMLDivElement | null }).current;
   const em = cardEl ? parseFloat(getComputedStyle(cardEl).fontSize) || 16 : 16;
-  const appFit = tile && cardSize.width > 0 ? Math.max(2, Math.floor((cardSize.width - 21 * em) / (5.8 * em))) : 0;
+  const showOther = o.showOther !== false;
+  const appFit =
+    tile && cardSize.width > 0
+      ? Math.max(2, Math.floor((cardSize.width - 21 * em) / (5.8 * em)) - (showOther ? 1 : 0))
+      : 0;
   const [allNames, setAllNames] = useState<NameList | null>(null);
   const [dayData, setDayData] = useState<TrafficData | null>(null);
   const showLive = o.showLive !== false;
@@ -323,6 +339,11 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
       const m = new Map(r.usage.map(([id, d, u]) => [id, [d, u] as [number, number]]));
       return cols.map((id) => m.get(id) ?? ([0, 0] as [number, number]));
     });
+    // what the columns leave out, so a row always adds up
+    const other = rows.map((r) => {
+      const shown = new Set(cols);
+      return r.usage.reduce((s, [id, d, u]) => (shown.has(id) ? s : s + d + u), 0);
+    });
     // heat is scaled per section, so busy servers don't wash out the family rows
     let max = 0;
     let lowerMax = 0;
@@ -340,7 +361,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
     for (const b of data.blocks) blocked.set(`${b.mac}|${b.appId}`, b.enabled);
     const devBlocked = new Set((data.deviceBlocks ?? []).filter((b) => b.enabled).map((b) => b.mac));
 
-    return { rows, colInfo, cells, max, lowerMax, lowerTitle, hasInfra, blocked, devBlocked };
+    return { rows, colInfo, cells, other, max, lowerMax, lowerTitle, hasInfra, blocked, devBlocked };
   }, [
     data,
     allNames,
@@ -404,7 +425,18 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
     }
   };
 
+  const windowLabel = WINDOWS.find((w) => w.seconds === win)?.label ?? '';
   const daySource = win === DAY ? data : dayData;
+  const flowData = flow ? (flow.day ? daySource : data) : null;
+  const flowApps = useMemo<FlowApp[]>(() => {
+    if (!flow || !flowData) return [];
+    const byId = new Map(flowData.apps.map((a) => [a.id, a]));
+    return (flowData.clients.find((c) => c.mac === flow.mac)?.usage ?? []).map(([id, down, up]) => {
+      const a = byId.get(id) ?? { id, cat: Math.floor(id / 65536), app: id % 65536, name: null };
+      const name = a.name ?? allNames?.apps[String(id)] ?? null;
+      return { id, down, up, label: appLabel({ ...a, name }, o.appLabels) };
+    });
+  }, [flow, flowData, allNames, o.appLabels]);
   const dayDown = new Map<string, number>((daySource?.clients ?? []).map((c) => [c.mac, c.down]));
   // the trophy goes to the busiest family device; the second section gets its own bar scale
   let dayMax = 0;
@@ -421,7 +453,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
 
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
   const title = o.title?.trim() || 'Network traffic';
-  const span = 1 + (seenMode ? 1 : 0) + (showLive ? 1 : 0) + (showDay ? 1 : 0) + (view?.colInfo.length ?? 0);
+  const span = 1 + (seenMode ? 1 : 0) + (showLive ? 1 : 0) + (showDay ? 1 : 0) + (showOther ? 1 : 0) + (view?.colInfo.length ?? 0);
 
   return (
     <div class={styles.card} style={cardScale} ref={cardRef} data-tile={tile ?? undefined}>
@@ -477,6 +509,11 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                 {showDay && (
                   <th class={styles.liveHead} title="Total downloaded in the last 24 hours, all apps">
                     24 h ↓
+                  </th>
+                )}
+                {showOther && (
+                  <th class={styles.appHead} title="Everything that has no column of its own">
+                    Other
                   </th>
                 )}
                 {view.colInfo.map((c) => (
@@ -559,8 +596,27 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                       }
                       title={r.mac === dayTop ? 'Most data downloaded in the last 24 h' : undefined}
                     >
-                      {r.mac === dayTop && <Ico d={mdiTrophyOutline} class={styles.trophy} />}
-                      {daySource ? (dayDown.get(r.mac) ? fmtBytes(dayDown.get(r.mac) as number) : '0') : '…'}
+                      <button
+                        class={styles.dayBtn}
+                        disabled={editing || !dayDown.get(r.mac)}
+                        onClick={() => setFlow({ mac: r.mac, name: r.name, infra: r.infra, day: true })}
+                        aria-label={`${r.name}: ${fmtBytes(dayDown.get(r.mac) ?? 0)} in 24 hours. Show what it was`}
+                      >
+                        {r.mac === dayTop && <Ico d={mdiTrophyOutline} class={styles.trophy} />}
+                        {daySource ? (dayDown.get(r.mac) ? fmtBytes(dayDown.get(r.mac) as number) : '0') : '…'}
+                      </button>
+                    </td>
+                  )}
+                  {showOther && (
+                    <td class={`${styles.cell}${view.other[ri] > 0 ? '' : ` ${styles.zero}`}`}>
+                      <button
+                        class={styles.cellBtn}
+                        disabled={editing || view.other[ri] === 0}
+                        onClick={() => setFlow({ mac: r.mac, name: r.name, infra: r.infra, day: false })}
+                        aria-label={`Other traffic on ${r.name}: ${fmtBytes(view.other[ri])}. Show what it was`}
+                      >
+                        {view.other[ri] > 0 ? fmtBytes(view.other[ri]) : '–'}
+                      </button>
                     </td>
                   )}
                   {view.colInfo.map((c, ci) => {
@@ -635,10 +691,36 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
         />
       )}
 
+      {flow && (
+        <TrafficFlow
+          device={flow.name}
+          windowLabel={flow.day ? '24 h' : windowLabel}
+          apps={flowApps}
+          options={o}
+          canBlock={(id) => !!data?.canBlock && !flow.infra && id !== UNIDENTIFIED_APP}
+          onMove={(id, group) =>
+            updateElementOptions(pageId, element.id, { appGroups: { ...(o.appGroups ?? {}), [String(id)]: group } })
+          }
+          onBlock={(a) => {
+            setFlow(null);
+            setOpen({
+              mac: flow.mac,
+              device: flow.name,
+              appId: a.id,
+              app: a.label,
+              down: a.down,
+              up: a.up,
+              period: flow.day ? '24 h' : windowLabel,
+            });
+          }}
+          onClose={() => setFlow(null)}
+        />
+      )}
+
       {open && data && (
         <CellDialog
           cell={open}
-          windowLabel={WINDOWS.find((w) => w.seconds === win)?.label ?? ''}
+          windowLabel={open.period ?? windowLabel}
           blocked={data.blocks.some((b) => b.mac === open.mac && b.appId === open.appId && b.enabled)}
           others={data.otherRules[`${open.mac}|${open.appId}`] ?? []}
           canBlock={data.canBlock}

@@ -17,6 +17,7 @@ import {
   type TrafficData,
 } from './trafficApi';
 import { DEVICE_TYPES, deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
+import { TrafficGroupsEditor } from './TrafficGroupsEditor';
 import opt from '../components/options.module.css';
 import styles from './trafficMatrixOptions.module.css';
 
@@ -170,6 +171,22 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             <button
               class={`${opt.segBtn}${o.showDay === false ? ` ${opt.segActive}` : ''}`}
               onClick={() => set({ showDay: false })}
+            >
+              Hide
+            </button>
+          </div>
+        </Field>
+        <Field label="“Other” column">
+          <div class={opt.seg}>
+            <button
+              class={`${opt.segBtn}${o.showOther !== false ? ` ${opt.segActive}` : ''}`}
+              onClick={() => set({ showOther: true })}
+            >
+              Show
+            </button>
+            <button
+              class={`${opt.segBtn}${o.showOther === false ? ` ${opt.segActive}` : ''}`}
+              onClick={() => set({ showOther: false })}
             >
               Hide
             </button>
@@ -404,6 +421,12 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
                 </div>
               ))}
           </div>
+        </Section>
+      )}
+
+      {week && (
+        <Section title="Traffic groups">
+          <TrafficGroupsEditor options={o} apps={appRows} appLabels={o.appLabels} onChange={set} />
         </Section>
       )}
     </OptionsDialog>
