@@ -33,11 +33,11 @@ export default function EnvViewSettings({ Row, Toggle }: SettingsKit) {
       <h2 class={styles.subhead}>EnvView page (this profile)</h2>
       <Row
         label="Tapping a service"
-        hint="Pick Show details on a wall screen: a site opened there has no way back. Holding always shows the details"
+        hint="Open it also adds links to EnvView itself. A full-screen browser (wall screen) always shows details, because a site opened there can't be closed"
       >
         {choice('tap', [
-          ['open', 'Open it'],
           ['details', 'Show details'],
+          ['open', 'Open it'],
         ])}
       </Row>
       <Row label="Tile size">

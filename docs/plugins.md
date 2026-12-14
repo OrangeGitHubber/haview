@@ -19,7 +19,7 @@ The connection is shared by all screens and kept on the haview server, in
 
 | Option | What it does |
 | --- | --- |
-| Tapping a service | Open it in a new tab, or show its details. Use details on a wall screen, where a site that opens has no way back. Holding always shows the details |
+| Tapping a service | Show its details (default), or open it in a new tab. A full-screen browser (a kiosk) always shows details and has no links, because a site opened there can't be closed. Holding always shows the details |
 | Tile size | Small, medium or large |
 | List what is offline | A red line at the top of the page, only while something is offline |
 

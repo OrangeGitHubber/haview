@@ -8,7 +8,7 @@ import { Modal } from '../../components/Modal';
 import { Spinner } from '../../components/Spinner';
 import opt from '../../components/options.module.css';
 import { buildTree, flatten, pathOf, useBoard, type Board, type Item, type Node } from './board';
-import { envviewOptions } from './options';
+import { envviewOptions, linksTrap } from './options';
 import styles from './envview.module.css';
 
 /** 'unknown' = its check hasn't come in yet; null = EnvView doesn't check it */
@@ -33,6 +33,7 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
   const s = useBoard();
   const [detail, setDetail] = useState<string | null>(null);
   const o = envviewOptions();
+  const tap = linksTrap() ? 'details' : o.tap;
 
   if (s.state === 'loading')
     return (
@@ -62,7 +63,7 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
   const page = st.pages.find((p) => p.id === pageId);
   const headed =
     st.pageHeader === 'all' || (st.pageHeader === 'main' && st.pages[0]?.id === pageId);
-  const ctx: Ctx = { board, tap: o.tap, onDetail: setDetail };
+  const ctx: Ctx = { board, tap, onDetail: setDetail };
 
   return (
     <div class={styles.page} data-size={o.size}>
@@ -80,7 +81,7 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
             checked {fmtTime(new Date(board.checkedAt), { hour: 'numeric', minute: '2-digit' })}
           </span>
         )}
-        {o.tap === 'open' && (
+        {tap === 'open' && (
           <a class={styles.edit} href={board.url} target="_blank" rel="noopener noreferrer">
             Edit in EnvView ↗
           </a>
@@ -121,7 +122,7 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
         <Details
           item={shown}
           board={board}
-          canOpen={o.tap === 'open'}
+          canOpen={tap === 'open'}
           onClose={() => setDetail(null)}
         />
       )}
