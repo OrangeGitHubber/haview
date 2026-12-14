@@ -70,6 +70,41 @@
   animation: draw 0.9s cubic-bezier(0.4, 0.1, 0.2, 1) var(--delay, 0ms) backwards;
 }
 
+/* sankey look: solid bands, revealed from left to right */
+.bands {
+  animation: reveal 0.9s cubic-bezier(0.4, 0.1, 0.2, 1) backwards;
+}
+
+.band {
+  opacity: 0.5;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.bandOn {
+  opacity: 0.8;
+}
+
+.bandOff {
+  opacity: 0.14;
+}
+
+/* a real mouse only: on touch a hover would stick after a tap */
+@media (hover: hover) {
+  .band:hover {
+    opacity: 0.8;
+  }
+}
+
+@keyframes reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
 .faded {
   opacity: 0.1;
 }
@@ -129,6 +164,10 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--c) 16%, var(--surface));
   cursor: pointer;
+}
+
+.groupBeside {
+  transform: translateY(-50%);
 }
 
 .group:hover {
@@ -255,7 +294,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .string {
+  .string,
+  .bands {
     animation: none;
   }
 }

@@ -38,6 +38,9 @@ and then to apps. More strings means more traffic.
 - Click a **group** to open it on its own; **←** goes back.
 - Click an **app** for its exact numbers, to move it to another group, or to
   block it (same rules and PIN as a cell).
+- **Traffic flow look** in the tile's settings switches between **Strings**
+  (more strings = more traffic) and **Sankey** (solid bands, thicker = more
+  traffic).
 - Small apps are gathered as "N more"; click that to see them.
 
 There are 10 standard groups (Social, Video & music, Games, Calls & messages,

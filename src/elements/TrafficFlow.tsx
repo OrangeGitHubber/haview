@@ -15,15 +15,31 @@ import tm from './trafficMatrix.module.css';
 import styles from './trafficFlow.module.css';
 
 /**
- * Where one device's download went: the total on the left fans out as strings
- * to the app groups, which split again into their apps. Every string runs
- * unbroken from the total to one app, so the number of strings is its share.
+ * Where one device's download went: the total on the left fans out to the app
+ * groups, which split again into their apps. Two looks, same layout:
+ * - strings: every string runs unbroken from the total to one app, so the
+ *   number of strings is its share
+ * - sankey: one solid band per group and per app, its thickness is the share
  */
+export type FlowStyle = 'strings' | 'sankey';
+
+/** a filled band between two vertical edges, `h` px thick at both ends */
+function band(xa: number, ya: number, xb: number, yb: number, h: number): string {
+  const m = (xa + xb) / 2;
+  const t = h / 2;
+  const n = (v: number) => v.toFixed(1);
+  return (
+    `M${n(xa)} ${n(ya - t)}C${n(m)} ${n(ya - t)} ${n(m)} ${n(yb - t)} ${n(xb)} ${n(yb - t)}` +
+    `V${n(yb + t)}C${n(m)} ${n(yb + t)} ${n(m)} ${n(ya + t)} ${n(xa)} ${n(ya + t)}Z`
+  );
+}
+
 export function TrafficFlow({
   device,
   windowLabel,
   apps,
   options,
+  look = 'strings',
   canBlock,
   onMove,
   onBlock,
@@ -33,6 +49,7 @@ export function TrafficFlow({
   windowLabel: string;
   apps: FlowApp[];
   options: GroupOptions;
+  look?: FlowStyle;
   canBlock: (appId: number) => boolean;
   /** put an app in another group (kept in the tile's settings) */
   onMove: (appId: number, groupId: string) => void;
@@ -45,6 +62,7 @@ export function TrafficFlow({
 
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const narrow = size.width > 0 && size.width < 38 * rem;
+  const sankey = look === 'sankey';
   const groups = groupsOf(options);
   const focusGroup = groups.find((g) => g.id === focus) ?? null;
 
@@ -67,11 +85,11 @@ export function TrafficFlow({
   const w = size.width;
   const bar = Math.max(6, 0.5 * rem);
   const x0 = bar;
-  const x1 = w * (narrow ? 0.3 : 0.42);
+  const x1 = w * (narrow ? 0.3 : sankey ? 0.36 : 0.42);
   const x2 = w - (narrow ? 9.8 : 16) * rem;
 
   const strings = useMemo(() => {
-    if (!flow || w <= 0) return [];
+    if (!flow || w <= 0 || sankey) return [];
     const out: { key: string; group: string; app: string; d: string; width: number; o: number; i: number }[] = [];
     let rootAt = flow.rootY - flow.rootH / 2;
     for (const g of flow.groups) {
@@ -125,11 +143,51 @@ export function TrafficFlow({
       rootAt += g.h;
     }
     return out;
-  }, [flow, w, x1, x2, focusGroup?.id, rem]);
+  }, [flow, w, x1, x2, focusGroup?.id, rem, sankey]);
+
+  const bands = useMemo(() => {
+    if (!flow || w <= 0 || !sankey) return [];
+    // `app` empty: the whole group's band. `part`: one app's share inside that
+    // band, only shown while the app is picked
+    const out: { key: string; group: string; app: string; part?: boolean; d: string; title: string }[] = [];
+    let root = flow.rootY - flow.rootH / 2;
+    for (const g of flow.groups) {
+      const id = g.group.id;
+      if (!focusGroup) {
+        out.push({
+          key: id,
+          group: id,
+          app: '',
+          d: band(x0, root + g.h / 2, x1, g.y, g.h),
+          title: `${g.group.name}: ${fmtBytes(g.value)}`,
+        });
+      }
+      let at = 0;
+      for (const n of g.nodes) {
+        const yr = root + at + n.h / 2;
+        const yg = g.y - g.h / 2 + at + n.h / 2;
+        const title = `${n.label}: ${fmtBytes(n.value)}`;
+        if (focusGroup) {
+          out.push({ key: n.key, group: id, app: n.key, d: band(x0, yr, x2, n.y, n.h), title });
+        } else {
+          out.push({ key: `${n.key}-in`, group: id, app: n.key, part: true, d: band(x0, yr, x1, yg, n.h), title });
+          out.push({ key: n.key, group: id, app: n.key, d: band(x1 + bar, yg, x2, n.y, n.h), title });
+        }
+        at += n.h;
+      }
+      root += g.h;
+    }
+    return out;
+  }, [flow, w, x1, x2, bar, focusGroup?.id, sankey]);
 
   const open = (g: string | null) => {
     setFocus(g);
     setPick(null);
+  };
+
+  const colorOf = (id: string) => {
+    const g = groups.find((x) => x.id === id);
+    return g ? groupColor(g) : undefined;
   };
 
   return (
@@ -170,6 +228,41 @@ export function TrafficFlow({
                       </linearGradient>
                     ))}
                   </defs>
+                  {sankey && (
+                    <g class={styles.bands}>
+                      {bands
+                        .filter((b) => !b.part || (pick !== null && b.app === String(pick)))
+                        .map((b) => (
+                          <path
+                            key={b.key}
+                            d={b.d}
+                            class={`${styles.band}${
+                              pick === null ? '' : b.app === String(pick) ? ` ${styles.bandOn}` : ` ${styles.bandOff}`
+                            }`}
+                            fill={b.app && !b.part && !focusGroup ? colorOf(b.group) : `url(#tmf-${b.group})`}
+                            onClick={() => {
+                              const id = Number(b.app);
+                              if (b.app && Number.isFinite(id)) setPick(id === pick ? null : id);
+                              else open(b.group);
+                            }}
+                          >
+                            <title>{b.title}</title>
+                          </path>
+                        ))}
+                      {!focusGroup &&
+                        flow.groups.map((g) => (
+                          <rect
+                            key={g.group.id}
+                            x={x1}
+                            y={g.y - g.h / 2}
+                            width={bar}
+                            height={g.h}
+                            rx={Math.min(3, g.h / 2)}
+                            fill={groupColor(g.group)}
+                          />
+                        ))}
+                    </g>
+                  )}
                   {strings.map((s) => (
                     <path
                       key={s.key}
@@ -214,8 +307,8 @@ export function TrafficFlow({
                   flow.groups.map((g) => (
                     <button
                       key={g.group.id}
-                      class={styles.group}
-                      style={{ left: `${x1}px`, top: `${g.y}px`, '--c': groupColor(g.group) } as Record<string, string>}
+                      class={`${styles.group}${sankey && !narrow ? ` ${styles.groupBeside}` : ''}`}
+                      style={{ left: `${sankey ? x1 + (narrow ? bar / 2 : bar + 0.4 * rem) : x1}px`, top: `${g.y}px`, '--c': groupColor(g.group) } as Record<string, string>}
                       onClick={() => open(g.group.id)}
                       aria-label={`${g.group.name}: ${fmtBytes(g.value)}, ${pct(g.value)}. Open`}
                     >

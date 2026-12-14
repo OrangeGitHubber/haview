@@ -192,6 +192,19 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             </button>
           </div>
         </Field>
+        <Field label="Traffic flow look">
+          <div class={opt.seg}>
+            {(['strings', 'sankey'] as const).map((v) => (
+              <button
+                key={v}
+                class={`${opt.segBtn}${(o.flowStyle ?? 'strings') === v ? ` ${opt.segActive}` : ''}`}
+                onClick={() => set({ flowStyle: v })}
+              >
+                {v === 'strings' ? 'Strings' : 'Sankey'}
+              </button>
+            ))}
+          </div>
+        </Field>
         <Field label="Last seen column">
           <div class={opt.seg}>
             {(

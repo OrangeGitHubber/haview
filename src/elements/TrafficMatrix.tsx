@@ -29,7 +29,7 @@ import {
   type DeviceSeen,
   type TrafficData,
 } from './trafficApi';
-import { TrafficFlow } from './TrafficFlow';
+import { TrafficFlow, type FlowStyle } from './TrafficFlow';
 import type { FlowApp, TrafficGroup } from './trafficGroups';
 import styles from './trafficMatrix.module.css';
 import { useTile } from '../grid/tileContext';
@@ -87,6 +87,8 @@ export interface TrafficMatrixOptions {
   hideUnidentified?: boolean;
   /** "Other" column: everything that has no column of its own (default on) */
   showOther?: boolean;
+  /** how the traffic flow dialog is drawn (default: strings) */
+  flowStyle?: FlowStyle;
   /** groups of the flow diagram behind the 24 h number; unset = haview's own */
   groups?: TrafficGroup[];
   /** apps moved to another group by hand (app id → group id) */
@@ -697,6 +699,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
           windowLabel={flow.day ? '24 h' : windowLabel}
           apps={flowApps}
           options={o}
+          look={o.flowStyle}
           canBlock={(id) => !!data?.canBlock && !flow.infra && id !== UNIDENTIFIED_APP}
           onMove={(id, group) =>
             updateElementOptions(pageId, element.id, { appGroups: { ...(o.appGroups ?? {}), [String(id)]: group } })
