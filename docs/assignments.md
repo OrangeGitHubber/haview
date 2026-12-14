@@ -6,10 +6,10 @@ One column per student: **missing** work first (red, with its due date), then wh
 
 On the haview container (Unraid → Docker → haview → Edit):
 
-| Variable | Value here | Notes |
+| Variable | Example | Notes |
 |---|---|---|
-| `CAMPUS_URL` | `https://campus.fultonschools.org` | the district's Infinite Campus address |
-| `CAMPUS_DISTRICT` | `fulton` | the name in the login page address: `…/campus/portal/parents/fulton.jsp` |
+| `CAMPUS_URL` | `https://campus.example.org` | the district's Infinite Campus address |
+| `CAMPUS_DISTRICT` | `mydistrict` | the name in the login page address: `…/campus/portal/parents/mydistrict.jsp` |
 | `CAMPUS_USERNAME` | parent username | |
 | `CAMPUS_PASSWORD` | parent password | or `CAMPUS_PASSWORD_FILE` |
 
@@ -38,4 +38,4 @@ If Infinite Campus changes its login page or data, this is where to fix it.
 - Setting "Open on" picks the first tab; tapping a tab switches until reload.
 - The server now also keeps assignments scored in the last 21 days, not only
   ones due in that window. Campus Parent doesn't report submissions
-  (`turnedIn` is never set for Fulton), so "recent" means recently graded.
+  (`turnedIn` was never set in the district this was tested with), so "recent" means recently graded.

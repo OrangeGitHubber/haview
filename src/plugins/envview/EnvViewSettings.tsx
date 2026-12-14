@@ -59,7 +59,7 @@ export default function EnvViewSettings({ Row, Toggle }: SettingsKit) {
       </Row>
       <Row
         label="List what needs a look"
-        hint="A red line at the top of the page, only while something is offline, stopped or fails its health check"
+        hint="A red line at the top of the page, only while something is offline, stopped or fails its health check, or the internet or an access point is down"
       >
         <Toggle
           label="List what needs a look"
@@ -136,8 +136,9 @@ function Connection() {
       }}
     >
       <p class={styles.dim}>
-        In EnvView 1.5.21 or newer, sign in as admin, open Settings → Access keys and create a key.
-        It can only read the board. haview keeps it on its server and never shows it again.
+        In EnvView 1.5.21 or newer, sign in as admin, open Settings → Other apps → Access keys and
+        create a key. It can only read the board. haview keeps it on its server and never shows it
+        again.
       </p>
       <label class={styles.stackField}>
         EnvView address

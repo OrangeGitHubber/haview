@@ -8,8 +8,8 @@
  *   GET    /plugins/envview/board                 → { title, items, statuses, checkedAt, checking, live, host, router, stale? }
  *   GET    /plugins/envview/network?id=…          → { devices } on one of the router's networks
  *
- * The address and the read-only access key (made in EnvView: Settings → Access
- * keys) are entered in haview's settings and kept in /data/plugins/envview.json.
+ * The address and the read-only access key (made in EnvView: Settings → Other
+ * apps → Access keys) are entered in haview's settings and kept in /data/plugins/envview.json.
  * The key is never sent back to a browser.
  */
 import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
@@ -226,7 +226,7 @@ async function fetchBoard({ url, key }) {
   }
   if (r.status === 401 || r.status === 403) {
     throw new Error(
-      "EnvView doesn't accept this access key. Make a new one in EnvView: Settings → Access keys.",
+      "EnvView doesn't accept this access key. Make a new one in EnvView: Settings → Other apps → Access keys.",
     );
   }
   // an EnvView from before access keys answers with its own web page

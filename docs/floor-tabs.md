@@ -1,6 +1,6 @@
 # Floor tabs (Home Assistant floors → nav tabs)
 
-Settings → Pages → **Floor tabs from Home Assistant** adds one nav tab per HA
+Settings → Pages & navigation → **Floor tabs from Home Assistant** adds one nav tab per HA
 floor (page `kind: 'floor'`, id `floor-<floor_id>`).
 
 Each tab shows its areas in one of two layouts (⚙ → Layout):

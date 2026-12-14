@@ -1,93 +1,158 @@
-# HAView
+# haview
 
-A fast, self-hosted dashboard for Home Assistant — built for wall-mounted displays and
-phones. Static Preact + TypeScript app that talks directly to HA's WebSocket and REST
-APIs; no backend.
+A fast, self-hosted dashboard for [Home Assistant](https://www.home-assistant.io/), made for
+wall screens, tablets and phones.
 
-## Features
+You build your own pages from tiles, pick a look, and open the dashboard on any screen. It runs as
+one small Docker container, and your Home Assistant token never leaves that container.
 
-- **User-defined pages** — the navigation is yours: add, rename, re-icon, and reorder
-  pages in Settings. Each page is a 12-column grid you lay out yourself: tap the ✎
-  button, then drag, resize (snap-to-grid), and delete elements freely. Layouts persist
-  per device and travel via Settings → Export/Import.
-- **Any HA entity as a card** — the Add dialog browses every entity grouped by HA Area,
-  searchable by name/id and filterable by HA Labels. Cards adapt to capabilities:
-  on/off-only lights toggle, dimmable/color lights get brightness, color-temperature and
-  color controls; climate gets target temp + HVAC modes; media players get transport +
-  volume; scenes/scripts/buttons fire on tap; sensors display live values.
-- **Widgets** — week calendar (configurable HA calendars), weather, family presence,
-  history graphs / compact stat tiles, an alert ribbon, and cameras — placeable on any page
-- **Stat tiles & graphs** — any sensor as a full history chart or a compact icon + value +
-  sparkline tile
-- **Themes** — five accent themes (Oranje default) + light/dark/auto, in Settings
+**Contents:** [What it can do](#what-it-can-do) · [EnvView plugin](#plugin-envview) ·
+[Install](#install) · [Optional extras](#optional-extras) · [How it works](#how-it-works) ·
+[Development](#development)
 
-Dark theme by default (light follows the OS setting), bottom tabs on phones, sidebar on
-wide screens (pages stack single-column on narrow screens). Auto-reconnects forever —
-built to survive HA restarts and network drops without a reload.
+## What it can do
 
-## Architecture: one container, shared config
+**Pages you lay out yourself**
 
-The container is a small **Node server** that (1) serves the built SPA, (2) **reverse-
-proxies Home Assistant** at `/ha` (WebSocket + REST + camera media) injecting the token
-server-side, and (3) stores config **profiles** in a `/data` volume. Consequences:
+- Tap ✎ on a page, then add, drag and resize tiles. Pages use ready-made tile sizes or a free
+  24-column grid.
+- Any Home Assistant entity can be a card: lights with brightness and colour, thermostats, locks,
+  covers, media players, scenes, sensors and more.
+- Widgets: clock, weather, calendar, family presence, cameras, history graphs, media player, alert
+  ribbon, and collections (a group of cards behind one tile).
+- **Floor tabs** turn your Home Assistant floors and areas into room cards and room pages by
+  themselves ([more](docs/floor-tabs.md)).
 
-- The HA URL + token are entered **once** and live only in the container — never in any
-  browser. Open the dashboard from any screen with no per-device setup.
-- **No HA CORS configuration** is needed (browsers talk only to the dashboard, same-origin).
-- **Profiles** (full layouts) are shared across devices; each screen picks which one it
-  shows (Settings → Profiles), starting from a couple of built-in templates.
+**Useful at a glance**
+
+- A page header with clock, weather, and pills for lights on, unlocked locks, open doors and your
+  own alert rules ([more](docs/page-header.md)).
+- A water leak alarm that takes over the whole screen until the sensor is dry
+  ([more](docs/water-alarm.md)), and an alarm for packages at the door.
+
+**Looks**
+
+- Twelve looks, light, dark or automatic, your own accent colour, and background photos that change
+  with the time of day.
+- Looks and animated backgrounds can follow the weather ([more](docs/weather-looks.md)).
+
+**Made for screens that are always on**
+
+- Night dimming, a screensaver, an on-screen keyboard, and a return to the main page by itself.
+- Reconnects by itself after a Home Assistant restart or a network drop.
+- **Profiles**: save several complete layouts on the server and choose one per screen.
+
+**Plugins**
+
+- Extra pages that show another app. The first one is EnvView, described below.
+
+## Plugin: EnvView
+
+**See your servers, apps and network next to your smart home, and spot what is down.**
+
+EnvView is a separate self-hosted app that keeps a board of everything you run: servers, Docker
+containers, apps and devices, in groups you choose. This plugin adds that board to haview as a page.
+It needs an EnvView server of your own; EnvView's code is not public at the moment. haview works
+fully without it.
+
+What the page shows:
+
+|                              |                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Your groups and services** | The same groups and order as in EnvView, flowing to fit a wall screen or a phone                                       |
+| **Each service**             | Online or not, how long it has been up, its version, a badge when an update is ready, and a bar with the last 24 hours |
+| **What needs a look**        | A red line at the top, only while something is offline, stopped or failing its health check                            |
+| **Your server**              | CPU, memory, disk and temperature                                                                                      |
+| **Your UniFi router**        | Internet, speed, VPN, access points and switches, and each network with who is on it                                   |
+| **Details**                  | Tap a service for health, response time and address, with a QR code to open it on your phone                           |
+
+Good to know:
+
+- **It only looks.** The page can't start, stop or change anything. You edit the board in EnvView.
+- **It is safe on a wall screen.** A full-screen browser never gets links, because a site opened
+  there can't be closed. You get the QR code instead.
+- **It is private.** The access key can only read the board, and stays on the haview server.
+- **It is optional.** Off until you turn it on, for each profile separately.
+
+To set it up:
+
+1. In EnvView, sign in as admin, open **Settings → Other apps → Access keys** and create a key.
+2. In haview, open **Settings → Plugins** and turn on **EnvView**.
+3. Enter EnvView's address and the key, then press **Connect**.
+
+The EnvView page is now in your navigation. Use EnvView 1.5.23 or newer to see everything above.
+The options, what each version adds and help with problems are in the
+[plugin guide](docs/plugins.md).
+
+## Install
+
+You need Docker, Home Assistant, and a Google account to sign in with.
+
+1. **Set up Google sign-in.** haview shows your home and can control it, so it doesn't open
+   without a sign-in, not even on your own network. Follow
+   [Google sign-in setup](docs/google-auth-setup.md) to get the values for the next step.
+2. **Start the container:**
+
+   ```bash
+   docker run -d --name haview --restart unless-stopped \
+     -p 8090:80 \
+     -v /path/to/haview-data:/data \
+     -e GOOGLE_CLIENT_ID=... \
+     -e GOOGLE_CLIENT_SECRET=... \
+     -e ALLOWED_GOOGLE_EMAILS=you@example.com \
+     -e PUBLIC_URL=https://haview.example.com \
+     ghcr.io/orangegithubber/haview:latest
+   ```
+
+   On Unraid, use Docker → Add Container with the same image, port, path and variables.
+   `/data` holds your settings and profiles, so keep it on a permanent disk.
+
+3. **Connect Home Assistant.** Open haview, sign in, and enter the address of Home Assistant and an
+   access token. You do this once, not on every screen. See
+   [Home Assistant setup](docs/ha-setup.md).
+
+To update, pull the image again and recreate the container. Your settings stay in `/data`.
+
+To build it yourself, put your values in `deploy/docker-compose.yml` and run
+`docker compose -f deploy/docker-compose.yml up -d --build`.
+
+## Optional extras
+
+Each needs a little setup. Without it, everything else works.
+
+| Extra                  | What you get                                                                 | Setup                           |
+| ---------------------- | ---------------------------------------------------------------------------- | ------------------------------- |
+| EnvView plugin         | A page with your servers, apps and network                                   | [Plugin guide](docs/plugins.md) |
+| Network traffic matrix | Which device uses which app, from a UniFi gateway, with a button to block it | [Guide](docs/traffic-matrix.md) |
+| Recently added (Plex)  | Posters of new movies and episodes                                           | [Guide](docs/recently-added.md) |
+| School assignments     | Homework and grades from Infinite Campus                                     | [Guide](docs/assignments.md)    |
+
+## How it works
+
+One container runs a small Node server that:
+
+- serves the dashboard (a static Preact + TypeScript app);
+- passes everything for Home Assistant through `/ha` and adds the token on the server. Browsers
+  never see the token, and Home Assistant needs no CORS settings;
+- keeps the connection, profiles, shared alert rules, photos and plugin connections in `/data`.
 
 ## Development
 
 ```bash
 npm install
-npm run dev        # SPA dev server (Vite)
+npm run dev        # dev server for the browser side (Vite)
+npm run build      # type check and build
 ```
 
-For the dev server to reach HA you'd need the Node server + proxy running too; day-to-day
-UI work is done against the deployed container. See
-[docs/ha-setup.md](docs/ha-setup.md) for the (now minimal) Home Assistant setup.
+To reach Home Assistant, the dev server also needs the Node server; day-to-day UI work is done
+against a deployed container.
 
-## Deploy (GitHub → unraid)
+Every push to `main` runs [the build workflow](.github/workflows/build.yml), which type-checks,
+builds, and publishes the image as `ghcr.io/orangegithubber/haview:latest`.
 
-Every push to `main` runs [the CI workflow](.github/workflows/build.yml): it type-checks
-and builds the SPA, then builds and publishes the image to GitHub Container Registry as
-`ghcr.io/<owner>/<repo>:latest`.
+To add a plugin, see [Adding a plugin](docs/plugins.md#adding-a-plugin).
 
-On unraid, add a container from that image (Docker tab → Add Container):
-
-- **Repository**: `ghcr.io/<owner>/<repo>:latest`
-- **Port**: host `8090` → container `80`
-- **Path**: host `/mnt/user/appdata/haview` → container `/data` (stores the HA
-  connection + config profiles; **required** for shared/persistent config)
-
-First load shows a setup screen — enter the HA URL + token once. Updating = push to GitHub,
-then re-pull the image on unraid. If the repo/package is private, add a registry login on
-unraid (`docker login ghcr.io` with a `read:packages` token).
-
-**Once this is reachable from the public internet, it requires Google sign-in** —
-restricted to an explicit allow-list of Google account emails you configure. See
-[docs/google-auth-setup.md](docs/google-auth-setup.md) for the five env vars this needs;
-without them the server fails closed (shows a "not configured" page) rather than running
-open.
-
-**Optional: network traffic tile.** A "Network traffic matrix" element shows which
-device uses which app (from a UniFi gateway's traffic identification) and can block an
-app, or all internet, for one device. It needs a local UniFi account, optionally a
-UniFi Network API key, and a few `UNIFI_*` env vars; see
-[docs/traffic-matrix.md](docs/traffic-matrix.md) for step-by-step setup. Without them
-everything else works and the tile just says it isn't set up.
-
-**Optional: plugins.** Settings → Plugins adds pages that show another app, such as the
-services board of an EnvView server; see [docs/plugins.md](docs/plugins.md).
-
-Or build from source on any Docker host:
-
-```bash
-docker compose -f deploy/docker-compose.yml up -d --build   # serves on :8090, /data volume
-```
-
-## Adding an element type
+### Adding an element type
 
 Pages and navigation are user data (settings v3, stored server-side as config profiles and
 cached in `localStorage` under `haview.settings.v3`), so there is nothing to code for a
@@ -97,7 +162,7 @@ new page. To add a new placeable element type:
    widgets under `src/views/main/`). It receives `{ pageId, element, editing }` props
    (`element.options` holds per-instance config) — or no props at all.
 2. Add one entry to `elementDefs` in `src/grid/elements.ts` (type, title, module-level
-   `load` import, default/min size).
+   `load` import, default/min size, tile sizes).
 
 Code splitting follows automatically. Use the data layer in `src/lib/ha/`:
 
@@ -111,18 +176,19 @@ Code splitting follows automatically. Use the data layer in `src/lib/ha/`:
 
 All HA access is same-origin via `haBase()` (`/ha`); the token is never in the browser.
 
-## Architecture notes
+### Architecture notes
 
 - `server/` — Node runtime: `static.mjs` (SPA), `ha-proxy.mjs` (WS + REST reverse proxy;
   the WS proxy owns the HA auth handshake and hides the token), `api.mjs` + `config-store.mjs`
-  (`/config/connection` and `/config/profiles`, persisted to `/data`), `templates/`.
+  (`/config/connection` and `/config/profiles`, persisted to `/data`), `plugins/` (one handler per
+  plugin that needs the server), `templates/`.
 - `src/lib/ha/connection.ts` — single WebSocket to `/ha`, retries forever, exposes a
   `connectionStatus` signal
 - No router library: `location.hash` ↔ `currentRoute` signal; Shell resolves the route
   against `settings.pages` (unknown routes fall back to the first page)
 - No grid library: drag/resize is hand-rolled on pointer events with pointer capture;
-  positions are `{x, y, w, h}` grid cells (24 columns, 28px rows), free placement with
-  collision-blocked drops
+  Free pages place elements on `{x, y, w, h}` grid cells (24 columns, 28px rows) with
+  collision-blocked drops; Tiles pages flow fixed tile sizes (`src/grid/tiles.ts`)
 - `hls.js` is only loaded (as its own chunk) when a stream needs the HLS fallback; live
   view prefers WebRTC
 - Camera snapshots are staggered and pause while the tab is hidden or HA is unreachable

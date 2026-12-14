@@ -1,6 +1,6 @@
 # Looks that follow the weather
 
-Settings → Appearance → **Follow the weather** (per profile, off by default).
+Settings → Background & weather → **Follow the weather** (per profile, off by default).
 
 While it is on, haview reads a Home Assistant `weather.*` entity (the one picked
 under "Weather from", else the profile's weather entity, else the first weather
@@ -28,7 +28,7 @@ The Look picked above is used while the weather is unknown.
 
 ## Weather effects
 
-Settings → Appearance → **Weather effects** (per profile, off by default; works
+Settings → Background & weather → **Weather effects** (per profile, off by default; works
 with or without Follow the weather). A quiet animated layer behind the cards:
 
 | Weather | Effect |

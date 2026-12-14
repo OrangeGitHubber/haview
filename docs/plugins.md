@@ -1,40 +1,105 @@
 # Plugins
 
-A plugin adds one page that shows another app. Plugins are optional: each is off until it is turned
-on in **Settings → Plugins**, per profile, and nothing of it is downloaded before that. Turning one
-on adds its page to the navigation; turning it off takes the page away but keeps the options.
+A plugin adds one page to haview that shows another app. Plugins are optional. You turn each one on
+in **Settings → Plugins**, for each profile separately, and nothing of it is downloaded before that.
+Turning a plugin on adds its page to the navigation. Turning it off removes the page but remembers
+your options.
+
+| Plugin              | What its page shows                                                          |
+| ------------------- | ---------------------------------------------------------------------------- |
+| [EnvView](#envview) | Your servers, apps and network: what is online, uptime, versions and updates |
 
 ## EnvView
 
-Shows the board of an EnvView server (1.5.21 or
-newer): its groups as panels, its services as tiles. With EnvView 1.5.22 the tiles also show uptime,
-version, updates and the last 24 hours, and the server its CPU, memory, disk and temperature. EnvView stays a
-separate app with its own login, and everything is still edited there.
+EnvView is a separate self-hosted app that keeps a board of everything you run: servers, Docker
+containers, apps and devices, in groups you choose. It checks them every minute. This plugin shows
+that board inside haview, so one screen covers your home and the machines behind it.
 
-1. In EnvView, sign in as admin, open **Settings → Access keys** and create a key. A key can only
-   read the board.
-2. In haview, open **Settings → Plugins**, turn on EnvView, and enter its address and the key.
+You need an EnvView server of your own. EnvView's code is not public at the moment.
 
-The connection is shared by all screens and kept on the haview server, in
-`/data/plugins/envview.json`. The key is never sent to a browser. These options are per profile:
+### What you see
 
-| Option                     | What it does                                                                                                                                                                                                                                         |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tapping a service          | Show its details (default), or open it in a new tab. A full-screen browser (a kiosk) always shows details and has no links, because a site opened there can't be closed; the details have a QR code for your phone. Holding always shows the details |
-| Open button in the details | On (default) or off. Never shown in a full-screen browser                                                                                                                                                                                            |
-| Tile size                  | Small, medium or large                                                                                                                                                                                                                               |
-| List what needs a look     | A red line at the top of the page, only while something is offline, stopped or fails its health check, or the internet or an access point is down                                                                                                    |
+**At the top**: "All 24 online" or "2 of 24 need a look", how many updates are ready, and when
+EnvView last checked. While something is wrong, a red line names it. Tap a name for its details.
 
-With a UniFi router connected in EnvView 1.5.23 or newer, the router gets a panel too: CPU, memory,
-temperature, internet and VPN, and each network with its number of devices. Tap a network to see
-which devices are on it. The router's login stays in EnvView.
+**Groups**: each EnvView group is a panel, in the same order as in EnvView. Groups can sit inside
+other groups. The page flows to fit the screen, so it also works on a phone.
 
-The order of groups and tiles is the one in EnvView. The page flows to fit the screen, so it also works on a phone.
+**Tiles**: one per service, with its icon and name, and:
 
-EnvView does the status checks. haview asks for the board every 30 seconds while the page is open,
-once for all screens together. If EnvView stops answering, the last board stays up with a note.
+- how long it has been up and its version, or how fast it answers;
+- an **Update** badge when a newer version is ready;
+- a warning sign when it is offline, stopped or failing its health check;
+- a thin bar with the last 24 hours, so you also see what went down while nobody was looking.
+
+**Your server**: the machine EnvView runs on shows its CPU, memory, disk and temperature.
+
+**Your UniFi router**: CPU, memory and temperature, the internet connection and its speed, how many
+access points and switches are online, how many are on the VPN, and each network with its number of devices.
+Tap a network to see which devices are on it. This needs a router connected in EnvView.
+
+**Details**: tap a service to see its state in words, health, uptime, version, response time, the
+last 24 hours and its address, with a QR code to open it on your phone.
+
+The page only shows things. It can't start, stop or change a service; you edit the board in EnvView.
+
+### Set it up
+
+1. In EnvView, sign in as admin, open **Settings → Other apps → Access keys** and create a key. Copy
+   it; a key can only read the board.
+2. In haview, open **Settings → Plugins** and turn on **EnvView**.
+3. Enter EnvView's address, for example `http://192.168.1.10:7577`, and the key. The address must
+   work from the haview server, not only from your own computer.
+4. Press **Connect**. haview checks the address and key, and saves them only when they work.
+
+You enter the connection once: all screens share it. For another profile, only turn the plugin on.
+
+### What you need for what
+
+| EnvView version | Adds to the page                                                                        |
+| --------------- | --------------------------------------------------------------------------------------- |
+| 1.5.21          | The board: groups, services, and what is online or offline                              |
+| 1.5.22          | Uptime, versions, updates, health, the last 24 hours, and the server's own numbers      |
+| 1.5.23          | The UniFi router, its networks and who is on them (connect the router in EnvView first) |
+
+### Options
+
+These are per profile, so a wall screen can behave differently from a phone.
+
+| Option                     | What it does                                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tapping a service          | **Show details** (default), or **Open it** in a new tab. Open it also adds a link to EnvView at the top of the page. Holding a service always shows its details    |
+| Open button in the details | A button that opens the service. On by default                                                                                                                     |
+| Tile size                  | Small, medium (default) or large                                                                                                                                   |
+| List what needs a look     | The red line at the top, only while something is offline, stopped or failing its health check, or the internet, an access point or a switch is down. On by default |
+
+**On a wall screen**: a full-screen browser always shows details and never has links, whatever the
+options say. A site opened there can't be closed. Scan the QR code with your phone instead.
+
+### If something doesn't work
+
+| What you see                                | What to do                                                                                                        |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| "EnvView isn't connected yet"               | Enter the address and key in Settings → Plugins                                                                   |
+| "Can't reach EnvView at …"                  | Check the address, that EnvView is running, and that no firewall sits between the haview server and EnvView       |
+| "EnvView doesn't accept this access key"    | The key was deleted or mistyped. Create a new one                                                                 |
+| "No EnvView 1.5.21 or newer at …"           | The address belongs to something else, or EnvView needs an update                                                 |
+| "… redirects somewhere else"                | Enter the address you end up at. haview doesn't follow redirects, so the key only goes to the address you entered |
+| "Showing the last known board"              | EnvView stopped answering. haview keeps the last board up and refreshes it once EnvView is back                   |
+| "No numbers from UniFi" in the router panel | The router connection in EnvView has a problem. Check it in EnvView under Settings → Other apps → UniFi router    |
+
+### Privacy and security
+
+- The address and key are in `/data/plugins/envview.json` on the haview server. The key is never
+  sent to a browser and is not part of profiles or exports.
+- The router's login stays in EnvView; haview never gets it.
+- QR codes are drawn in your browser, not by a website.
+- haview asks EnvView for the board about every 30 seconds while a screen shows the page, and not at
+  all otherwise. Screens that ask at the same moment share one answer.
 
 ## Adding a plugin
+
+For developers:
 
 - **Browser**: a folder in `src/plugins/` that exports a `PluginDef` (`src/plugins/types.ts`), and an
   entry in `src/plugins/registry.ts`. Its page and settings are separate chunks, loaded when opened.

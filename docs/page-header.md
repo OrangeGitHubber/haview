@@ -1,6 +1,6 @@
 # Page header
 
-Settings → Look → Page header (Off / Main page / All pages), and **Pills, alerts & weather…** for its options (`settings.header`, per profile).
+Settings → Header → **Page header** (Off / Main page / All pages), with its options below it on the same tab (`settings.header`, per profile).
 
 ## House pills
 Lights on, unlocked locks, doors and windows open (`header.lights|locks|open`). The lock pill ("1 unlocked") is the lock's bolt and shows only while a lock is unlocked; the open pill ("1 door open") is the door/window sensors (binary_sensor door/window/opening/garage_door, garage/door/gate covers). "Lights on" counts light entities plus switches with the light label (`header.lightLabel`, an HA label id, default `lights` = "Lights") or whose name says light or lamp. Extra groups (`header.lightGroups`: label + pill name, e.g. "Kids lights") get their own pill while any member is on; members still count in "lights on". A label counts on the entity or on its device (`labelsOf`, device labels from `config/device_registry/list`). Labels are read with `config/label_registry/list` (`src/lib/ha/labels.ts`) (smart wall switches, lamp plugs: `src/lib/lightish.ts`; room cards use the same rule), and only real ones: not light groups, and not device settings such as status LEDs and button backlights (HA's entity category `config`/`diagnostic`, or hidden), read with `config/entity_registry/get_entries` (`src/lib/ha/registryFlags.ts`). Per-light overrides in `header.lightCount` (options → Lights counted → Choose…). Tapping a pill opens `HouseListDialog`: the entities behind it grouped by area, in Home Assistant's floor order. Area and floor names come from one `/api/template` call (`src/lib/ha/areaOf.ts`, cached per session). Every list shows the same entity cards a room page uses: lights (tap on/off, chevron for brightness/colour, "Turn all off"), locks (green closed / red open padlock; tap locks, "Lock all"; unlocking asks for a second tap within 4 s via the card option `confirmOpen`, which also guards opening a garage cover), and doors/windows (sensor cards open the device popup; a garage cover closes on one tap). Hold any card for a nickname. Every list closes by itself after `header.weatherClose` seconds like the weather popup (shared hook `src/lib/useAutoClose.ts`: any tap on the screen restarts it, including in dialogs opened on top).
@@ -36,7 +36,7 @@ The "show while…" alert-pill rules are shared by every profile by default:
   within a minute.
 - Saving shared rules also stores the haview names this profile gave those entities, so pills read
   the same everywhere (a profile's own nickname still wins).
-- Settings → Appearance → Pills, alerts & weather… → Alert pills: **Share these rules with all
+- Settings → Header → Alert pills: **Share these rules with all
   profiles**. Turning it off copies the shared list into the profile's own list; a profile with its
   own list gets **Push to all** to make its list the shared one.
 
@@ -44,7 +44,7 @@ The "show while…" alert-pill rules are shared by every profile by default:
 
 The big clock, the date and the weather chip next to it follow the profile's accent colour
 (`header.clockFollowAccent`, default on). Untick **Follow the profile colour (accent)** in
-Settings → Appearance → Pills, alerts & weather… → Clock and weather colour to give them their own
+Settings → Header → Clock and weather colour to give them their own
 colour (`header.clockColor`, kept when you turn following back on). The date and AM/PM are drawn
 slightly fainter than the time.
 

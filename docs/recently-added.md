@@ -8,7 +8,7 @@ On the haview container (Unraid → Docker → haview → Edit):
 
 | Variable | Example | Notes |
 |---|---|---|
-| `PLEX_URL` | `http://192.168.200.4:32400` | Plex Media Server address as seen from the haview container |
+| `PLEX_URL` | `http://192.168.1.20:32400` | Plex Media Server address as seen from the haview container |
 | `PLEX_TOKEN` | (your X-Plex-Token) | or `PLEX_TOKEN_FILE=/data/secrets/plex_token` |
 
 Without them the widget says how to set it up. The token stays on the server: the browser only calls `/plex/recent` and `/plex/thumb`.

@@ -1,15 +1,14 @@
 # Google sign-in setup for HAView
 
-Once this dashboard is reachable from the public internet, it must be gated behind a
-login — anyone who finds the URL would otherwise get a live view (and control) of your
+haview always needs a login — without one, anyone who finds the URL would otherwise get a live view (and control) of your
 home. HAView gates the **entire app** behind Google sign-in, restricted to an explicit
 allow-list of Google account email addresses you choose. There is no other account
 system, no passwords to manage, and no one outside the allow-list can get past `/login`
 no matter what they authenticate with.
 
-If the dashboard never leaves your LAN, you can skip this — but the server **fails
-closed**: without the env vars below configured, every page (including `/login`) just
-shows a "not configured" message rather than quietly running open.
+This also applies to a dashboard that never leaves your own network. The server **fails
+closed**: without the env vars below, every page (including `/login`) just shows a "not
+configured" message rather than quietly running open.
 
 ## 1. Create an OAuth Client in Google Cloud Console
 
@@ -38,7 +37,7 @@ if you're running compose), add:
 | `GOOGLE_CLIENT_ID` | the Client ID from step 1 |
 | `GOOGLE_CLIENT_SECRET` | the Client secret from step 1 |
 | `ALLOWED_GOOGLE_EMAILS` | comma-separated list, e.g. `you@gmail.com,partner@gmail.com` |
-| `PUBLIC_URL` | the base URL the dashboard is reachable at, e.g. `https://oranjehuis.example.com` (no trailing slash) |
+| `PUBLIC_URL` | the base URL the dashboard is reachable at, e.g. `https://haview.example.com` (no trailing slash) |
 | `SESSION_SECRET` | optional — if omitted, one is generated and saved to the `/data` volume on first boot |
 
 All five (minus the optional `SESSION_SECRET`) must be set together. If any of
