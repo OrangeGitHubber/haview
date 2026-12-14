@@ -63,6 +63,13 @@ export function degrees(celsius: number, unit: unknown): string {
   return unit === '°F' ? `${Math.round(celsius * 1.8 + 32)}°F` : `${Math.round(celsius)}°C`;
 }
 
+/** bytes per second, in the bits per second internet speeds are sold in */
+export function speed(bytes: number): string {
+  const mbit = (bytes * 8) / 1e6;
+  if (mbit >= 1000) return `${(mbit / 1000).toFixed(1)} Gbps`;
+  return mbit >= 10 ? `${Math.round(mbit)} Mbps` : `${mbit.toFixed(1)} Mbps`;
+}
+
 /** neighbouring half hours that went the same way, as one piece */
 export function runsOf(history: string): { kind: string; n: number }[] {
   const runs: { kind: string; n: number }[] = [];

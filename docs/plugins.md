@@ -23,7 +23,11 @@ The connection is shared by all screens and kept on the haview server, in
 | Tapping a service          | Show its details (default), or open it in a new tab. A full-screen browser (a kiosk) always shows details and has no links, because a site opened there can't be closed; the details have a QR code for your phone. Holding always shows the details |
 | Open button in the details | On (default) or off. Never shown in a full-screen browser                                                                                                                                                                                            |
 | Tile size                  | Small, medium or large                                                                                                                                                                                                                               |
-| List what needs a look     | A red line at the top of the page, only while something is offline, stopped or fails its health check                                                                                                                                                |
+| List what needs a look     | A red line at the top of the page, only while something is offline, stopped or fails its health check, or the internet or an access point is down                                                                                                    |
+
+With a UniFi router connected in EnvView 1.5.23 or newer, the router gets a panel too: CPU, memory,
+temperature, internet and VPN, and each network with its number of devices. Tap a network to see
+which devices are on it. The router's login stays in EnvView.
 
 The order of groups and tiles is the one in EnvView. The page flows to fit the screen, so it also works on a phone.
 

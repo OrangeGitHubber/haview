@@ -49,6 +49,43 @@ export interface Host {
   temperature?: { label: string; celsius: number };
 }
 
+export interface Network {
+  id: string;
+  name: string;
+  devices: number;
+}
+
+export interface Device {
+  name: string;
+  /** gear = an access point or switch */
+  via: 'wifi' | 'cable' | 'gear';
+  /** dBm */
+  signal?: number;
+  connectedAt?: string;
+}
+
+/** a UniFi router, from EnvView 1.5.23 on */
+export interface Router {
+  itemId: string;
+  version?: string;
+  update?: boolean;
+  startedAt?: string;
+  cpu?: number;
+  memory?: number;
+  temperature?: { label: string; celsius: number };
+  internet?: { online: boolean; isp?: string; ms?: number };
+  /** bytes per second */
+  down?: number;
+  up?: number;
+  /** access points and switches */
+  gear?: { total: number; offline: string[] };
+  vpn?: number;
+  clients?: number;
+  networks?: Network[];
+  /** why there are no numbers */
+  error?: string;
+}
+
 export interface Board {
   title: string;
   /** EnvView's own address */
@@ -60,6 +97,7 @@ export interface Board {
   checking: boolean;
   live: Record<string, Live>;
   host: Host | null;
+  router: Router | null;
   /** why this is an old board, when EnvView can't be reached */
   stale?: string;
 }
@@ -136,6 +174,37 @@ async function load(): Promise<BoardState> {
   if (r.ok) return { state: 'ok', board: body as Board };
   if (body.setup) return { state: 'setup' };
   return { state: 'error', error: String(body.error ?? `haview answered ${r.status}`) };
+}
+
+/** who is on a network; null = still loading */
+export function useDevices(id: string): { devices: Device[] | null; failed: boolean } {
+  const [s, setS] = useState<{ devices: Device[] | null; failed: boolean }>({
+    devices: null,
+    failed: false,
+  });
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await fetch(`/plugins/envview/network?id=${encodeURIComponent(id)}`, {
+          cache: 'no-store',
+        });
+        if (!r.ok) throw new Error(String(r.status));
+        const { devices } = (await r.json()) as { devices: Device[] };
+        if (alive) setS({ devices, failed: false });
+      } catch {
+        // an older list is better than none
+        if (alive) setS((old) => ({ ...old, failed: true }));
+      }
+    };
+    void tick();
+    const timer = setInterval(tick, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [id]);
+  return s;
 }
 
 export function useBoard(): BoardState {

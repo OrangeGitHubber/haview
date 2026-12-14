@@ -14,13 +14,26 @@ import {
   flatten,
   pathOf,
   useBoard,
+  useDevices,
   type Board,
   type Host,
   type Item,
+  type Network,
   type Node,
+  type Router,
 } from './board';
 import { envviewOptions, linksTrap } from './options';
-import { degrees, isChecked, lineOf, runsOf, since, statusText, toneOf, TYPE_TEXT } from './texts';
+import {
+  degrees,
+  isChecked,
+  lineOf,
+  runsOf,
+  since,
+  speed,
+  statusText,
+  toneOf,
+  TYPE_TEXT,
+} from './texts';
 import styles from './envview.module.css';
 
 /** The board of an EnvView server: its groups as panels, its services as
@@ -29,6 +42,7 @@ import styles from './envview.module.css';
 export default function EnvViewPage({ pageId }: { pageId: string }) {
   const s = useBoard();
   const [detail, setDetail] = useState<string | null>(null);
+  const [network, setNetwork] = useState<Network | null>(null);
   const o = envviewOptions();
   const trapped = linksTrap();
   const tap = trapped ? 'details' : o.tap;
@@ -49,8 +63,8 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
 
   const { board } = s;
   const tree = buildTree(board.items);
-  const groups = tree.filter((n) => n.children.length > 0);
-  const loose = tree.filter((n) => n.children.length === 0);
+  const groups = tree.filter((n) => isPanel(n, board));
+  const loose = tree.filter((n) => !isPanel(n, board));
   const watched = board.items.filter((i) => toneOf(board, i) !== 'none');
   const bad = watched.filter((i) => toneOf(board, i) !== 'ok');
   const updates = board.items.filter((i) => board.live[i.id]?.update).length;
@@ -61,7 +75,7 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
   const page = st.pages.find((p) => p.id === pageId);
   const headed =
     st.pageHeader === 'all' || (st.pageHeader === 'main' && st.pages[0]?.id === pageId);
-  const ctx: Ctx = { board, tap, onDetail: setDetail };
+  const ctx: Ctx = { board, tap, onDetail: setDetail, onNetwork: setNetwork };
 
   return (
     <div class={styles.page} data-size={o.size}>
@@ -129,6 +143,7 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
           onClose={() => setDetail(null)}
         />
       )}
+      {network && <NetworkDetails network={network} onClose={() => setNetwork(null)} />}
     </div>
   );
 }
@@ -137,28 +152,41 @@ interface Ctx {
   board: Board;
   tap: 'open' | 'details';
   onDetail: (id: string) => void;
+  onNetwork: (n: Network) => void;
 }
+
+/** drawn as a panel: anything with something in it, and the router with its networks */
+const isPanel = (n: Node, board: Board) =>
+  n.children.length > 0 || board.router?.itemId === n.item.id;
 
 function Group({ node, ctx }: { node: Node; ctx: Ctx }) {
   const { item, children } = node;
   const { board } = ctx;
-  const tiles = children.filter((c) => c.children.length === 0);
-  const groups = children.filter((c) => c.children.length > 0);
+  const tiles = children.filter((c) => !isPanel(c, board));
+  const groups = children.filter((c) => isPanel(c, board));
   const inside = flatten(node).filter((i) => i !== item);
   const tones = inside.filter((i) => isChecked(i) || toneOf(board, i) !== 'none');
   const bad = tones.filter((i) => ['bad', 'warn'].includes(toneOf(board, i))).length;
   const allUp = tones.length > 0 && tones.every((i) => toneOf(board, i) === 'ok');
   const host = board.host?.itemId === item.id ? board.host : null;
+  const router = board.router?.itemId === item.id ? board.router : null;
   const own = toneOf(board, item);
   const summary = host
     ? [host.os, host.running !== undefined && `${host.running} containers running`]
         .filter(Boolean)
         .join(' · ')
-    : bad > 0
-      ? `${bad} need${bad === 1 ? 's' : ''} a look`
-      : allUp
-        ? 'all online'
-        : '';
+    : router
+      ? [
+          router.version && `Network ${router.version}`,
+          router.clients !== undefined && `${router.clients} devices`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : bad > 0
+        ? `${bad} need${bad === 1 ? 's' : ''} a look`
+        : allUp
+          ? 'all online'
+          : '';
 
   return (
     <section
@@ -175,12 +203,14 @@ function Group({ node, ctx }: { node: Node; ctx: Ctx }) {
           </span>
         )}
         {summary && (
-          <span class={styles.count} data-bad={!host && bad > 0 ? '' : undefined}>
+          <span class={styles.count} data-bad={!host && !router && bad > 0 ? '' : undefined}>
             {summary}
           </span>
         )}
+        {router?.update && <span class={styles.badge}>Update</span>}
       </Pressable>
       {host && <HostStrip host={host} />}
+      {router && <RouterPanel router={router} ctx={ctx} />}
       {tiles.length > 0 && <Tiles nodes={tiles} ctx={ctx} />}
       {groups.length > 0 && (
         <div class={styles.groups}>
@@ -193,34 +223,154 @@ function Group({ node, ctx }: { node: Node; ctx: Ctx }) {
   );
 }
 
-function HostStrip({ host }: { host: Host }) {
-  const unit = useEntitiesByDomain('weather').value[0]?.attributes.temperature_unit;
-  const meters: [string, number | undefined][] = [
-    ['CPU', host.cpu],
-    ['Memory', host.memory],
-    [host.running === undefined ? 'Disk' : 'Docker disk', host.disk],
-  ];
+type Fact = [label: string, value: string, bad?: boolean];
+
+/** numbers of a machine: percentages with a bar, the rest below; a single one fits beside the bars */
+function Strip({ meters, facts }: { meters: [string, number | undefined][]; facts: Fact[] }) {
   return (
-    <dl class={styles.host}>
-      {meters.map(
-        ([label, v]) =>
-          v !== undefined && (
-            <div key={label} data-high={v >= 90 ? '' : undefined}>
+    <>
+      <dl class={styles.host}>
+        {meters.map(
+          ([label, v]) =>
+            v !== undefined && (
+              <div key={label} data-high={v >= 90 ? '' : undefined}>
+                <dt>{label}</dt>
+                <dd>{Math.round(v)}%</dd>
+                <span class={styles.meter} aria-hidden="true">
+                  <span style={{ width: `${v}%` }} />
+                </span>
+              </div>
+            ),
+        )}
+        {facts.length === 1 && (
+          <div>
+            <dt>{facts[0][0]}</dt>
+            <dd>{facts[0][1]}</dd>
+          </div>
+        )}
+      </dl>
+      {facts.length > 1 && (
+        <dl class={styles.numbers}>
+          {facts.map(([label, value, bad]) => (
+            <div key={label} data-bad={bad ? '' : undefined}>
               <dt>{label}</dt>
-              <dd>{Math.round(v)}%</dd>
-              <span class={styles.meter} aria-hidden="true">
-                <span style={{ width: `${v}%` }} />
-              </span>
+              <dd>{value}</dd>
             </div>
-          ),
+          ))}
+        </dl>
       )}
-      {host.temperature && (
-        <div>
-          <dt>{host.temperature.label}</dt>
-          <dd>{degrees(host.temperature.celsius, unit)}</dd>
+    </>
+  );
+}
+
+/** the weather's unit is the one people here read temperatures in */
+const useUnit = () =>
+  useEntitiesByDomain('weather').value[0]?.attributes.temperature_unit as unknown;
+
+function HostStrip({ host }: { host: Host }) {
+  const unit = useUnit();
+  return (
+    <Strip
+      meters={[
+        ['CPU', host.cpu],
+        ['Memory', host.memory],
+        [host.running === undefined ? 'Disk' : 'Docker disk', host.disk],
+      ]}
+      facts={
+        host.temperature ? [[host.temperature.label, degrees(host.temperature.celsius, unit)]] : []
+      }
+    />
+  );
+}
+
+function RouterPanel({ router: r, ctx }: { router: Router; ctx: Ctx }) {
+  const unit = useUnit();
+  if (!r.networks)
+    return (
+      <p class={styles.note}>
+        {r.error ? `No numbers from UniFi: ${r.error}` : 'Asking UniFi for its numbers…'}
+      </p>
+    );
+  const facts: Fact[] = [];
+  if (r.temperature) facts.push([r.temperature.label, degrees(r.temperature.celsius, unit)]);
+  if (r.internet) {
+    const { online, isp, ms } = r.internet;
+    facts.push([
+      isp ?? 'Internet',
+      !online ? 'Offline' : ms === undefined ? 'Online' : `Online · ${ms} ms`,
+      !online,
+    ]);
+  }
+  if (r.down !== undefined) facts.push(['Download', speed(r.down)]);
+  if (r.up !== undefined) facts.push(['Upload', speed(r.up)]);
+  if (r.gear && r.gear.total > 0) {
+    const off = r.gear.offline.length;
+    facts.push(['APs and switches', `${r.gear.total - off} of ${r.gear.total} online`, off > 0]);
+  }
+  if (r.vpn !== undefined) facts.push(['VPN', r.vpn === 0 ? 'Nobody' : `${r.vpn} connected`]);
+  return (
+    <>
+      <Strip
+        meters={[
+          ['CPU', r.cpu],
+          ['Memory', r.memory],
+        ]}
+        facts={facts}
+      />
+      <div class={styles.networks}>
+        {r.networks.map((n) => (
+          <button
+            key={n.id}
+            type="button"
+            aria-label={`${n.name}, ${n.devices} connected`}
+            onClick={() => ctx.onNetwork(n)}
+          >
+            <span>{n.name}</span>
+            <strong>{n.devices}</strong>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+const VIA = { wifi: 'Wi-Fi', cable: 'Cable', gear: 'UniFi' };
+
+/** who is on one of the router's networks right now */
+function NetworkDetails({ network, onClose }: { network: Network; onClose: () => void }) {
+  const { devices, failed } = useDevices(network.id);
+  return (
+    <Modal onClose={onClose} maxWidth={560} label={network.name}>
+      <header class={opt.header}>
+        <span>{network.name}</span>
+        <button class={opt.close} onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </header>
+      <div class={styles.detail}>
+        <div class={styles.detailStatus} data-tone={failed ? 'bad' : undefined}>
+          {failed
+            ? "Couldn't load the devices"
+            : devices
+              ? `${devices.length} ${devices.length === 1 ? 'device' : 'devices'} connected`
+              : 'Loading…'}
         </div>
-      )}
-    </dl>
+        {devices && devices.length > 0 && (
+          <ul class={styles.devices}>
+            {devices.map((d, i) => (
+              <li key={i}>
+                <span>{d.name}</span>
+                <small>
+                  {VIA[d.via]}
+                  {d.signal !== undefined && <span class={styles.signal}> {d.signal} dBm</span>}
+                  {d.connectedAt && ` · ${since(d.connectedAt)}`}
+                </small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -326,6 +476,8 @@ function Details({
 }) {
   const live = board.live[item.id] ?? {};
   const c = live.container;
+  const router = board.router?.itemId === item.id ? board.router : null;
+  const started = c?.state === 'running' ? c.startedAt : router?.startedAt;
   const path = pathOf(item, board.items);
   const inside = board.items.filter((i) => i.parent === item.id).length;
   const health = { healthy: 'Healthy', unhealthy: 'Failing', starting: 'Starting' };
@@ -335,13 +487,18 @@ function Details({
     ['Holds', inside > 0 && `${inside} ${inside === 1 ? 'item' : 'items'}`],
     ['Container', c?.name !== item.name && c?.name],
     ['Health', c?.state === 'running' && (c.health ? health[c.health] : 'No health check')],
-    ['Up for', c?.state === 'running' && c.startedAt && since(c.startedAt, true)],
+    ['Up for', started && since(started, true)],
     [
       'Version',
       live.version
         ? `${live.version}${live.update ? ', an update is ready' : ''}`
         : live.update && 'An update is ready',
     ],
+    [
+      'UniFi Network',
+      router?.version && `${router.version}${router.update ? ', an update is ready' : ''}`,
+    ],
+    ['Offline', router?.gear?.offline.join(', ')],
     ['Answers in', live.ms !== undefined && `${live.ms} ms`],
     ['Last 24 hours', live.uptime !== undefined && `${live.uptime}% online`],
   ];

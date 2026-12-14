@@ -242,6 +242,116 @@ a.groupHead:hover .groupName {
   background: var(--red);
 }
 
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.7rem 1.6rem;
+  margin: 0;
+}
+
+.numbers dt {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.numbers dd {
+  margin: 0.1rem 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.numbers [data-bad] dd {
+  color: var(--red);
+}
+
+.note {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+/* the router's networks, with the number of devices on each */
+.networks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+
+.networks button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--surface-2-card, var(--surface-2));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.networks button:hover {
+  border-color: var(--accent);
+}
+
+.networks span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+}
+
+.networks strong {
+  font-size: var(--fs-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.page[data-size='l'] .networks {
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+}
+
+.page[data-size='l'] .networks span {
+  font-size: var(--fs-title);
+}
+
+.devices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+
+.devices li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.devices li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.devices small {
+  flex: none;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .signal {
+    display: none;
+  }
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr));

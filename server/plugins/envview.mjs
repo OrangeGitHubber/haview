@@ -5,7 +5,8 @@
  *   GET    /plugins/envview/connection            → { configured, url }
  *   PUT    /plugins/envview/connection {url, key} → checks it against EnvView, then saves it
  *   DELETE /plugins/envview/connection            → forgets it
- *   GET    /plugins/envview/board                 → { title, items, statuses, checkedAt, checking, live, host, stale? }
+ *   GET    /plugins/envview/board                 → { title, items, statuses, checkedAt, checking, live, host, router, stale? }
+ *   GET    /plugins/envview/network?id=…          → { devices } on one of the router's networks
  *
  * The address and the read-only access key (made in EnvView: Settings → Access
  * keys) are entered in haview's settings and kept in /data/plugins/envview.json.
@@ -68,6 +69,7 @@ function webUrl(v) {
 const num = (v, min, max) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, min), max) : undefined;
 const oneOf = (v, list) => (list.includes(v) ? v : undefined);
+const date = (v) => (Number.isNaN(Date.parse(v)) ? undefined : str(v, 40));
 
 /** what EnvView (1.5.22 and newer) knows about one item; see its monitor.ts */
 function shapeLive(l) {
@@ -80,7 +82,7 @@ function shapeLive(l) {
             name: str(c.name, 120),
             state: str(c.state, 20) ?? 'unknown',
             health: oneOf(c.health, ['healthy', 'unhealthy', 'starting']),
-            startedAt: Number.isNaN(Date.parse(c.startedAt)) ? undefined : str(c.startedAt, 40),
+            startedAt: date(c.startedAt),
           }
         : undefined,
     version: str(l.version, 40),
@@ -110,6 +112,60 @@ function shapeHost(h) {
         ? undefined
         : { label: str(h.temperature.label, 40) ?? 'Temperature', celsius },
   };
+}
+
+/** the UniFi router (EnvView 1.5.23 and newer); see its unifi.ts */
+function shapeRouter(r) {
+  if (!r || !str(r.itemId, 80)) return null;
+  const celsius = num(r.temperature?.celsius, -50, 200);
+  const names = (v) => (Array.isArray(v) ? v : []).map((n) => str(n, 80)).filter(Boolean);
+  return {
+    itemId: str(r.itemId, 80),
+    version: str(r.version, 40),
+    update: r.update === true || undefined,
+    startedAt: date(r.startedAt),
+    cpu: num(r.cpu, 0, 100),
+    memory: num(r.memory, 0, 100),
+    temperature:
+      celsius === undefined
+        ? undefined
+        : { label: str(r.temperature.label, 40) ?? 'Temperature', celsius },
+    internet: r.internet
+      ? {
+          online: r.internet.online !== false,
+          isp: str(r.internet.isp, 60),
+          ms: num(r.internet.ms, 0, 1e6),
+        }
+      : undefined,
+    down: num(r.down, 0, 1e12),
+    up: num(r.up, 0, 1e12),
+    gear: r.gear
+      ? { total: num(r.gear.total, 0, 1e4) ?? 0, offline: names(r.gear.offline) }
+      : undefined,
+    vpn: num(r.vpn, 0, 1e5),
+    clients: num(r.clients, 0, 1e6),
+    networks: Array.isArray(r.networks)
+      ? r.networks
+          .filter((n) => n && str(n.id, 80) && str(n.name, 80))
+          .map((n) => ({
+            id: str(n.id, 80),
+            name: str(n.name, 80),
+            devices: num(n.devices, 0, 1e6) ?? 0,
+          }))
+      : undefined,
+    error: str(r.error, 200),
+  };
+}
+
+function shapeDevices(raw) {
+  return (Array.isArray(raw?.devices) ? raw.devices : [])
+    .filter((d) => d && str(d.name, 120))
+    .map((d) => ({
+      name: str(d.name, 120),
+      via: oneOf(d.via, ['wifi', 'cable', 'gear']) ?? 'cable',
+      signal: num(d.signal, -200, 0),
+      connectedAt: date(d.connectedAt),
+    }));
 }
 
 function shape(raw) {
@@ -146,6 +202,7 @@ function shape(raw) {
     checking: !!raw.checking,
     live,
     host: shapeHost(raw.host),
+    router: shapeRouter(raw.router),
   };
 }
 
@@ -182,6 +239,17 @@ async function fetchBoard({ url, key }) {
   if (raw.format > FORMAT)
     throw new Error('This EnvView is newer than haview can read. Update haview.');
   return shape(raw);
+}
+
+/** who is on one of the router's networks; asked only while someone looks */
+async function fetchDevices({ url, key }, id) {
+  const r = await fetch(`${url}/api/export/network/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return shapeDevices(await r.json());
 }
 
 let cache = null; // { at, data }
@@ -290,6 +358,21 @@ export async function handleEnvview(req, res) {
         return json(res, 200, { ...cache.data, url: c.url, checking: false, stale: e.message });
       console.warn('envview:', e.message);
       return json(res, 502, { error: e.message });
+    }
+  }
+
+  if (path === '/plugins/envview/network') {
+    if (req.method !== 'GET') return json(res, 405, { error: 'GET only' });
+    const c = await connection();
+    if (!c) return json(res, 503, { error: 'EnvView is not connected yet.' });
+    const id = new URL(req.url, 'http://x').searchParams.get('id') || '';
+    // an id can't lead to another address of EnvView
+    if (!/^[\w-]{1,80}$/.test(id)) return json(res, 400, { error: 'Unknown network.' });
+    try {
+      return json(res, 200, { devices: await fetchDevices(c, id) });
+    } catch (e) {
+      console.warn('envview network:', e.message);
+      return json(res, 502, { error: "Couldn't load the devices." });
     }
   }
 
