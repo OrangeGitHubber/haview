@@ -36,7 +36,9 @@ other groups. The page flows to fit the screen, so it also works on a phone.
 
 **Your UniFi router**: CPU, memory and temperature, the internet connection and its speed, how many
 access points and switches are online, how many are on the VPN, and each network with its number of devices.
-Tap a network to see which devices are on it. This needs a router connected in EnvView.
+Tap a network to see which devices are on it, with their icon and IP address; tap a heading to sort by
+name or address. This needs a router connected in EnvView. A wrong icon? Change it in EnvView: click a
+network there, then the icon.
 
 **Details**: tap a service to see its state in words, health, uptime, version, response time, the
 last 24 hours and its address, with a QR code to open it on your phone.
@@ -61,6 +63,7 @@ You enter the connection once: all screens share it. For another profile, only t
 | 1.5.21          | The board: groups, services, and what is online or offline                              |
 | 1.5.22          | Uptime, versions, updates, health, the last 24 hours, and the server's own numbers      |
 | 1.5.23          | The UniFi router, its networks and who is on them (connect the router in EnvView first) |
+| 1.5.25          | IP addresses and icons of the devices on a network                                      |
 
 ### Options
 

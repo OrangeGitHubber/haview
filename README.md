@@ -63,7 +63,7 @@ What the page shows:
 | **Each service**             | Online or not, how long it has been up, its version, a badge when an update is ready, and a bar with the last 24 hours |
 | **What needs a look**        | A red line at the top, only while something is offline, stopped or failing its health check                            |
 | **Your server**              | CPU, memory, disk and temperature                                                                                      |
-| **Your UniFi router**        | Internet, speed, VPN, access points and switches, and each network with who is on it                                   |
+| **Your UniFi router**        | Internet, speed, VPN, access points and switches, and each network with its devices, their icons and IP addresses      |
 | **Details**                  | Tap a service for health, response time and address, with a QR code to open it on your phone                           |
 
 Good to know:
@@ -80,7 +80,7 @@ To set it up:
 2. In haview, open **Settings → Plugins** and turn on **EnvView**.
 3. Enter EnvView's address and the key, then press **Connect**.
 
-The EnvView page is now in your navigation. Use EnvView 1.5.23 or newer to see everything above.
+The EnvView page is now in your navigation. Use EnvView 1.5.25 or newer to see everything above.
 The options, what each version adds and help with problems are in the
 [plugin guide](docs/plugins.md).
 

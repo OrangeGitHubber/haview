@@ -16,12 +16,14 @@ import {
   useBoard,
   useDevices,
   type Board,
+  type Device,
   type Host,
   type Item,
   type Network,
   type Node,
   type Router,
 } from './board';
+import { KIND_ICONS } from './kinds';
 import { envviewOptions, linksTrap } from './options';
 import {
   degrees,
@@ -336,11 +338,57 @@ function RouterPanel({ router: r, ctx }: { router: Router; ctx: Ctx }) {
 
 const VIA = { wifi: 'Wi-Fi', cable: 'Cable', gear: 'UniFi' };
 
+/** 192.168.1.9 comes before 192.168.1.10, and no address comes last */
+const ipOrder = (ip?: string) =>
+  ip && /^\d+(\.\d+){3}$/.test(ip)
+    ? ip.split('.').reduce((n, part) => n * 256 + Number(part), 0)
+    : Infinity;
+
+/** the picture chosen in EnvView, or a symbol for the kind of device */
+function DeviceIcon({ device: d }: { device: Device }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  return (
+    <span class={styles.deviceIcon} aria-hidden="true">
+      {d.icon && d.icon !== broken ? (
+        <img
+          src={d.icon}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          referrerpolicy="no-referrer"
+          onError={() => setBroken(d.icon!)}
+        />
+      ) : (
+        <svg viewBox="0 0 24 24">
+          <path d={KIND_ICONS[d.kind ?? 'other'] ?? KIND_ICONS.other} />
+        </svg>
+      )}
+    </span>
+  );
+}
+
 /** who is on one of the router's networks right now */
 function NetworkDetails({ network, onClose }: { network: Network; onClose: () => void }) {
   const { devices, failed } = useDevices(network.id);
+  const [sort, setSort] = useState<'name' | 'ip'>('name');
+  // an EnvView older than 1.5.25 doesn't send addresses
+  const withIp = devices?.some((d) => d.ip);
+  const sorted =
+    devices &&
+    [...devices].sort(
+      (a, b) =>
+        (sort === 'ip' ? ipOrder(a.ip) - ipOrder(b.ip) || 0 : 0) || a.name.localeCompare(b.name),
+    );
+  const heading = (by: 'name' | 'ip', label: string) => (
+    <th scope="col" aria-sort={sort === by ? 'ascending' : undefined}>
+      <button type="button" onClick={() => setSort(by)}>
+        {label}
+        <span aria-hidden="true"> {sort === by ? '▴' : '▾'}</span>
+      </button>
+    </th>
+  );
   return (
-    <Modal onClose={onClose} maxWidth={560} label={network.name}>
+    <Modal onClose={onClose} maxWidth={720} label={network.name}>
       <header class={opt.header}>
         <span>{network.name}</span>
         <button class={opt.close} onClick={onClose} aria-label="Close">
@@ -355,19 +403,38 @@ function NetworkDetails({ network, onClose }: { network: Network; onClose: () =>
               ? `${devices.length} ${devices.length === 1 ? 'device' : 'devices'} connected`
               : 'Loading…'}
         </div>
-        {devices && devices.length > 0 && (
-          <ul class={styles.devices}>
-            {devices.map((d, i) => (
-              <li key={i}>
-                <span>{d.name}</span>
-                <small>
-                  {VIA[d.via]}
-                  {d.signal !== undefined && <span class={styles.signal}> {d.signal} dBm</span>}
-                  {d.connectedAt && ` · ${since(d.connectedAt)}`}
-                </small>
-              </li>
-            ))}
-          </ul>
+        {sorted && sorted.length > 0 && (
+          <table class={styles.devices}>
+            <thead>
+              <tr>
+                <th scope="col" aria-label="Icon" />
+                {heading('name', 'Name')}
+                {withIp ? heading('ip', 'IP address') : null}
+                <th scope="col" class={styles.roomy}>
+                  Via
+                </th>
+                <th scope="col" class={styles.roomy}>
+                  Connected
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((d, i) => (
+                <tr key={`${d.name} ${d.ip ?? i}`}>
+                  <td>
+                    <DeviceIcon device={d} />
+                  </td>
+                  <td class={styles.deviceName}>{d.name}</td>
+                  {withIp && <td class={styles.ip}>{d.ip ?? '–'}</td>}
+                  <td class={styles.roomy}>
+                    {VIA[d.via]}
+                    {d.signal !== undefined && ` ${d.signal} dBm`}
+                  </td>
+                  <td class={styles.roomy}>{d.connectedAt && since(d.connectedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
     </Modal>

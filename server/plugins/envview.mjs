@@ -162,6 +162,10 @@ function shapeDevices(raw) {
     .filter((d) => d && str(d.name, 120))
     .map((d) => ({
       name: str(d.name, 120),
+      // the next three come from EnvView 1.5.25 and newer
+      ip: /^[\da-f.:]{2,45}$/i.test(d.ip) ? d.ip : undefined,
+      kind: /^[a-z]{1,20}$/.test(d.kind) ? d.kind : undefined,
+      icon: webUrl(d.icon),
       via: oneOf(d.via, ['wifi', 'cable', 'gear']) ?? 'cable',
       signal: num(d.signal, -200, 0),
       connectedAt: date(d.connectedAt),

@@ -57,6 +57,11 @@ export interface Network {
 
 export interface Device {
   name: string;
+  /** address, kind and picture: from EnvView 1.5.25 on */
+  ip?: string;
+  /** a key of KIND_ICONS */
+  kind?: string;
+  icon?: string;
   /** gear = an access point or switch */
   via: 'wifi' | 'cable' | 'gear';
   /** dBm */
