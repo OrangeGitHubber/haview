@@ -15,6 +15,38 @@ export interface Item {
   statusCheck: boolean;
   x: number;
   y: number;
+  /** place among its siblings; from EnvView 1.5.22 on, once it was moved there */
+  order?: number;
+}
+
+/** what EnvView 1.5.22 and newer knows about an item, besides its status */
+export interface Live {
+  /** how long its address took to answer */
+  ms?: number;
+  container?: {
+    name: string;
+    state: string;
+    health?: 'healthy' | 'unhealthy' | 'starting';
+    startedAt?: string;
+  };
+  version?: string;
+  update?: boolean;
+  problem?: { level: 'bad' | 'warn'; text: string };
+  /** 24 hours, one letter per half hour: u = fine, p = partly, d = down, - = not checked */
+  history?: string;
+  /** share of checks that were fine in that time, 0-100 */
+  uptime?: number;
+}
+
+/** the machine EnvView runs on */
+export interface Host {
+  itemId: string;
+  os?: string;
+  running?: number;
+  cpu?: number;
+  memory?: number;
+  disk?: number;
+  temperature?: { label: string; celsius: number };
 }
 
 export interface Board {
@@ -26,6 +58,8 @@ export interface Board {
   checkedAt: string | null;
   /** a new round of checks is running */
   checking: boolean;
+  live: Record<string, Live>;
+  host: Host | null;
   /** why this is an old board, when EnvView can't be reached */
   stale?: string;
 }
@@ -35,7 +69,7 @@ export interface Node {
   children: Node[];
 }
 
-/** Items in their groups, each level in reading order of EnvView's layout. */
+/** Items in their groups, each level in EnvView's order. */
 export function buildTree(items: Item[]): Node[] {
   const nodes = new Map(items.map((item) => [item.id, { item, children: [] as Node[] }]));
   const parentOf = (n: Node) => (n.item.parent ? nodes.get(n.item.parent) : undefined);
@@ -54,7 +88,10 @@ export function buildTree(items: Item[]): Node[] {
     if (p && !inLoop(n)) p.children.push(n);
     else roots.push(n);
   }
-  const order = (a: Node, b: Node) => a.item.y - b.item.y || a.item.x - b.item.x;
+  // EnvView sorts the same way: keep the two alike
+  const place = (n: Node) => n.item.order ?? Number.MAX_SAFE_INTEGER;
+  const order = (a: Node, b: Node) =>
+    place(a) - place(b) || a.item.y - b.item.y || a.item.x - b.item.x;
   for (const n of nodes.values()) n.children.sort(order);
   return roots.sort(order);
 }

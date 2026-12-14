@@ -5,7 +5,7 @@
  *   GET    /plugins/envview/connection            → { configured, url }
  *   PUT    /plugins/envview/connection {url, key} → checks it against EnvView, then saves it
  *   DELETE /plugins/envview/connection            → forgets it
- *   GET    /plugins/envview/board                 → { title, items, statuses, checkedAt, checking, stale? }
+ *   GET    /plugins/envview/board                 → { title, items, statuses, checkedAt, checking, live, host, stale? }
  *
  * The address and the read-only access key (made in EnvView: Settings → Access
  * keys) are entered in haview's settings and kept in /data/plugins/envview.json.
@@ -65,6 +65,53 @@ function webUrl(v) {
   }
 }
 
+const num = (v, min, max) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, min), max) : undefined;
+const oneOf = (v, list) => (list.includes(v) ? v : undefined);
+
+/** what EnvView (1.5.22 and newer) knows about one item; see its monitor.ts */
+function shapeLive(l) {
+  const c = l.container;
+  return {
+    ms: num(l.ms, 0, 1e6),
+    container:
+      c && str(c.name, 120)
+        ? {
+            name: str(c.name, 120),
+            state: str(c.state, 20) ?? 'unknown',
+            health: oneOf(c.health, ['healthy', 'unhealthy', 'starting']),
+            startedAt: Number.isNaN(Date.parse(c.startedAt)) ? undefined : str(c.startedAt, 40),
+          }
+        : undefined,
+    version: str(l.version, 40),
+    update: l.update === true || undefined,
+    problem:
+      l.problem && str(l.problem.text, 80)
+        ? { level: l.problem.level === 'warn' ? 'warn' : 'bad', text: str(l.problem.text, 80) }
+        : undefined,
+    history: /^[upd-]{1,96}$/.test(l.history) ? l.history : undefined,
+    uptime: num(l.uptime, 0, 100),
+  };
+}
+
+/** the numbers of the machine EnvView runs on */
+function shapeHost(h) {
+  if (!h || !str(h.itemId, 80)) return null;
+  const celsius = num(h.temperature?.celsius, -50, 200);
+  return {
+    itemId: str(h.itemId, 80),
+    os: str(h.os, 60),
+    running: num(h.containers?.running, 0, 1e5),
+    cpu: num(h.cpu, 0, 100),
+    memory: num(h.memory, 0, 100),
+    disk: num(h.disk, 0, 100),
+    temperature:
+      celsius === undefined
+        ? undefined
+        : { label: str(h.temperature.label, 40) ?? 'Temperature', celsius },
+  };
+}
+
 function shape(raw) {
   const items = (Array.isArray(raw.items) ? raw.items : [])
     .filter((i) => i && typeof i.id === 'string')
@@ -79,11 +126,17 @@ function shape(raw) {
       statusCheck: !!i.statusCheck,
       x: Number(i.gridPos?.x) || 0,
       y: Number(i.gridPos?.y) || 0,
+      order: num(i.order, -1e9, 1e9),
     }));
   const statuses = {};
   for (const i of items) {
     const s = raw.statuses?.[i.id];
     if (i.statusCheck && (s === 'online' || s === 'offline')) statuses[i.id] = s;
+  }
+  const live = {};
+  for (const i of items) {
+    const l = raw.live?.[i.id];
+    if (l && typeof l === 'object') live[i.id] = shapeLive(l);
   }
   return {
     title: str(raw.title, 80) ?? 'EnvView',
@@ -91,6 +144,8 @@ function shape(raw) {
     statuses,
     checkedAt: str(raw.checkedAt, 40) ?? null,
     checking: !!raw.checking,
+    live,
+    host: shapeHost(raw.host),
   };
 }
 

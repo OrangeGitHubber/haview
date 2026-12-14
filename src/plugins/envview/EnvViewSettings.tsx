@@ -33,12 +33,22 @@ export default function EnvViewSettings({ Row, Toggle }: SettingsKit) {
       <h2 class={styles.subhead}>EnvView page (this profile)</h2>
       <Row
         label="Tapping a service"
-        hint="Open it also adds links to EnvView itself. A full-screen browser (wall screen) always shows details, because a site opened there can't be closed"
+        hint="Open it also adds a link to EnvView itself. A full-screen browser (wall screen) always shows details, because a site opened there can't be closed"
       >
         {choice('tap', [
           ['details', 'Show details'],
           ['open', 'Open it'],
         ])}
+      </Row>
+      <Row
+        label="Open button in the details"
+        hint="Never shown in a full-screen browser. Scan the code with your phone there"
+      >
+        <Toggle
+          label="Open button in the details"
+          checked={o.openButton}
+          onChange={(v) => setEnvviewOptions({ openButton: v })}
+        />
       </Row>
       <Row label="Tile size">
         {choice('size', [
@@ -48,11 +58,11 @@ export default function EnvViewSettings({ Row, Toggle }: SettingsKit) {
         ])}
       </Row>
       <Row
-        label="List what is offline"
-        hint="A red line at the top of the page, only while something is offline"
+        label="List what needs a look"
+        hint="A red line at the top of the page, only while something is offline, stopped or fails its health check"
       >
         <Toggle
-          label="List what is offline"
+          label="List what needs a look"
           checked={o.offlineFirst}
           onChange={(v) => setEnvviewOptions({ offlineFirst: v })}
         />
