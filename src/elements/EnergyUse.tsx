@@ -16,6 +16,7 @@ import {
 } from './energyMeters';
 import styles from './energyUse.module.css';
 import el from './elements.module.css';
+import { TitleIcon } from './TitleIcon';
 
 /**
  * "Energy use": what every metered device in Home Assistant draws now (W) or
@@ -167,7 +168,10 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
   const shell = (body: ComponentChildren, total?: number | null) => (
     <div class={`${el.card} ${styles.card}`} data-tile={tile ?? undefined}>
       <div class={styles.head}>
-        <span class={`${el.name} card-title`}>{title}</span>
+        <span class={el.titleRow}>
+          <TitleIcon name="bolt" />
+          <span class={`${el.name} card-title`}>{title}</span>
+        </span>
         {total != null && (
           <button
             class={styles.total}
@@ -197,11 +201,11 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
             </svg>
           </button>
         )}
-        <div class={styles.seg} role="group" aria-label="Show">
+        <div class={el.seg} role="group" aria-label="Show">
           {(['now', 'today'] as View[]).map((v) => (
             <button
               key={v}
-              class={`${styles.segBtn}${view === v ? ` ${styles.segActive}` : ''}`}
+              class={`${el.segBtn}${view === v ? ` ${el.segOn}` : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setView(v);

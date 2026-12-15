@@ -9,8 +9,9 @@ const STEP = 0.06;
  * long name in a small tile (a collection panel, a 1x1 tile) reads in full
  * instead of ending in "…". Stops at MIN_SCALE; past that the clamp's
  * ellipsis takes over as before. Re-checks when the title box resizes.
+ * `oneLine`: the same for a single-line value (a long sensor reading).
  */
-export function useFitTitle<T extends HTMLElement>(text: string) {
+export function useFitTitle<T extends HTMLElement>(text: string, oneLine = false) {
   const ref = useRef<T>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -21,7 +22,10 @@ export function useFitTitle<T extends HTMLElement>(text: string) {
       if (el.clientWidth === lastW && el.clientHeight === lastH) return;
       el.style.removeProperty('--title-fit');
       let scale = 1;
-      while (el.scrollHeight > el.clientHeight + 1 && scale - STEP >= MIN_SCALE - 0.001) {
+      // a one-line value (nowrap + ellipsis) overflows sideways instead
+      const over = () =>
+        oneLine ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 1;
+      while (over() && scale - STEP >= MIN_SCALE - 0.001) {
         scale -= STEP;
         el.style.setProperty('--title-fit', String(scale));
       }

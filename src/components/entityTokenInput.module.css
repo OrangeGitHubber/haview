@@ -23,7 +23,7 @@
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   line-height: 1.2;
 }
 
@@ -47,7 +47,7 @@
 .pillExtra {
   flex: 0 0 auto;
   color: var(--text-dim);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 .pillX {
@@ -61,7 +61,7 @@
   border-radius: 50%;
   background: none;
   color: var(--text-dim);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
 }
 
@@ -83,7 +83,7 @@
   background: var(--bg);
   color: inherit;
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
 }
 
 .field input:focus {
@@ -122,18 +122,18 @@
 }
 
 .optName {
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
 .optId {
   color: var(--text-dim);
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 
 .none {
   padding: 8px 10px;
   color: var(--text-dim);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }

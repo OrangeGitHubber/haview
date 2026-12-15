@@ -135,6 +135,30 @@ const BINARY_DC_TEXT: Record<string, [string, string]> = {
   connectivity: ['Connected', 'Disconnected'],
 };
 
+const DURATION_SECONDS: Record<string, number> = {
+  ms: 0.001,
+  s: 1,
+  min: 60,
+  h: 3600,
+  d: 86400,
+};
+
+/** a duration sensor (unit s / min / h …) in the largest unit that reads well:
+ *  1525727 s → "17.7 d", 5400 s → "1.5 h" */
+export function durationText(state: string, unit: unknown): string | null {
+  const per = typeof unit === 'string' ? DURATION_SECONDS[unit] : undefined;
+  const n = Number(state);
+  if (!per || state === '' || !Number.isFinite(n)) return null;
+  const sec = n * per;
+  const abs = Math.abs(sec);
+  // small values are already fine as they are
+  if (abs < 120 && per >= 1) return null;
+  const [div, u] =
+    abs >= 86400 * 2 ? [86400, 'd'] : abs >= 7200 ? [3600, 'h'] : abs >= 120 ? [60, 'min'] : [1, 's'];
+  const v = sec / div;
+  return `${v.toFixed(Math.abs(v) < 10 ? 1 : 0).replace(/\.0$/, '')} ${u}`;
+}
+
 export function stateText(entity: HassEntity): string {
   const { state } = entity;
   if (state === 'unavailable') return 'Unavailable';
@@ -146,6 +170,8 @@ export function stateText(entity: HassEntity): string {
     if (map) return state === 'on' ? map[0] : map[1];
   }
   const unit = entity.attributes.unit_of_measurement;
+  const dur = durationText(state, unit);
+  if (dur) return dur;
   if (typeof unit === 'string' && unit) return `${state} ${unit}`;
   if (state === 'on') return 'On';
   if (state === 'off') return 'Off';
@@ -279,6 +305,11 @@ export default function EntityCard({ element, editing }: ElementProps) {
   const art = useArtwork(playing ? entity : undefined);
 
   const titleRef = useFitTitle<HTMLSpanElement>(shownName);
+  // keyed on the raw reading: the shown text is worked out further down
+  const stateRef = useFitTitle<HTMLSpanElement>(
+    `${entity?.state ?? ''}${String(entity?.attributes.unit_of_measurement ?? '')}`,
+    true,
+  );
 
   if (!entityId || !entity) {
     return (
@@ -620,7 +651,9 @@ export default function EntityCard({ element, editing }: ElementProps) {
             class={glyphCls}
             style={glyphStyle}
           />
-          <span class={styles.state}>{mainText}</span>
+          <span ref={stateRef} class={styles.state}>
+            {mainText}
+          </span>
           {stateWord && !mainText && <span class={styles.stateWord}>{stateWord}</span>}
           {stateWord && !mainText && (
             // with state colours on, small cards say the state too

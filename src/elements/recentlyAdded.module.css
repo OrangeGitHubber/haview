@@ -161,9 +161,10 @@
 /* ---------- details ---------- */
 
 .detail {
+  position: relative;
   display: flex;
   gap: 18px;
-  padding: 18px;
+  padding: 18px 68px 18px 18px;
   flex-wrap: wrap;
 }
 
@@ -185,13 +186,13 @@
 
 .detailTitle {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--fs-lg);
 }
 
 .detailMeta {
   margin: 0;
   color: var(--text-dim);
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
 }
 
 .detailEp {
@@ -201,7 +202,7 @@
 
 .summary {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   max-height: 12rem;
   overflow-y: auto;
@@ -212,7 +213,7 @@
   padding-left: 1.1rem;
   display: grid;
   gap: 4px;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   max-height: 14rem;
   overflow-y: auto;
 }
@@ -221,14 +222,3 @@
   color: var(--text-dim);
 }
 
-.close {
-  align-self: flex-start;
-  margin-top: auto;
-  padding: 10px 18px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}

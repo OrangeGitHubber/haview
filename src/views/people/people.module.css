@@ -1,6 +1,6 @@
 .homeCount {
   margin-left: 10px;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--text-dim);
 }
@@ -229,19 +229,9 @@
 }
 
 .mapClose {
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
-  font-size: 1.05rem;
-  cursor: pointer;
-  padding: 6px 10px;
+  composes: hv-close from global;
 }
 
-.mapClose:hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
 
 .mapFrame {
   display: block;
@@ -262,14 +252,14 @@
 .mapAddress {
   min-width: 0;
   color: var(--text-dim);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 
 .mapLink {
   flex: 0 0 auto;
   color: var(--accent);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   text-decoration: none;
 }

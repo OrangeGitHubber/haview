@@ -114,7 +114,8 @@
 .state {
   flex: 1;
   min-width: 0;
-  font-size: calc(var(--fs-base) * var(--card-scale, 1));
+  /* --title-fit: set by useFitTitle(…, true) so a long reading fits */
+  font-size: calc(var(--fs-base) * var(--card-scale, 1) * var(--title-fit, 1));
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -231,7 +232,7 @@
   display: grid;
   place-items: center;
   color: var(--text-dim);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   text-align: center;
 }
 
@@ -287,7 +288,7 @@
 }
 
 .graphTime {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--text-dim);
 }
@@ -342,7 +343,7 @@
   place-items: center;
   height: 100%;
   color: var(--text-dim);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   text-align: center;
 }
 
@@ -462,19 +463,9 @@
 }
 
 .closeBtn {
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
-  font-size: 1.05rem;
-  cursor: pointer;
-  padding: 6px 10px;
+  composes: hv-close from global;
 }
 
-.closeBtn:hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
 
 .detailBody {
   padding: 18px;
@@ -484,7 +475,7 @@
 
 .detailDim {
   color: var(--text-dim);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .toggleBtn {
@@ -515,7 +506,7 @@
 .sliderRow {
   display: grid;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--text-dim);
 }
 
@@ -530,7 +521,7 @@
   background: none;
   border: none;
   color: var(--light-accent, var(--accent));
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   padding: 4px 0;
@@ -599,7 +590,7 @@
   border: 1px solid var(--border);
   border-radius: 50%;
   background: var(--surface-2);
-  font-size: 1.3rem;
+  font-size: var(--fs-lg);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -632,7 +623,7 @@
   background: none;
   color: var(--text-dim);
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   text-transform: capitalize;
 }
 
@@ -643,7 +634,7 @@
 }
 
 .nowPlaying {
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   font-weight: 600;
   text-align: center;
   overflow-wrap: anywhere;
@@ -969,4 +960,68 @@
   margin: 0;
   color: var(--text-dim);
   font-size: var(--fs-sm);
+}
+
+/* ---------- the one in-tile switch (FW window, Energy Now/Today,
+   Assignments Due/Grades/Recent): a quiet track, the picked option in
+   the accent. Settings dialogs keep their larger pill buttons. ---------- */
+.seg {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2-card, var(--surface-2));
+}
+
+.segBtn {
+  min-height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segBtn:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.segBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.segOn,
+.segOn:hover:not(:disabled) {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* icon in front of a card title (TitleIcon), sized with the title text */
+.titleIcon {
+  --ti: calc(var(--fs-title) * var(--card-scale, 1) * 1.15);
+  flex: 0 0 auto;
+  align-self: center;
+  width: var(--ti);
+  height: var(--ti);
+  margin-right: calc(var(--ti) * -0.15);
+  color: var(--accent);
+}
+.titleRow {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+}
+/* hidden with the title it belongs to */
+:global(.hide-card-title) .titleIcon {
+  display: none;
 }

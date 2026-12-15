@@ -30,6 +30,12 @@
   gap: 2px 12px;
 }
 
+/* the ✕ sits at the right end of the title row */
+.headClose {
+  margin-left: auto;
+  align-self: flex-start;
+}
+
 .crumb {
   color: var(--text-dim);
   font-weight: 500;

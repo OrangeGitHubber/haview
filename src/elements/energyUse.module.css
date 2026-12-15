@@ -62,37 +62,6 @@
   fill: currentColor;
 }
 
-.seg {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2-card, var(--surface-2));
-}
-
-.segBtn {
-  min-height: 28px;
-  padding: 0 10px;
-  border: none;
-  border-radius: calc(var(--radius-sm) - 2px);
-  background: none;
-  color: var(--text-dim);
-  font: inherit;
-  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.segBtn:hover {
-  color: var(--text);
-}
-
-.segActive {
-  background: var(--accent-dim);
-  color: var(--accent);
-}
-
 .note {
   margin: auto 0;
   color: var(--text-dim);

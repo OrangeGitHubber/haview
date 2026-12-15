@@ -21,7 +21,7 @@
   min-width: 0;
   color: var(--text-dim);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -360,7 +360,7 @@
   border: 1px dashed var(--border);
   border-radius: var(--radius);
   color: var(--text-dim);
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   text-align: center;
 }
 
@@ -453,7 +453,7 @@
   background: none;
   color: var(--text-dim);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .tabActive {
@@ -489,7 +489,7 @@
   background: none;
   color: var(--text-dim);
   cursor: pointer;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 
 .chipActive {
@@ -549,14 +549,14 @@
   border: none;
   cursor: pointer;
   font-weight: 650;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   text-align: left;
 }
 
 .areaCount {
   color: var(--text-dim);
   font-weight: 500;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 
 .entityList {
@@ -567,7 +567,7 @@
 .deviceHeading {
   padding: 8px 12px 2px;
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -729,12 +729,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
 }
 
 .entityId {
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   font-family: ui-monospace, monospace;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -809,7 +809,7 @@
 
 .noResults {
   color: var(--text-dim);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   text-align: center;
   padding: 18px 0;
 }
@@ -839,6 +839,12 @@
   min-width: 0;
   min-height: 0;
   transition: none;
+}
+
+/* Free layout cards: titles the size of a large tile's title (about 20px),
+   so a card title reads the same on every page whatever its layout */
+.item:not(.tileItem) .itemContent {
+  --fs-title: 1.25rem;
 }
 
 /*
@@ -912,11 +918,11 @@
   gap: 4px;
   padding: 0 10px 0 8px;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 999px;
   background: var(--surface-2);
   color: var(--text-dim);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 650;
   cursor: pointer;
   box-shadow: var(--shadow-sm);

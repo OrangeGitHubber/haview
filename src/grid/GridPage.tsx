@@ -354,11 +354,6 @@ export default function GridPage({
               </>
             )}
 
-            <div class={opt.footerRow}>
-              <button class={opt.closeBtn} onClick={() => setBgOpen(false)}>
-                Close
-              </button>
-            </div>
           </div>
         </Modal>
       )}

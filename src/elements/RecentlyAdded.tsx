@@ -6,6 +6,7 @@ import { Modal } from '../components/Modal';
 import { fmtDateTime } from '../lib/datetime';
 import styles from './recentlyAdded.module.css';
 import el from './elements.module.css';
+import { TitleIcon } from './TitleIcon';
 
 /**
  * "Recently added": movies and episodes Plex added in the last N hours (24 by
@@ -161,7 +162,10 @@ export default function RecentlyAdded({ element, editing }: ElementProps) {
 
   const head = (
     <div class={el.graphHead}>
-      <span class={`${el.name} card-title`}>{title}</span>
+      <span class={el.titleRow}>
+          <TitleIcon name="movie" />
+          <span class={`${el.name} card-title`}>{title}</span>
+        </span>
     </div>
   );
   const shell = (body: ComponentChildren) => (
@@ -237,6 +241,9 @@ function Details({ group, now, onClose }: { group: Group; now: number; onClose: 
   return (
     <Modal onClose={onClose} maxWidth={620} label={group.title}>
       <div class={styles.detail}>
+        <button class="hv-close hv-close-corner" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
         {i.poster && <img class={styles.detailPoster} src={`${i.poster}&w=400`} alt="" />}
         <div class={styles.detailText}>
           <h2 class={styles.detailTitle}>{group.title}</h2>
@@ -274,9 +281,6 @@ function Details({ group, now, onClose }: { group: Group; now: number; onClose: 
               ))}
             </ul>
           )}
-          <button class={styles.close} onClick={onClose}>
-            Close
-          </button>
         </div>
       </div>
     </Modal>

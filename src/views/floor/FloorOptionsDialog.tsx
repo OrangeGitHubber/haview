@@ -209,11 +209,6 @@ export function FloorOptionsDialog({
             Reset this floor to defaults
           </button>
         </section>
-        <div class={opt.footerRow}>
-          <button class={opt.closeBtn} onClick={onClose}>
-            Close
-          </button>
-        </div>
       </div>
     </Modal>
   );

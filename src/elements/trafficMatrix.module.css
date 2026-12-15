@@ -40,44 +40,13 @@
   flex: 0 0 auto;
   width: 1.25em;
   height: 1.25em;
+  color: var(--accent);
 }
 
 .titleText {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* time window: one quiet segmented control, like the other tiles' tools */
-.seg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2-card, var(--surface-2));
-}
-
-.segBtn {
-  min-height: 30px;
-  padding: 0 10px;
-  border: none;
-  border-radius: calc(var(--radius-sm) - 2px);
-  background: none;
-  color: var(--text-dim);
-  font: inherit;
-  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.segBtn:hover:not(:disabled) {
-  color: var(--text);
-}
-
-.segActive {
-  background: var(--accent-dim);
-  color: var(--accent);
 }
 
 .msg {
@@ -365,6 +334,20 @@
   gap: 10px;
 }
 
+/* title + ✕ (the shared close button) */
+.dialogHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dialogHead .dialogTitle {
+  flex: 1;
+  min-width: 0;
+  padding-top: 8px;
+}
+
 .dialogTitle {
   margin: 0;
   font-family: var(--font-display);
@@ -606,13 +589,16 @@
   color: var(--yellow);
 }
 
-/* Tiles layout: a data table wants smaller type than the tile ramp gives
-   big tiles, so the tokens are re-bound here (no large-tile step) */
-.card[data-tile] {
+/* Tiles layout: the table wants smaller type than the tile ramp gives big
+   tiles, so the tokens are re-bound for the body only (no large-tile step).
+   The header (title, window switch) keeps the tile's own sizes, the same as
+   every other tile's title and switch. */
+.card[data-tile] > :not(.head) {
   --fs-2xs: calc(var(--tile-u) * 0.08);
   --fs-xs: calc(var(--tile-u) * 0.09);
   --fs-sm: calc(var(--tile-u) * 0.105);
   --fs-title: calc(var(--tile-u) * 0.125);
+  font-size: calc(var(--fs-sm) * var(--card-scale, 1));
 }
 
 /* sub heading inside a section, e.g. "Kid's devices" */

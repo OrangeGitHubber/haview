@@ -345,6 +345,9 @@ export function AddElementModal({
         {tabBtn('areas', 'Areas')}
         {tabBtn('labels', 'Labels')}
         {tabBtn('widgets', 'Widgets')}
+        <button class="hv-close" style={{ marginLeft: 'auto' }} onClick={onClose} aria-label="Close">
+          ✕
+        </button>
       </div>
       <div class={styles.pickerBody}>{body}</div>
       {tab !== 'widgets' && (

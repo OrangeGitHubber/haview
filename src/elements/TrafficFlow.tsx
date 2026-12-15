@@ -230,6 +230,9 @@ export function TrafficFlow({
             {focusGroup && <span class={styles.crumb}> · {focusGroup.name}</span>}
           </h2>
           <span class={styles.sub}>{subtitle ?? `downloaded in the last ${windowLabel}`}</span>
+          <button class={`hv-close ${styles.headClose}`} onClick={onClose} aria-label="Close">
+            ✕
+          </button>
         </div>
         )}
 
@@ -407,11 +410,6 @@ export function TrafficFlow({
                   : 'Tap an item for details.'
                 : `Tap a group to open it, or ${noun === 'apps' ? 'an app' : 'an item'} for details.`}
             </span>
-          )}
-          {!inline && (
-            <button class={tm.btn} onClick={onClose}>
-              Close
-            </button>
           )}
         </div>
       </div>

@@ -90,7 +90,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: none;
-  font-size: 15px;
+  font-size: var(--fs-base);
   cursor: pointer;
   opacity: 0.45;
   filter: grayscale(1);

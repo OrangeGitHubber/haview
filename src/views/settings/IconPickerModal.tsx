@@ -1,6 +1,7 @@
 import { Modal } from '../../components/Modal';
 import { pageIcons } from '../../lib/icons';
 import styles from './settings.module.css';
+import opt from '../../components/options.module.css';
 
 export function IconPickerModal({
   current,
@@ -12,7 +13,13 @@ export function IconPickerModal({
   onClose: () => void;
 }) {
   return (
-    <Modal onClose={onClose} maxWidth={340}>
+    <Modal onClose={onClose} maxWidth={340} label="Pick an icon">
+      <header class={opt.header}>
+        <span>Pick an icon</span>
+        <button class={opt.close} onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </header>
       <div class={styles.iconGrid}>
         {Object.entries(pageIcons).map(([name, path]) => (
           <button

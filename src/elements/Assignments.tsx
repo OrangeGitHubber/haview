@@ -5,6 +5,7 @@ import { useTile } from '../grid/tileContext';
 import { Modal } from '../components/Modal';
 import styles from './assignments.module.css';
 import el from './elements.module.css';
+import { TitleIcon } from './TitleIcon';
 
 /**
  * "Assignments": school work from Infinite Campus (Campus Parent), one column
@@ -243,16 +244,19 @@ export default function Assignments({ element }: ElementProps) {
   const shell = (body: ComponentChildren, note?: string) => (
     <div class={`${el.card} ${styles.card}`} data-tile={tile ?? undefined}>
       <div class={el.graphHead}>
-        <span class={`${el.name} card-title`}>{title}</span>
+        <span class={el.titleRow}>
+          <TitleIcon name="school" />
+          <span class={`${el.name} card-title`}>{title}</span>
+        </span>
         {note && <span class={styles.note}>{note}</span>}
         {load.state === 'ok' && (
-          <div class={styles.tabs} role="tablist">
+          <div class={`${el.seg} ${styles.tabs}`} role="tablist">
             {VIEWS.map((v) => (
               <button
                 key={v.id}
                 role="tab"
                 aria-selected={view === v.id}
-                class={`${styles.tab}${view === v.id ? ` ${styles.tabOn}` : ''}`}
+                class={`${el.segBtn}${view === v.id ? ` ${el.segOn}` : ''}`}
                 onClick={() => setView(v.id)}
               >
                 {v.label}
@@ -393,6 +397,9 @@ function Details({ a, who, onClose }: { a: Assignment; who: string; onClose: () 
   return (
     <Modal onClose={onClose} maxWidth={480} label={a.name}>
       <div class={styles.detail}>
+        <button class="hv-close hv-close-corner" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
         <p class={styles.detailWho}>
           {who} · {a.course}
         </p>
@@ -423,9 +430,6 @@ function Details({ a, who, onClose }: { a: Assignment; who: string; onClose: () 
             </>
           )}
         </dl>
-        <button class={styles.close} onClick={onClose}>
-          Close
-        </button>
       </div>
     </Modal>
   );
@@ -543,6 +547,9 @@ function CourseDetails({
   return (
     <Modal onClose={onClose} maxWidth={520} label={g.course}>
       <div class={styles.detail}>
+        <button class="hv-close hv-close-corner" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
         <p class={styles.detailWho}>
           {s.name} · {g.term} {g.task ? `· ${g.task}` : ''}
         </p>
@@ -581,9 +588,6 @@ function CourseDetails({
             </div>
           </>
         )}
-        <button class={styles.close} onClick={onClose}>
-          Close
-        </button>
       </div>
     </Modal>
   );

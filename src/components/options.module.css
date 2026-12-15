@@ -14,24 +14,9 @@
 }
 
 .close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
-  font-size: var(--fs-base);
-  cursor: pointer;
-  padding: 0 10px;
+  composes: hv-close from global;
 }
 
-.close:hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
 
 .close:disabled {
   opacity: 0.4;

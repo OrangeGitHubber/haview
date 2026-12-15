@@ -326,11 +326,6 @@ export function OptionsDialog({
             {removeLabel}
           </button>
         </div>
-        <div class={opt.footerRow}>
-          <button class={opt.closeBtn} onClick={onClose}>
-            Close
-          </button>
-        </div>
       </div>
     </Modal>
   );

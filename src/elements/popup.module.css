@@ -21,14 +21,14 @@
 }
 
 .triggerLabel {
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 650;
 }
 
 .hint {
   margin: auto;
   color: var(--text-dim);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   text-align: center;
 }
 
@@ -118,7 +118,7 @@
 }
 
 .panelEmptyHint {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
@@ -168,7 +168,7 @@
   border: 1px dashed var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -206,7 +206,7 @@
 
 .subCollection span {
   max-width: 100%;
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -240,20 +240,9 @@
 }
 
 .popupClose {
-  flex: 0 0 auto;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
-  font-size: 1.05rem;
-  cursor: pointer;
-  padding: 6px 10px;
+  composes: hv-close from global;
 }
 
-.popupClose:hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
 
 .popupBody {
   padding: 16px;

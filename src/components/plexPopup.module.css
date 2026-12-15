@@ -120,22 +120,10 @@
 }
 
 .close {
+  composes: hv-close from global;
   margin-left: auto;
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  cursor: pointer;
 }
 
-.close:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
 
 .closeIcon {
   width: 1.3em;
@@ -161,7 +149,7 @@
 
 .poster {
   aspect-ratio: 2 / 3;
-  border-radius: 14px;
+  border-radius: var(--radius);
   overflow: hidden;
   background: rgba(255, 255, 255, 0.08);
   box-shadow:
@@ -221,7 +209,7 @@
 
 .tag {
   padding: 0.15em 0.6em;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 0.78em;
   font-weight: 700;
   background: rgba(255, 255, 255, 0.12);

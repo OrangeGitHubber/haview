@@ -38,7 +38,7 @@
   justify-content: center;
   gap: 8px 14px;
   padding: 12px 22px;
-  border-radius: 18px;
+  border-radius: calc(var(--radius) + 6px);
   background: #7c4a1e;
   color: #fff;
   box-shadow: 0 10px 40px rgba(124, 74, 30, 0.55);

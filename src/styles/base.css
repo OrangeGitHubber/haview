@@ -60,7 +60,7 @@ video {
 }
 
 .view-title {
-  font-size: 1.35rem;
+  font-size: var(--fs-lg);
   font-weight: 650;
   margin-bottom: 14px;
 }
@@ -96,7 +96,7 @@ video {
   background: none;
   border: none;
   color: var(--text-dim);
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   font-weight: 550;
   cursor: pointer;
 }
@@ -196,7 +196,7 @@ video {
   }
 
   .nav-brand-title {
-    font-size: 0.82rem;
+    font-size: var(--fs-xs);
     font-weight: 750;
     line-height: 1.15;
     overflow-wrap: anywhere;
@@ -233,7 +233,7 @@ video {
   padding: 8px 16px;
   padding-top: calc(8px + env(safe-area-inset-top));
   text-align: center;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   font-weight: 550;
 }
 
@@ -280,7 +280,7 @@ video {
 .nav-screen {
   max-width: 100%;
   color: var(--text-dim);
-  font-size: 0.62rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   text-align: center;
   overflow: hidden;
@@ -528,7 +528,7 @@ video {
 .setup-card label {
   display: grid;
   gap: 5px;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--text-dim);
 }
 
@@ -575,12 +575,12 @@ video {
   border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 
 .setup-hint {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
@@ -744,11 +744,11 @@ html[data-nav='dock'] .nav {
 
 /* Classic keeps squarer corners, like its cards */
 html[data-nav='dock']:not([data-look]) .nav {
-  border-radius: 16px;
+  border-radius: calc(var(--radius) + 4px);
 }
 
 html[data-nav='dock']:not([data-look]) .nav-item {
-  border-radius: 11px;
+  border-radius: calc(var(--radius) - 1px);
 }
 
 html[data-nav='dock'] .nav-brand,
@@ -770,7 +770,7 @@ html[data-nav='dock'] .nav-item {
   padding: 10px 16px;
   border-radius: 999px;
   color: var(--text-dim);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -816,7 +816,7 @@ html[data-nav='dock'] .shell-main {
     flex-direction: column;
     gap: 2px;
     padding: 7px 8px;
-    font-size: 0.64rem;
+    font-size: var(--fs-2xs);
   }
 
   html[data-nav='dock'] .nav-bottom .nav-item {
@@ -826,4 +826,48 @@ html[data-nav='dock'] .shell-main {
   html[data-nav='dock'] .nav-refresh {
     display: none;
   }
+}
+
+/* ---------- the one dialog close button (✕, top right of every dialog) ----------
+   CSS modules pull it in with `composes: hv-close from global;` and add only
+   their own placement. A faint plate keeps it visible over photos and skies. */
+.hv-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-base);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.hv-close:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.hv-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* a ✕ for dialogs without a title row (detail views): top right corner */
+.hv-close-corner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
 }

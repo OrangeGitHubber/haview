@@ -175,13 +175,13 @@ export default function CalendarOptionsEditor({
             <Field label="Card background">
               <div class={opt.seg}>
                 <button
-                  class={`${opt.segBtn}${!o.agendaCard ? ` ${opt.segActive}` : ''}`}
+                  class={`${opt.segBtn}${o.agendaCard === false ? ` ${opt.segActive}` : ''}`}
                   onClick={() => set({ agendaCard: false })}
                 >
                   None
                 </button>
                 <button
-                  class={`${opt.segBtn}${o.agendaCard ? ` ${opt.segActive}` : ''}`}
+                  class={`${opt.segBtn}${o.agendaCard !== false ? ` ${opt.segActive}` : ''}`}
                   onClick={() => set({ agendaCard: true })}
                 >
                   Surface

@@ -31,6 +31,7 @@ import { PinPad } from '../components/PinPad';
 import { isLocked } from '../lib/pin';
 import type { FlowApp, TrafficGroup } from './trafficGroups';
 import styles from './trafficMatrix.module.css';
+import el from './elements.module.css';
 import { useTile } from '../grid/tileContext';
 import { useElementSize } from '../lib/useElementSize';
 import { deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
@@ -460,11 +461,11 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
             {nameDiffs.length > 0 && <span class={styles.syncBadge}>{nameDiffs.length}</span>}
           </button>
         )}
-        <div class={styles.seg} role="group" aria-label="Time window">
+        <div class={el.seg} role="group" aria-label="Time window">
           {WINDOWS.map((w) => (
             <button
               key={w.seconds}
-              class={`${styles.segBtn}${w.seconds === win ? ` ${styles.segActive}` : ''}`}
+              class={`${el.segBtn}${w.seconds === win ? ` ${el.segOn}` : ''}`}
               onClick={() => setWin(w.seconds)}
               disabled={editing}
             >
@@ -780,9 +781,14 @@ function SyncNamesDialog({
   return (
     <Modal onClose={onClose} maxWidth={520} labelledBy="tm-sync-title">
       <div class={styles.dialog}>
-        <h2 id="tm-sync-title" class={styles.dialogTitle}>
-          Sync names with UniFi
-        </h2>
+        <div class={styles.dialogHead}>
+          <h2 id="tm-sync-title" class={styles.dialogTitle}>
+            Sync names with UniFi
+          </h2>
+          <button class="hv-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
         {diffs.length === 0 ? (
           <p class={styles.dialogNote}>
             Every device you renamed here already has the same name in UniFi. Devices you did not rename always
@@ -821,9 +827,6 @@ function SyncNamesDialog({
               Use UniFi name{picked.length === 1 ? '' : 's'}
             </button>
           )}
-          <button class={styles.btn} onClick={onClose}>
-            Close
-          </button>
         </div>
       </div>
     </Modal>
@@ -852,9 +855,14 @@ function CellDialog({
   return (
     <Modal onClose={onClose} maxWidth={420} labelledBy="tm-dialog-title">
       <div class={styles.dialog}>
-        <h2 id="tm-dialog-title" class={styles.dialogTitle}>
-          {cell.app} · {cell.device}
-        </h2>
+        <div class={styles.dialogHead}>
+          <h2 id="tm-dialog-title" class={styles.dialogTitle}>
+            {cell.app} · {cell.device}
+          </h2>
+          <button class="hv-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
         <p class={styles.dialogLine}>
           Last {windowLabel}: <strong>{fmtBytes(cell.down)}</strong> down, <strong>{fmtBytes(cell.up)}</strong> up
         </p>
@@ -886,9 +894,6 @@ function CellDialog({
                 Block {cell.app}
               </button>
             ))}
-          <button class={styles.btn} onClick={onClose}>
-            Close
-          </button>
         </div>
       </div>
     </Modal>
@@ -925,9 +930,14 @@ function DeviceDialog({
   return (
     <Modal onClose={onClose} maxWidth={420} labelledBy="tm-dev-title">
       <div class={styles.dialog}>
-        <h2 id="tm-dev-title" class={styles.dialogTitle}>
-          {name}
-        </h2>
+        <div class={styles.dialogHead}>
+          <h2 id="tm-dev-title" class={styles.dialogTitle}>
+            {name}
+          </h2>
+          <button class="hv-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
         <p class={styles.dialogLine}>
           <span class={styles.mac}>{mac}</span>
         </p>
@@ -991,9 +1001,6 @@ function DeviceDialog({
                 Block all internet
               </button>
             ))}
-          <button class={styles.btn} onClick={onClose}>
-            Close
-          </button>
         </div>
       </div>
     </Modal>

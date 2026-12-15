@@ -117,7 +117,8 @@ export function calendarOptionsOf(
     showDots: o.showDots !== false,
     // marker wins; else derive from the legacy showDots flag
     marker: (o.marker ?? (o.showDots === false ? 'hide' : 'dot')) as EntryMarker,
-    agendaCard: o.agendaCard === true,
+    // a card like every other tile, unless turned off for this calendar
+    agendaCard: o.agendaCard !== false,
     agendaFill: o.agendaFill === true,
   };
 }

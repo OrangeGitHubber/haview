@@ -41,27 +41,10 @@
 }
 
 .close {
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(15, 23, 42, 0.18);
-  color: #fff;
-  font-size: 1em;
-  cursor: pointer;
+  composes: hv-close from global;
 }
 
-.close:hover {
-  background: rgba(15, 23, 42, 0.35);
-}
 
-.close:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
 
 .msg {
   margin: 0;
@@ -227,18 +210,18 @@
 }
 
 .tempText {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   fill: var(--text-dim);
 }
 
 .tempStrong {
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   fill: var(--text);
 }
 
 .markText {
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .rainBg {
@@ -251,7 +234,7 @@
 }
 
 .rainText {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   fill: var(--text);
 }
