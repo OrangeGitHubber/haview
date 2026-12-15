@@ -34,6 +34,7 @@ import styles from './trafficMatrix.module.css';
 import { useTile } from '../grid/tileContext';
 import { useElementSize } from '../lib/useElementSize';
 import { deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
+import { placedMacs, sectionsOf, type DeviceSection } from './trafficSections';
 /* MDI paths, inlined: importing them from '@mdi/js' pulls the whole 2.8 MB set into this tile */
 const mdiCancel =
   'M12 2C17.5 2 22 6.5 22 12S17.5 22 12 22 2 17.5 2 12 6.5 2 12 2M12 4C10.1 4 8.4 4.6 7.1 5.7L18.3 16.9C19.3 15.5 20 13.8 20 12C20 7.6 16.4 4 12 4M16.9 18.3L5.7 7.1C4.6 8.4 4 10.1 4 12C4 16.4 7.6 20 12 20C13.9 20 15.6 19.4 16.9 18.3Z';
@@ -53,17 +54,18 @@ function Ico({ d, class: cls }: { d: string; class?: string }) {
   );
 }
 
-type RowKind = 'family' | 'infra' | 'media';
-
 export interface TrafficMatrixOptions {
   /** default window in seconds (one of WINDOWS) */
   window?: number;
-  /** chosen device MACs, in row order; empty = the busiest `deviceCount` */
+  /** device sections with their sub headings (see trafficSections.ts); unset = the
+      old layout below */
+  sections?: DeviceSection[];
+  /** old layout: top section in row order; empty = the busiest `deviceCount` */
   devices?: string[];
   deviceCount?: number;
-  /** servers / network gear shown in a second, view-only section (never blockable here) */
+  /** old layout: servers / network gear, second section, view only */
   infraDevices?: string[];
-  /** TVs / streamers, shown in the second section after the servers (still blockable) */
+  /** old layout: TVs / streamers, second section after the servers */
   mediaDevices?: string[];
   /** chosen compound app ids, in column order; empty = the busiest `appCount` */
   apps?: number[];
@@ -171,14 +173,11 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
 
   // devices picked in the settings (and renamed ones, for "Sync names"):
   // ask the server for their UniFi names too
-  const chosenMacs = [
-    ...new Set([
-      ...(o.devices ?? []),
-      ...(o.infraDevices ?? []),
-      ...(o.mediaDevices ?? []),
-      ...Object.keys(o.deviceLabels ?? {}),
-    ]),
-  ];
+  const sections = useMemo(
+    () => sectionsOf(o),
+    [o.sections, o.devices, o.deviceCount, o.infraDevices, o.mediaDevices],
+  );
+  const chosenMacs = [...new Set([...placedMacs(sections), ...Object.keys(o.deviceLabels ?? {})])];
 
   /** renamed devices whose name here differs from the one UniFi has now */
   const nameDiffs = useMemo(() => {
@@ -258,42 +257,50 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
     const devLabel = (mac: string, fallback: string) =>
       o.deviceLabels?.[mac]?.trim() || (fallback !== mac ? fallback : data.deviceNames?.[mac]) || fallback;
 
-    const infraMacs = new Set(o.infraDevices ?? []);
-    const mediaMacs = new Set((o.mediaDevices ?? []).filter((m) => !infraMacs.has(m)));
-    const inSecond = (mac: string) => infraMacs.has(mac) || mediaMacs.has(mac);
-    const row = (mac: string, kind: RowKind) => {
+    const placed = new Set(placedMacs(sections));
+    const busyTaken = new Set<string>();
+    type Row = {
+      mac: string;
+      type: DeviceType;
+      name: string;
+      usage: [number, number, number][];
+      /** index of its section */
+      sec: number;
+      /** sub heading id, if any */
+      group?: string;
+      /** view only: servers and network gear */
+      infra: boolean;
+      /** not the top section: own heat / bar scale, blue-grey, no 🏆 */
+      lower: boolean;
+    };
+    const row = (mac: string, sec: number, s: DeviceSection, group?: { id: string; viewOnly?: boolean }): Row => {
       const c = byMac.get(mac);
       const name = devLabel(mac, c?.name ?? mac);
       const picked = o.deviceTypes?.[mac];
+      const viewOnly = !!(s.viewOnly || group?.viewOnly);
       const type: DeviceType = isDeviceType(picked)
         ? picked
         : guessDeviceType(
             [o.deviceLabels?.[mac], c?.name, data.deviceNames?.[mac]],
             data.seen?.[mac],
-            kind === 'infra' ? 'server' : kind === 'media' ? 'tv' : 'other',
+            viewOnly ? 'server' : (s.icon ?? 'other'),
           );
-      return {
-        mac,
-        type,
-        name,
-        usage: c?.usage ?? [],
-        kind,
-        /** view only: servers and network gear */
-        infra: kind === 'infra',
-        /** second section (servers + media): own heat / bar scale, no 🏆 */
-        lower: kind !== 'family',
-      };
+      return { mac, type, name, usage: c?.usage ?? [], sec, group: group?.id, infra: viewOnly, lower: sec > 0 };
     };
-    const familyRows =
-      o.devices && o.devices.length > 0
-        ? o.devices.filter((mac) => !inSecond(mac)).map((mac) => row(mac, 'family'))
-        : data.clients
-            .filter((c) => !inSecond(c.mac))
-            .slice(0, Math.max(1, o.deviceCount ?? 8))
-            .map((c) => row(c.mac, 'family'));
-    const infraRows = (o.infraDevices ?? []).map((mac) => row(mac, 'infra'));
-    const mediaRows = [...mediaMacs].map((mac) => row(mac, 'media'));
-    const rows = [...familyRows, ...infraRows, ...mediaRows];
+    const rows: Row[] = [];
+    sections.forEach((s, sec) => {
+      const groups = s.groups ?? [];
+      if (s.busiest && s.devices.length === 0 && groups.every((g) => g.devices.length === 0)) {
+        for (const c of data.clients.filter((c) => !placed.has(c.mac) && !busyTaken.has(c.mac)).slice(0, s.busiest)) {
+          busyTaken.add(c.mac);
+          rows.push(row(c.mac, sec, s));
+        }
+        return;
+      }
+      for (const mac of s.devices) rows.push(row(mac, sec, s));
+      for (const g of groups) for (const mac of g.devices) rows.push(row(mac, sec, s, g));
+    });
+    const familyRows = rows.filter((r) => !r.lower);
 
     const appById = new Map(data.apps.map((a) => [a.id, a]));
     const hideUnid = o.hideUnidentified !== false;
@@ -334,30 +341,20 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
       return r.usage.reduce((s, [id, d, u]) => (shown.has(id) ? s : s + d + u), 0);
     });
     // heat is scaled per section, so busy servers don't wash out the family rows
-    let max = 0;
-    let lowerMax = 0;
+    const secMax = sections.map(() => 0);
     cells.forEach((cellRow, i) => {
-      for (const [d, u] of cellRow) {
-        if (rows[i].lower) lowerMax = Math.max(lowerMax, d + u);
-        else max = Math.max(max, d + u);
-      }
+      for (const [d, u] of cellRow) secMax[rows[i].sec] = Math.max(secMax[rows[i].sec], d + u);
     });
-    const hasInfra = infraRows.length > 0;
-    const hasMedia = mediaRows.length > 0;
-    const lowerTitle = hasInfra && hasMedia ? 'Network, servers & media' : hasInfra ? 'Network & servers' : 'Media';
 
     const blocked = new Map<string, boolean>();
     for (const b of data.blocks) blocked.set(`${b.mac}|${b.appId}`, b.enabled);
     const devBlocked = new Set((data.deviceBlocks ?? []).filter((b) => b.enabled).map((b) => b.mac));
 
-    return { rows, colInfo, cells, other, max, lowerMax, lowerTitle, hasInfra, blocked, devBlocked };
+    return { rows, colInfo, cells, other, secMax, blocked, devBlocked };
   }, [
     data,
     allNames,
-    o.devices,
-    o.deviceCount,
-    o.infraDevices,
-    o.mediaDevices,
+    sections,
     o.apps,
     o.appCount,
     o.deviceLabels,
@@ -427,16 +424,14 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
     });
   }, [flow, flowData, allNames, o.appLabels]);
   const dayDown = new Map<string, number>((daySource?.clients ?? []).map((c) => [c.mac, c.down]));
-  // the trophy goes to the busiest family device; the second section gets its own bar scale
-  let dayMax = 0;
+  // every section gets its own bar scale; the trophy goes to the busiest device of the top one
+  const daySecMax = sections.map(() => 0);
   let dayTop = '';
-  let dayLowerMax = 0;
   for (const r of view?.rows ?? []) {
     const v = dayDown.get(r.mac) ?? 0;
-    if (r.lower) dayLowerMax = Math.max(dayLowerMax, v);
-    else if (v > dayMax) {
-      dayMax = v;
-      dayTop = r.mac;
+    if (v > daySecMax[r.sec]) {
+      daySecMax[r.sec] = v;
+      if (!r.lower) dayTop = r.mac;
     }
   }
 
@@ -510,27 +505,42 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
             <tbody>
               {view.rows.map((r, ri) => (
                 <Fragment key={r.mac}>
-                {r.lower && (ri === 0 || !view.rows[ri - 1].lower) && (
+                {(ri === 0 || view.rows[ri - 1].sec !== r.sec) && (
                   <>
                     {ri > 0 && (
                       <tr class={styles.gapRow} aria-hidden="true">
                         <td colSpan={span} />
                       </tr>
                     )}
-                    <tr class={styles.sectionRow}>
-                      <th colSpan={span}>
-                        <div class={styles.sectionLabel}>
-                          <Ico d={deviceTypeInfo(view.hasInfra ? 'server' : 'tv').icon} />
-                          {view.lowerTitle}
-                          {view.hasInfra && <span class={styles.sectionNote}>servers are view only</span>}
-                        </div>
-                      </th>
-                    </tr>
+                    {sections[r.sec].title.trim() && (
+                      <tr class={styles.sectionRow}>
+                        <th colSpan={span}>
+                          <div class={styles.sectionLabel}>
+                            {sections[r.sec].icon && <Ico d={deviceTypeInfo(sections[r.sec].icon as DeviceType).icon} />}
+                            {sections[r.sec].title.trim()}
+                            {sections[r.sec].viewOnly && <span class={styles.sectionNote}>view only</span>}
+                          </div>
+                        </th>
+                      </tr>
+                    )}
                   </>
+                )}
+                {r.group && (ri === 0 || view.rows[ri - 1].group !== r.group || view.rows[ri - 1].sec !== r.sec) && (
+                  <tr class={styles.groupRow}>
+                    <th colSpan={span}>
+                      <div class={styles.groupLabel}>
+                        {groupOf(sections, r.sec, r.group)?.title.trim() || 'Group'}
+                        {groupOf(sections, r.sec, r.group)?.viewOnly && !sections[r.sec].viewOnly && (
+                          <span class={styles.sectionNote}>view only</span>
+                        )}
+                      </div>
+                    </th>
+                  </tr>
                 )}
                 <tr
                   class={[
                     r.lower ? styles.rowLower : '',
+                    r.group ? styles.rowGrouped : '',
                     r.infra ? styles.rowInfra : '',
                     !r.infra && view.devBlocked.has(r.mac) ? styles.rowBlocked : '',
                   ]
@@ -573,7 +583,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                       style={
                         {
                           '--pct': (() => {
-                            const m = r.lower ? dayLowerMax : dayMax;
+                            const m = daySecMax[r.sec];
                             return m > 0 ? `${Math.round(((dayDown.get(r.mac) ?? 0) / m) * 100)}%` : '0%';
                           })(),
                         } as Record<string, string>
@@ -610,7 +620,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                     const mine = view.blocked.get(key) === true;
                     const others: OtherRule[] = data?.otherRules[key] ?? [];
                     const otherBlock = others.find((x) => x.action === 'block');
-                    const scale = r.lower ? view.lowerMax : view.max;
+                    const scale = view.secMax[r.sec];
                     const heat = total > 0 && scale > 0 ? Math.log10(total + 1) / Math.log10(scale + 1) : 0;
                     const cls = [
                       styles.cell,
@@ -976,6 +986,10 @@ function DeviceDialog({
       </div>
     </Modal>
   );
+}
+
+function groupOf(sections: DeviceSection[], sec: number, id: string) {
+  return sections[sec]?.groups?.find((g) => g.id === id);
 }
 
 /** not seen for over a week: probably an old private MAC */

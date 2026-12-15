@@ -18,6 +18,16 @@ import {
 } from './trafficApi';
 import { DEVICE_TYPES, deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
 import { TrafficGroupsEditor } from './TrafficGroupsEditor';
+import { TrafficSectionsEditor, placeName } from './TrafficSectionsEditor';
+import {
+  moveDevice,
+  parsePlace,
+  placeKey,
+  placeOf,
+  placedMacs,
+  sectionsOf,
+  type DeviceSection,
+} from './trafficSections';
 import opt from '../components/options.module.css';
 import styles from './trafficMatrixOptions.module.css';
 
@@ -46,24 +56,28 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
   }, []);
 
   useEffect(() => {
-    fetchTraffic(604800, [...(o.devices ?? []), ...(o.infraDevices ?? []), ...(o.mediaDevices ?? [])])
+    fetchTraffic(604800, placedMacs(sectionsOf(o)))
       .then(setWeek)
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  const devices = o.devices ?? [];
-  const infra = o.infraDevices ?? [];
-  const media = o.mediaDevices ?? [];
-
-  /** a device is in at most one section */
-  const setRole = (mac: string, role: 'family' | 'infra' | 'media' | 'none') => {
-    const put = (list: string[], mine: boolean) =>
-      mine ? (list.includes(mac) ? list : [...list, mac]) : list.filter((m) => m !== mac);
-    set({
-      devices: put(devices, role === 'family'),
-      infraDevices: put(infra, role === 'infra'),
-      mediaDevices: put(media, role === 'media'),
-    });
+  const sections = sectionsOf(o);
+  const placed = placedMacs(sections);
+  /** sections replace the old devices / infraDevices / mediaDevices lists */
+  const setSections = (next: DeviceSection[]) =>
+    set({ sections: next, devices: undefined, infraDevices: undefined, mediaDevices: undefined });
+  /** the section (and sub heading) a device's row is in, for the device list */
+  const placeOptions = sections.flatMap((s) => [
+    { key: placeKey({ section: s.id }), label: placeName(sections, { section: s.id }) },
+    ...(s.groups ?? []).map((g) => ({
+      key: placeKey({ section: s.id, group: g.id }),
+      label: placeName(sections, { section: s.id, group: g.id }),
+    })),
+  ]);
+  const viewOnlyAt = (mac: string) => {
+    const p = placeOf(sections, mac);
+    const s = p && sections.find((x) => x.id === p.section);
+    return !!s && (!!s.viewOnly || !!(s.groups ?? []).find((g) => g.id === p?.group)?.viewOnly);
   };
   const apps = o.apps ?? [];
 
@@ -78,7 +92,7 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
     guessDeviceType(
       [o.deviceLabels?.[mac], name, week?.deviceNames?.[mac]],
       week?.seen?.[mac],
-      infra.includes(mac) ? 'server' : media.includes(mac) ? 'tv' : 'other',
+      viewOnlyAt(mac) ? 'server' : (sections.find((s) => s.id === placeOf(sections, mac)?.section)?.icon ?? 'other'),
     );
 
   const toggleIn = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -94,7 +108,7 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
   const devRows = week
     ? [
         ...week.clients.map((c) => ({ mac: c.mac, name: c.name, total: c.total })),
-        ...[...devices, ...infra, ...media]
+        ...placed
           .filter((m, i, all) => all.indexOf(m) === i && !week.clients.some((c) => c.mac === m))
           .map((m) => ({ mac: m, name: week.deviceNames?.[m] ?? m, total: 0 })),
       ]
@@ -263,28 +277,21 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
       )}
 
       {week && (
-        <Section
-          title={`Devices (family: ${devices.length ? `${devices.length} chosen` : 'busiest'}, servers: ${infra.length}, media: ${media.length})`}
-        >
-          {devices.length === 0 && (
-            <Field label="How many">
-              <input
-                class={opt.num}
-                type="number"
-                min={1}
-                max={40}
-                value={o.deviceCount ?? 8}
-                onInput={(e) => set({ deviceCount: Number((e.target as HTMLInputElement).value) || 8 })}
-              />
-            </Field>
-          )}
+        <Section title={`Sections (${sections.length})`}>
+          <TrafficSectionsEditor
+            options={o}
+            devices={devRows.map((d) => ({ mac: d.mac, name: o.deviceLabels?.[d.mac]?.trim() || d.name }))}
+            onChange={setSections}
+          />
+        </Section>
+      )}
+
+      {week && (
+        <Section title={`Devices (${placed.length} on the tile)`}>
           <p class={styles.note}>
-            <strong>👪 Family</strong>: the top section, blockable. Rows follow the order you pick them; with none
-            picked it shows the busiest devices. <strong>🖥️ Server</strong>: the second section, after a gap, view
-            only (use it for Unraid, VMs, Plex, the gateway…). <strong>📺 Media</strong>: also in the second section,
-            after the servers (TVs, Fire TVs, Shield…), still blockable. Last 7 days, busiest first. The grey
-            time is when UniFi last saw that MAC: phones with a rotating private address leave old entries behind
-            that stop being seen.
+            Every device from the last 7 days, busiest first. Pick the section (and sub heading) its row goes in;
+            it lands at the end there. The grey time is when UniFi last saw that MAC: phones with a rotating private
+            address leave old entries behind that stop being seen.
           </p>
           <input
             class={styles.filter}
@@ -299,32 +306,6 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
               .map((d) => (
                 <div key={d.mac} class={`${styles.item} ${styles.devItem}`}>
                   <div class={styles.check}>
-                    <div class={styles.roles} role="group" aria-label={`Section for ${d.name}`}>
-                      <button
-                        class={`${styles.role}${devices.includes(d.mac) ? ` ${styles.roleOn}` : ''}`}
-                        onClick={() => setRole(d.mac, devices.includes(d.mac) ? 'none' : 'family')}
-                        aria-pressed={devices.includes(d.mac)}
-                        title="Family section (blockable)"
-                      >
-                        👪
-                      </button>
-                      <button
-                        class={`${styles.role}${infra.includes(d.mac) ? ` ${styles.roleOn}` : ''}`}
-                        onClick={() => setRole(d.mac, infra.includes(d.mac) ? 'none' : 'infra')}
-                        aria-pressed={infra.includes(d.mac)}
-                        title="Network & servers section (view only)"
-                      >
-                        🖥️
-                      </button>
-                      <button
-                        class={`${styles.role}${media.includes(d.mac) ? ` ${styles.roleOn}` : ''}`}
-                        onClick={() => setRole(d.mac, media.includes(d.mac) ? 'none' : 'media')}
-                        aria-pressed={media.includes(d.mac)}
-                        title="Media section (TVs, streamers; blockable)"
-                      >
-                        📺
-                      </button>
-                    </div>
                     <svg class={styles.typeIcon} viewBox="0 0 24 24" aria-hidden="true">
                       <path
                         d={
@@ -352,6 +333,21 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
                     </span>
                     <span class={styles.size}>{fmtBytes(d.total)}</span>
                   </div>
+                  <select
+                    class={`${styles.typeSelect}${placeOf(sections, d.mac) ? ` ${styles.placeOn}` : ''}`}
+                    value={placeKey(placeOf(sections, d.mac))}
+                    onChange={(e) =>
+                      setSections(moveDevice(sections, d.mac, parsePlace((e.target as HTMLSelectElement).value)))
+                    }
+                    aria-label={`Section for ${d.name}`}
+                  >
+                    <option value="">Not on the tile</option>
+                    {placeOptions.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
                   <select
                     class={styles.typeSelect}
                     value={isDeviceType(o.deviceTypes?.[d.mac]) ? o.deviceTypes?.[d.mac] : ''}

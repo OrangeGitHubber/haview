@@ -114,27 +114,45 @@ Assistant has no built-in speaker verification, and community speaker-ID
 add-ons guess *who* is talking for personalisation; a recording or a
 similar voice can pass.
 
-## Two sections: family, then servers & media
+## Sections and sub headings
 
-The tile has two sections with a blank gap and a labelled divider between
-them. Both are set in its settings (⚙️ on the tile in edit mode →
-**Devices**), where every device has three toggles:
+Devices are shown in **sections**, each with a heading and a gap before it,
+and a section can hold **sub headings** (groups) that split it further, for
+example "Personal devices" › "Kid's devices", or a section "Alexas" or
+"TVs". All of it is set in the tile's settings (⚙️ on the tile in edit mode →
+**Sections**):
 
-- **👪 Family**: the top section. Blockable (app cells and the device name).
-  Rows follow the order you pick them; with none picked, the busiest devices
-  are shown.
-- **🖥️ Server**: the second section, **view only**: no Block buttons, and
+- **+ New section** / **+ Sub heading**, rename them, move sections and sub
+  headings up or down, delete them (a deleted sub heading's devices stay in
+  its section; a deleted section's devices leave the tile).
+- An **icon** per section heading (the device type icons). An empty heading
+  is not drawn.
+- **View only** per section or per sub heading: no Block buttons, and
   clicking the name explains why. Use it for the NAS/Unraid, VMs, Home
   Assistant, Plex, the gateway: blocking those would take down services,
   possibly haview itself.
-- **📺 Media**: also the second section, after the servers (TVs, Fire TVs,
-  Shield…). Still blockable, like family devices.
+- **+ Add devices** in a section or sub heading (type to search; a device
+  that is somewhere else moves). Tap a device chip for ‹ › to change its row
+  order; × takes it off the tile.
+- A section with no devices can show the **busiest N** devices that are not
+  in another section instead.
+- The **Devices** list below has a section picker per device, which does the
+  same as + Add devices.
 
-The second section has its own blue-grey heat and 24 h scales, so a busy
-server or TV doesn't wash out the family rows, and it never gets the trophy.
-Its heading reads "Network & servers", "Media" or "Network, servers & media"
-depending on what is in it. A device is in at most one section, and servers
-and media are never picked by "busiest".
+A device is in one place at most. Devices directly in a section come first,
+then each sub heading with its devices (slightly indented).
+
+The first section uses the accent colour and gets the 🏆 for the most data in
+24 h. Every other section has blue-grey heat. Each section has its own heat
+and 24 h bar scales, so a busy server or TV doesn't wash out the phones.
+
+Options: `sections: [{ id, title, icon?, viewOnly?, busiest?, devices: [mac],
+groups: [{ id, title, viewOnly?, devices: [mac] }] }]` (src/elements/
+trafficSections.ts). Tiles from before sections had `devices`,
+`infraDevices` and `mediaDevices`; `sectionsOf()` reads those as "Personal
+devices" plus "Network, servers & media" with the sub headings "Network &
+servers" (view only) and "Media", and the first change in the editor saves
+them as `sections`.
 
 ## Blocking a whole device
 

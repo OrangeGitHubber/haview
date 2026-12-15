@@ -598,3 +598,25 @@
   --fs-sm: calc(var(--tile-u) * 0.105);
   --fs-title: calc(var(--tile-u) * 0.125);
 }
+
+/* sub heading inside a section, e.g. "Kid's devices" */
+.groupRow th {
+  padding: 6px 0 1px 0.6em;
+  background: var(--surface-card, var(--surface));
+  text-align: left;
+}
+
+.groupLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* devices under a sub heading are indented a little */
+.rowGrouped .devBtn {
+  padding-left: calc(6px + 0.6em);
+}

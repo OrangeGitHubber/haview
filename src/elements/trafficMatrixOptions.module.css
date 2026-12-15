@@ -116,10 +116,10 @@
   color: var(--green);
 }
 
-/* device rows: line 1 = section toggles · icon · name · seen · size,
-   line 2 (under the name) = type · rename, so long names stay readable */
+/* device rows: line 1 = icon · name · seen · size,
+   line 2 = section · type · rename, so long names stay readable */
 .devItem {
-  grid-template-columns: 7.25rem 1fr 1fr;
+  grid-template-columns: 1.2fr 1fr 1fr;
   row-gap: 4px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
@@ -133,12 +133,20 @@
   grid-column: 1 / -1;
 }
 
-.devItem > .typeSelect {
-  grid-column: 2;
+/* a device that has a row on the tile */
+.placeOn {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
-.devItem > .rename {
-  grid-column: 3;
+@media (max-width: 520px) {
+  .devItem {
+    grid-template-columns: 1fr 1fr;
+  }
+  .devItem > .placeOn,
+  .devItem > select:first-of-type {
+    grid-column: 1 / -1;
+  }
 }
 
 .typeIcon {
@@ -277,4 +285,65 @@
   font-size: var(--fs-xs);
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* ---------- device sections ---------- */
+
+.secRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.secRow > .filter {
+  flex: 1;
+  min-width: 0;
+}
+
+.secRow > .typeSelect {
+  flex: none;
+  min-height: 40px;
+}
+
+.subGroup {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0 4px 12px;
+  border-left: 3px solid var(--border);
+}
+
+.orderBtns {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.orderBtns button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.orderBtns button:disabled,
+.chip button:disabled,
+.addChip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.chipName {
+  cursor: pointer;
+}
+
+.chipOn {
+  border-color: var(--accent);
+}
+
+.chipWhere {
+  color: var(--text-3);
 }
