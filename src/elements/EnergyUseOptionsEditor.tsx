@@ -71,6 +71,19 @@ export default function EnergyUseOptionsEditor({ pageId, element, onClose }: Edi
             </button>
           </div>
         </Field>
+        <Field label="Flow look (tap the total)">
+          <div class={opt.seg}>
+            {(['strings', 'sankey'] as const).map((v) => (
+              <button
+                key={v}
+                class={seg((o.flowStyle ?? 'strings') === v)}
+                onClick={() => set({ flowStyle: v })}
+              >
+                {v === 'strings' ? 'Strings' : 'Sankey'}
+              </button>
+            ))}
+          </div>
+        </Field>
         <WideField label="Card title">
           <input
             type="text"

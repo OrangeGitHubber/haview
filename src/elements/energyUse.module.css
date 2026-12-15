@@ -22,10 +22,44 @@
 
 .total {
   flex: 0 0 auto;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
   font-family: var(--font-display);
   font-size: calc(var(--fs-lg) * var(--card-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.total:hover:not(:disabled) {
+  background: var(--surface-2-card, var(--surface-2));
+}
+
+.flowBtn {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2-card, var(--surface-2));
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.flowBtn:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.flowBtn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
 }
 
 .seg {

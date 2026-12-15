@@ -164,7 +164,13 @@ function fitScale(values: number[], room: number, slot: number): number {
 export function layoutFlow(
   apps: FlowApp[],
   o: GroupOptions,
-  { height, slot, gap, focus }: { height: number; slot: number; gap: number; focus?: string | null },
+  {
+    height,
+    slot,
+    gap,
+    focus,
+    noun = 'apps',
+  }: { height: number; slot: number; gap: number; focus?: string | null; noun?: string },
 ): FlowLayout {
   const groups = groupsOf(o);
   const byGroup = new Map<string, FlowApp[]>();
@@ -220,7 +226,7 @@ export function layoutFlow(
     if (rest.length > 0) {
       nodes.push({
         key: `more:${group.id}`,
-        label: big.length ? `${rest.length} more` : `${rest.length} small apps`,
+        label: big.length ? `${rest.length} more` : `${rest.length} small ${noun}`,
         value: rest.reduce((s, a) => s + a.down, 0),
         count: rest.length,
         group: group.id,

@@ -44,17 +44,31 @@ export function TrafficFlow({
   onMove,
   onBlock,
   onClose,
+  fmt = fmtBytes,
+  subtitle,
+  noun = 'apps',
+  emptyText = 'No downloads in this period.',
+  detail,
 }: {
   device: string;
   windowLabel: string;
   apps: FlowApp[];
   options: GroupOptions;
   look?: FlowStyle;
-  canBlock: (appId: number) => boolean;
-  /** put an app in another group (kept in the tile's settings) */
-  onMove: (appId: number, groupId: string) => void;
-  onBlock: (app: FlowApp) => void;
+  canBlock?: (appId: number) => boolean;
+  /** put an app in another group (kept in the tile's settings); without it there is no Group picker */
+  onMove?: (appId: number, groupId: string) => void;
+  onBlock?: (app: FlowApp) => void;
   onClose: () => void;
+  /** how a value is written (bytes by default; the energy tile passes W / kWh) */
+  fmt?: (v: number) => string;
+  /** line under the title; default "downloaded in the last <window>" */
+  subtitle?: string;
+  /** what the right-hand items are called ("apps", "devices") */
+  noun?: string;
+  emptyText?: string;
+  /** footer text for a picked item; default "<down> down, <up> up" */
+  detail?: (app: FlowApp) => string;
 }) {
   const { ref, size } = useElementSize<HTMLDivElement>();
   const [focus, setFocus] = useState<string | null>(null);
@@ -69,9 +83,9 @@ export function TrafficFlow({
   const flow = useMemo(
     () =>
       size.height > 0
-        ? layoutFlow(apps, options, { height: size.height, slot: 1.75 * rem, gap: 0.25 * rem, focus: focusGroup?.id })
+        ? layoutFlow(apps, options, { height: size.height, slot: 1.75 * rem, gap: 0.25 * rem, focus: focusGroup?.id, noun })
         : null,
-    [apps, options.groups, options.appGroups, size.height, focusGroup?.id, rem],
+    [apps, options.groups, options.appGroups, size.height, focusGroup?.id, rem, noun],
   );
 
   const total = apps.reduce((s, a) => s + a.down, 0);
@@ -159,14 +173,14 @@ export function TrafficFlow({
           group: id,
           app: '',
           d: band(x0, root + g.h / 2, x1, g.y, g.h),
-          title: `${g.group.name}: ${fmtBytes(g.value)}`,
+          title: `${g.group.name}: ${fmt(g.value)}`,
         });
       }
       let at = 0;
       for (const n of g.nodes) {
         const yr = root + at + n.h / 2;
         const yg = g.y - g.h / 2 + at + n.h / 2;
-        const title = `${n.label}: ${fmtBytes(n.value)}`;
+        const title = `${n.label}: ${fmt(n.value)}`;
         if (focusGroup) {
           out.push({ key: n.key, group: id, app: n.key, d: band(x0, yr, x2, n.y, n.h), title });
         } else {
@@ -178,7 +192,7 @@ export function TrafficFlow({
       root += g.h;
     }
     return out;
-  }, [flow, w, x1, x2, bar, focusGroup?.id, sankey]);
+  }, [flow, w, x1, x2, bar, focusGroup?.id, sankey, fmt]);
 
   const open = (g: string | null) => {
     setFocus(g);
@@ -203,12 +217,12 @@ export function TrafficFlow({
             {device}
             {focusGroup && <span class={styles.crumb}> · {focusGroup.name}</span>}
           </h2>
-          <span class={styles.sub}>downloaded in the last {windowLabel}</span>
+          <span class={styles.sub}>{subtitle ?? `downloaded in the last ${windowLabel}`}</span>
         </div>
 
         <div class={styles.scroll} ref={ref}>
           <div class={styles.plot} style={flow ? { minHeight: `${flow.height}px` } : undefined}>
-            {flow && flow.total === 0 && <p class={styles.empty}>No downloads in this period.</p>}
+            {flow && flow.total === 0 && <p class={styles.empty}>{emptyText}</p>}
             {flow && flow.total > 0 && w > 0 && (
               <>
                 <svg class={styles.svg} width={w} height={flow.height} aria-hidden="true" key={focus ?? 'all'}>
@@ -299,7 +313,7 @@ export function TrafficFlow({
                 </svg>
 
                 <div class={styles.total} style={{ left: `${bar + 0.5 * rem}px`, top: `${flow.rootY}px` }}>
-                  <strong>{fmtBytes(flow.total)}</strong>
+                  <strong>{fmt(flow.total)}</strong>
                   <span>{focusGroup ? pct(flow.total) : 'all'}</span>
                 </div>
 
@@ -310,10 +324,10 @@ export function TrafficFlow({
                       class={`${styles.group}${sankey && !narrow ? ` ${styles.groupBeside}` : ''}`}
                       style={{ left: `${sankey ? x1 + (narrow ? bar / 2 : bar + 0.4 * rem) : x1}px`, top: `${g.y}px`, '--c': groupColor(g.group) } as Record<string, string>}
                       onClick={() => open(g.group.id)}
-                      aria-label={`${g.group.name}: ${fmtBytes(g.value)}, ${pct(g.value)}. Open`}
+                      aria-label={`${g.group.name}: ${fmt(g.value)}, ${pct(g.value)}. Open`}
                     >
                       <span class={styles.groupName}>{g.group.name}</span>
-                      <span class={styles.num}>{fmtBytes(g.value)}</span>
+                      <span class={styles.num}>{fmt(g.value)}</span>
                     </button>
                   ))}
 
@@ -325,11 +339,11 @@ export function TrafficFlow({
                       style={{ left: `${x2 + bar + 0.15 * rem}px`, top: `${n.y}px` }}
                       onClick={() => (n.app ? setPick(n.app.id === pick ? null : n.app.id) : open(g.group.id))}
                       aria-pressed={n.app ? n.app.id === pick : undefined}
-                      aria-label={`${n.label}: ${fmtBytes(n.value)}, ${pct(n.value)}`}
+                      aria-label={`${n.label}: ${fmt(n.value)}, ${pct(n.value)}`}
                       title={n.label}
                     >
                       <span class={n.app ? styles.appName : `${styles.appName} ${styles.more}`}>{n.label}</span>
-                      <span class={styles.num}>{fmtBytes(n.value)}</span>
+                      <span class={styles.num}>{fmt(n.value)}</span>
                       {!narrow && <span class={styles.pct}>{pct(n.value)}</span>}
                     </button>
                   )),
@@ -343,8 +357,10 @@ export function TrafficFlow({
           {picked ? (
             <>
               <span class={styles.detail}>
-                <strong>{picked.label}</strong> {fmtBytes(picked.down)} down, {fmtBytes(picked.up)} up · {pct(picked.down)}
+                <strong>{picked.label}</strong>{' '}
+                {detail ? detail(picked) : `${fmt(picked.down)} down, ${fmt(picked.up)} up`} · {pct(picked.down)}
               </span>
+              {onMove && (
               <label class={styles.move}>
                 Group
                 <select
@@ -362,7 +378,8 @@ export function TrafficFlow({
                   ))}
                 </select>
               </label>
-              {canBlock(picked.id) && (
+              )}
+              {onBlock && canBlock?.(picked.id) && (
                 <button class={tm.btn} onClick={() => onBlock(picked)}>
                   Block…
                 </button>
@@ -370,7 +387,11 @@ export function TrafficFlow({
             </>
           ) : (
             <span class={styles.hint}>
-              {focusGroup ? 'Tap an app for details or to move it.' : 'Tap a group to open it, or an app for details.'}
+              {focusGroup
+                ? onMove
+                  ? `Tap an ${noun === 'apps' ? 'app' : 'item'} for details or to move it.`
+                  : 'Tap an item for details.'
+                : `Tap a group to open it, or ${noun === 'apps' ? 'an app' : 'an item'} for details.`}
             </span>
           )}
           <button class={tm.btn} onClick={onClose}>

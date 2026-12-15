@@ -5,6 +5,8 @@ import { useTile } from '../grid/tileContext';
 import { useEntity } from '../lib/ha/entities';
 import { updateElementOptions } from '../lib/settings';
 import { GraphPopup } from './GraphPopup';
+import { TrafficFlow } from './TrafficFlow';
+import type { FlowApp, TrafficGroup } from './trafficGroups';
 import {
   shownParent,
   useIntegratedToday,
@@ -41,6 +43,50 @@ function kwh(state: string | undefined, unit: unknown): number | null {
   const v = num(state);
   if (v === null) return null;
   return unit === 'Wh' ? v / 1000 : unit === 'MWh' ? v * 1000 : v;
+}
+
+const fmtNow = (v: number) => fmt(v, 'now');
+const fmtToday = (v: number) => fmt(v, 'today');
+
+/* MDI "chart-sankey", inlined (importing '@mdi/js' pulls the whole set in) */
+const mdiFlow =
+  'M3 3V21H21V19H5V3H3M19 5C16.4 5 14.6 6.4 13.3 8.1 12.1 9.8 11.3 11.6 10.4 12.9 9.5 14.2 8.6 15 7 15V17C9.4 17 10.9 15.6 12 14 13.1 12.4 13.9 10.6 14.9 9.2 15.9 7.9 17 7 19 7V5Z';
+
+/**
+ * The tree as the traffic tile's flow diagram: total → top-level device →
+ * what is plugged into it (plus its unmetered "Other"). A device with nothing
+ * under it flows straight through to itself.
+ */
+function flowOf(
+  tree: Node[],
+  minOther: number,
+): { apps: FlowApp[]; groups: TrafficGroup[]; appGroups: Record<string, string> } {
+  const apps: FlowApp[] = [];
+  const groups: TrafficGroup[] = [];
+  const appGroups: Record<string, string> = {};
+  const add = (label: string, v: number, gid: string) => {
+    if (!(v > 0)) return;
+    const id = apps.length + 1;
+    apps.push({ id, label, down: v, up: 0 });
+    appGroups[String(id)] = gid;
+  };
+  tree.forEach((r, i) => {
+    if (!(r.value && r.value > 0) && !r.children.some((c) => (c.value ?? 0) > 0)) return;
+    const gid = `m${i}`;
+    groups.push({ id: gid, name: r.meter.name, color: i % 8 });
+    if (!r.children.length) {
+      add(r.meter.name, r.value ?? 0, gid);
+      return;
+    }
+    let used = 0;
+    for (const c of r.children) {
+      add(c.meter.name, c.value ?? 0, gid);
+      used += c.value ?? 0;
+    }
+    const rest = (r.value ?? 0) - used;
+    if (rest >= minOther) add('Other (not metered)', rest, gid);
+  });
+  return { apps, groups, appGroups };
 }
 
 function fmt(v: number, view: View): string {
@@ -80,6 +126,7 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
   const tile = useTile();
   const { meters, error } = useMeters();
   const [graph, setGraph] = useState<string | null>(null);
+  const [flowOpen, setFlowOpen] = useState(false);
 
   const hidden = new Set(o.hidden ?? []);
   const shown = (meters ?? []).filter((m) => !hidden.has(m.key));
@@ -102,7 +149,35 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
     <div class={`${el.card} ${styles.card}`} data-tile={tile ?? undefined}>
       <div class={styles.head}>
         <span class={`${el.name} card-title`}>{title}</span>
-        {total != null && <span class={styles.total}>{fmt(total, view)}</span>}
+        {total != null && (
+          <button
+            class={styles.total}
+            disabled={editing}
+            onClick={(e) => {
+              e.stopPropagation();
+              setFlowOpen(true);
+            }}
+            title="Show as a flow"
+          >
+            {fmt(total, view)}
+          </button>
+        )}
+        {total != null && (
+          <button
+            class={styles.flowBtn}
+            disabled={editing}
+            aria-label="Show as a flow"
+            title="Show as a flow"
+            onClick={(e) => {
+              e.stopPropagation();
+              setFlowOpen(true);
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={mdiFlow} />
+            </svg>
+          </button>
+        )}
         <div class={styles.seg} role="group" aria-label="Show">
           {(['now', 'today'] as View[]).map((v) => (
             <button
@@ -205,6 +280,23 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
     <>
       {shell(<div class={styles.list}>{rows}</div>, total)}
       {graph && <GraphPopup entityId={graph} onClose={() => setGraph(null)} />}
+      {flowOpen && (
+        <TrafficFlow
+          device={title}
+          windowLabel=""
+          subtitle={view === 'now' ? 'using power right now' : 'used today, since midnight'}
+          {...(() => {
+            const f = flowOf(tree, minOther);
+            return { apps: f.apps, options: { groups: f.groups, appGroups: f.appGroups } };
+          })()}
+          look={o.flowStyle}
+          fmt={view === 'now' ? fmtNow : fmtToday}
+          noun="devices"
+          emptyText="Nothing is using power right now."
+          detail={(a) => (view === 'now' ? fmtNow(a.down) : fmtToday(a.down))}
+          onClose={() => setFlowOpen(false)}
+        />
+      )}
     </>
   );
 }
