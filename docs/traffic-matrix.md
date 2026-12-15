@@ -154,6 +154,24 @@ devices" plus "Network, servers & media" with the sub headings "Network &
 servers" (view only) and "Media", and the first change in the editor saves
 them as `sections`.
 
+## Device pictures
+
+Next to each name the tile shows the device's picture from UniFi's own device
+catalogue (the pictures UniFi shows in its client list), loaded from
+Ubiquiti's public site (static.ui.com). `server/devicePictures.mjs` picks it
+the same way EnvView does:
+
+1. the device type picked by hand in UniFi (client → device type),
+2. a model number in the name (e.g. "HS103") that matches a catalogue entry,
+3. UniFi's automatic guess, but only when it agrees with the name or the
+   network-card maker (UniFi often takes laptops for smoke detectors).
+
+Otherwise, or when the picture doesn't load, the tile shows its own symbol
+for the device type. A type picked by hand in the tile settings also shows
+the symbol. To give a device a picture, set its device type in UniFi.
+Tile setting **Device pictures**: *From UniFi* (default) or *Symbols only*.
+The catalogue (`fingerprint_devices/0`) is fetched once a day.
+
 ## Blocking a whole device
 
 Click a **device name** → **Block all internet**. This is one policy per

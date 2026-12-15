@@ -70,6 +70,8 @@ export interface TrafficData {
   namesFromApiKey: boolean;
   /** names of every client UniFi knows (mac → name), also the ones with no traffic in the window */
   deviceNames?: Record<string, string>;
+  /** picture from UniFi's device catalogue, per MAC, where one fits */
+  pictures?: Record<string, string>;
   /** UniFi first / last seen (unix seconds) and whether it is connected now */
   seen?: Record<string, DeviceSeen>;
 }

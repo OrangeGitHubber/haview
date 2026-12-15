@@ -18,6 +18,7 @@ import {
 } from './trafficApi';
 import { DEVICE_TYPES, deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
 import { TrafficGroupsEditor } from './TrafficGroupsEditor';
+import { DevicePicture } from './DevicePicture';
 import { TrafficSectionsEditor, placeName } from './TrafficSectionsEditor';
 import {
   moveDevice,
@@ -219,6 +220,22 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             ))}
           </div>
         </Field>
+        <Field label="Device pictures">
+          <div class={opt.seg}>
+            <button
+              class={`${opt.segBtn}${o.pictures !== false ? ` ${opt.segActive}` : ''}`}
+              onClick={() => set({ pictures: true })}
+            >
+              From UniFi
+            </button>
+            <button
+              class={`${opt.segBtn}${o.pictures === false ? ` ${opt.segActive}` : ''}`}
+              onClick={() => set({ pictures: false })}
+            >
+              Symbols only
+            </button>
+          </div>
+        </Field>
         <Field label="Last seen column">
           <div class={opt.seg}>
             {(
@@ -306,18 +323,28 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
               .map((d) => (
                 <div key={d.mac} class={`${styles.item} ${styles.devItem}`}>
                   <div class={styles.check}>
-                    <svg class={styles.typeIcon} viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        d={
-                          deviceTypeInfo(
-                            isDeviceType(o.deviceTypes?.[d.mac])
-                              ? (o.deviceTypes?.[d.mac] as DeviceType)
-                              : autoType(d.mac, d.name),
-                          ).icon
-                        }
-                        fill="currentColor"
-                      />
-                    </svg>
+                    <DevicePicture
+                      src={
+                        o.pictures !== false && !isDeviceType(o.deviceTypes?.[d.mac])
+                          ? week.pictures?.[d.mac]
+                          : undefined
+                      }
+                      class={styles.pic}
+                      fallback={
+                        <svg class={styles.typeIcon} viewBox="0 0 24 24" aria-hidden="true">
+                          <path
+                            d={
+                              deviceTypeInfo(
+                                isDeviceType(o.deviceTypes?.[d.mac])
+                                  ? (o.deviceTypes?.[d.mac] as DeviceType)
+                                  : autoType(d.mac, d.name),
+                              ).icon
+                            }
+                            fill="currentColor"
+                          />
+                        </svg>
+                      }
+                    />
                     <span class={styles.name} title={d.mac}>
                       {d.name}
                     </span>
@@ -354,7 +381,9 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
                     onChange={(e) => setType(d.mac, (e.target as HTMLSelectElement).value as DeviceType | '')}
                     aria-label={`Device type for ${d.name}`}
                   >
-                    <option value="">Auto: {deviceTypeInfo(autoType(d.mac, d.name)).label}</option>
+                    <option value="">
+                      Auto: {o.pictures !== false && week.pictures?.[d.mac] ? 'UniFi picture' : deviceTypeInfo(autoType(d.mac, d.name)).label}
+                    </option>
                     {DEVICE_TYPES.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.label}

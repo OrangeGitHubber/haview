@@ -347,3 +347,11 @@
 .chipWhere {
   color: var(--text-3);
 }
+
+/* device picture from UniFi in the device list */
+.pic {
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+  object-fit: contain;
+}

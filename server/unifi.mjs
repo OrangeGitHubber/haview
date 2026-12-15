@@ -4,7 +4,8 @@
  *   GET  /unifi/status          → { configured, canBlock, namesFromApiKey }
  *   GET  /unifi/traffic?window=&names=mac,mac → per-device × per-app usage for the window
  *                                  (+ UniFi names and first/last seen for the listed MACs and
- *                                  every client in the window, even with no traffic)
+ *                                  every client in the window, even with no traffic, and a
+ *                                  picture from UniFi's device catalogue where one fits)
  *   GET  /unifi/live            → current down/up rate per online device
  *   POST /unifi/block           → { mac, appId, block } turn a per-device app block on/off
  *   POST /unifi/block-device    → { mac, block } turn "block all internet" for a device on/off
@@ -25,6 +26,7 @@ import https from 'node:https';
 import { readFileSync } from 'node:fs';
 import { getSession } from './auth.mjs';
 import { pinRequired, isUnlocked, tryUnlock, dropUnlock } from './pin.mjs';
+import { pictureOf, setKnownDevices } from './devicePictures.mjs';
 
 const env = process.env;
 const RAW_HOST = (env.UNIFI_HOST || '').trim().replace(/\/+$/, '');
@@ -342,6 +344,14 @@ function onlineClients() {
         name: s.name || s.hostname || '',
         ip: s.ip || '',
         wired: !!s.is_wired,
+        // for the device picture (devicePictures.mjs)
+        clues: {
+          name: s.name || '',
+          hostname: s.hostname || '',
+          maker: s.oui || '',
+          guess: s.dev_id,
+          picked: s.dev_id_override,
+        },
       };
     }
     return out;
@@ -378,9 +388,27 @@ function knownClients() {
         // UniFi's device fingerprint (family / category ids), when it has one
         fam: Number(u.dev_family) || 0,
         cat: Number(u.dev_cat) || 0,
+        clues: {
+          name: String(u.name || ''),
+          hostname: String(u.hostname || ''),
+          maker: String(u.oui || ''),
+          guess: u.dev_id,
+          picked: u.dev_id_override,
+        },
       };
     }
     return out;
+  });
+}
+
+/** UniFi's device catalogue (id → name) for the device pictures, once a day.
+    Nothing depends on it: without it only hand-picked pictures show. */
+function catalogue() {
+  return cached('fingerprints', 24 * 3600e3, async () => {
+    const r = await api('GET', '/proxy/network/v2/api/fingerprint_devices/0');
+    if (!r || typeof r.dev_ids !== 'object') throw new UnifiError('No device catalogue from UniFi.', 502);
+    setKnownDevices(r.dev_ids);
+    return true;
   });
 }
 
@@ -865,11 +893,15 @@ export async function handleUnifi(req, res) {
         json(res, 400, { ok: false, error: 'Unsupported window.' });
         return;
       }
-      const { known, online, ...traffic } = await buildTraffic(seconds);
+      const [{ known, online, ...traffic }] = await Promise.all([
+        buildTraffic(seconds),
+        catalogue().catch((e) => console.warn('unifi device catalogue:', e.message)),
+      ]);
       // names / last seen only for the devices in view and the ones the tile
       // asked for: UniFi can know thousands of clients
       const deviceNames = {};
       const seen = {};
+      const pictures = {};
       const asked = (url.searchParams.get('names') || '').toLowerCase().split(',').slice(0, 200);
       for (const m of [...asked, ...traffic.clients.map((c) => c.mac)]) {
         if (!MAC_RE.test(m) || seen[m]) continue;
@@ -877,6 +909,11 @@ export async function handleUnifi(req, res) {
         if (!info) continue;
         if (info.name) deviceNames[m] = info.name;
         seen[m] = { first: info.first, last: info.last, online: info.online, fam: info.fam, cat: info.cat };
+        // online data is fresher, but UniFi's list of all clients has the fields too
+        const clues = { ...(known[m]?.clues || {}), ...(online[m]?.clues || {}) };
+        for (const k of Object.keys(clues)) if (!clues[k]) clues[k] = known[m]?.clues?.[k];
+        const pic = pictureOf(clues);
+        if (pic) pictures[m] = pic;
       }
       json(res, 200, {
         ok: true,
@@ -885,6 +922,7 @@ export async function handleUnifi(req, res) {
         ...traffic,
         deviceNames,
         seen,
+        pictures,
       });
       return;
     }
