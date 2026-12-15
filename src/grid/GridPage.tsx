@@ -83,6 +83,17 @@ function tileUnitPx(): number {
   return rem * 8;
 }
 
+/** padding, borders and margins between an element's bottom and the page's */
+function spaceBelow(el: HTMLElement): number {
+  let sum = 0;
+  for (let n: HTMLElement | null = el; n && n !== document.documentElement; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    sum += parseFloat(cs.marginBottom) || 0;
+    if (n !== el) sum += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+  }
+  return sum;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(Math.max(v, lo), hi);
 }
@@ -141,10 +152,10 @@ export default function GridPage({
     const measure = () => {
       const r = el.getBoundingClientRect();
       setWidth(r.width);
-      // space from the grid's top to the bottom of the viewport (for fit mode)
-      // (the floating dock covers the bottom ~5.5rem)
-      const dock = document.documentElement.dataset.nav === 'dock' ? 88 : 0;
-      setAvailH(Math.max(window.innerHeight - r.top - 16 - dock, 120));
+      // space from the grid's top to the bottom of the viewport (for fit
+      // mode), less what the page keeps below the grid (padding, room for
+      // the dock): measured, as it is in rem and grows with the text scale
+      setAvailH(Math.max(window.innerHeight - (r.top + window.scrollY) - spaceBelow(el), 120));
     };
     measure();
     const ro = new ResizeObserver(measure);
