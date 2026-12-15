@@ -167,9 +167,10 @@ function HourlyCurve({
   const { ref, size } = useElementSize<HTMLDivElement>();
   const [fontPx, setFontPx] = useState(16);
   const box = useRef<HTMLDivElement | null>(null);
+  // every render: the popup's fit-to-screen scale changes the font size too
   useLayoutEffect(() => {
     if (box.current) setFontPx(parseFloat(getComputedStyle(box.current).fontSize) || 16);
-  }, [size.width]);
+  });
 
   const n = Math.min(items.length, hoursFor(size.width || 900, fontPx));
   const hrs = items.slice(0, n);
@@ -390,6 +391,35 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
   const sun = useEntity('sun.sun').value;
   const features = num(entity?.attributes.supported_features) ?? 0;
   const ok = !!entity && entity.state !== 'unavailable';
+
+  // Fit to the screen: everything in the popup is sized in em, so when it is
+  // taller than the room the dialog gets, the whole popup is scaled down (to
+  // half size at most) instead of scrolling. Re-checked as content and window change.
+  const popRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  const [winH, setWinH] = useState(window.innerHeight);
+  useEffect(() => {
+    const on = () => setWinH(window.innerHeight);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  useLayoutEffect(() => {
+    const pop = popRef.current;
+    const panel = pop?.closest('.modal-panel') as HTMLElement | null;
+    if (!pop || !panel) return;
+    const cs = getComputedStyle(panel);
+    const room =
+      (parseFloat(cs.maxHeight) || winH * 0.92) -
+      (parseFloat(cs.borderTopWidth) || 0) -
+      (parseFloat(cs.borderBottomWidth) || 0);
+    const need = pop.scrollHeight;
+    if (!(room > 0 && need > 0)) return;
+    // height follows the font size, so one ratio step lands close; small
+    // misses settle on the next pass, and a 1% band stops it hunting
+    // (aimed a few px short: borders and gaps don't scale with the text)
+    const want = Math.min(1, Math.max(0.5, (fit * (room - 6)) / need));
+    if (Math.abs(want - fit) > 0.01 && (need > room + 1 || want > fit)) setFit(want);
+  });
   const { forecast: daily } = useForecast(
     entityId,
     'daily',
@@ -445,7 +475,11 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal onClose={onClose} maxWidth={980} label="Weather">
-      <div class={s.pop} style={{ fontSize: `${fontScaleOf(w.fontScale)}rem` }}>
+      <div
+        ref={popRef}
+        class={s.pop}
+        style={{ fontSize: `${fontScaleOf(w.fontScale) * fit}rem` }}
+      >
         <div
           class={s.sky}
           style={{
