@@ -1,3 +1,4 @@
+import { PinSettings } from './PinSettings';
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { settings, updateSettings } from '../../lib/settings';
@@ -77,7 +78,7 @@ const CATEGORIES: { id: CatId; label: string; hint: string }[] = [
   { id: 'alarms', label: 'Alarms', hint: 'Takes over the screen when something is wrong' },
   { id: 'plugins', label: 'Plugins', hint: 'Extra pages that show another app. Off until you turn them on, per profile' },
   { id: 'profiles', label: 'Profiles', hint: '' },
-  { id: 'system', label: 'System', hint: 'Home Assistant connection, backup, updates, troubleshooting' },
+  { id: 'system', label: 'System', hint: 'Home Assistant connection, PIN, backup, updates, troubleshooting' },
 ];
 
 function Toggle({
@@ -659,6 +660,8 @@ export default function SettingsView() {
             >
               Change connection…
             </button>
+            <h2 class={styles.subhead}>PIN for changes</h2>
+            <PinSettings />
             <h2 class={styles.subhead}>Backup</h2>
             <ExportImport />
             <h2 class={styles.subhead}>Updates & troubleshooting</h2>

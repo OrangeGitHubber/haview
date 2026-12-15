@@ -74,19 +74,36 @@ always in one group; the groups apply to every device in the tile.
 ## PIN for changes (public screens)
 
 Wall screens are usually in shared rooms, so changes can need a **PIN** on
-top of the login check:
+top of the login check. It is **one PIN for everything**: firewall blocks on
+this tile and every settings change on every screen.
 
-- Anyone signed in can **view**. Every block / unblock / undo asks for the PIN
-  on an on-screen keypad (a physical keyboard works too).
-- A correct PIN unlocks changes **for 2 minutes** on that screen (🔓 badge with
-  a **Lock** button); then it locks again.
+- Anyone signed in can **view**. A locked screen asks for the PIN on an
+  on-screen keypad (a physical keyboard works too) before it opens
+  **Settings** or **edit mode** (✏️), before a block / unblock / undo, and
+  before any other change it would save (a nickname, moving an app to another
+  traffic group, …). Cancel undoes that change.
+- A correct PIN unlocks that screen for **5 minutes after the last change**
+  (every change restarts the time). A green **🔓 Unlocked · N min · Lock**
+  badge at the top shows this; tap it to lock straight away.
 - **5 wrong PINs lock changes for 15 minutes** (for everyone); every attempt
   is logged in the container log.
-- The server checks the PIN and hands out a short-lived token; the browser
-  never stores the PIN, and requests without a valid token are refused.
-- Set it with `TRAFFIC_PIN_FILE` (recommended) or `TRAFFIC_PIN`. If
-  `TRAFFIC_PIN_FILE` is set but can't be read, changes stay **locked** (fails
-  closed). Changing the file takes effect immediately, no restart.
+- The server checks the PIN and hands out a short-lived token per screen and
+  login; the browser never stores the PIN. Settings saves, uploads, shared
+  pills, the Home Assistant and plugin connections and blocks are all refused
+  without a valid token, so an old or locked screen can't overwrite settings.
+  (Only the very first Home Assistant setup, before any connection exists, is
+  allowed without it.)
+- Changes a screen makes on its own (floor tabs following Home Assistant)
+  stay on that screen while it is locked.
+- Where the PIN comes from, in order: `TRAFFIC_PIN` (fixed, change it in the
+  container), `TRAFFIC_PIN_FILE` (recommended), or, with neither, a PIN set in
+  haview itself (stored in `/data/secrets/haview_pin`). If `TRAFFIC_PIN_FILE`
+  is set but can't be read, changes stay **locked** (fails closed). Changing
+  the file takes effect immediately, no restart.
+- **Settings → System → PIN for changes** sets, changes or (for a PIN set in
+  haview) removes it, 4 to 12 digits. Only logins in `TRAFFIC_BLOCK_EMAILS`
+  may do this (anyone signed in when that list is empty). Other screens then
+  need the new PIN.
 
 ```bash
 read -rs PIN && printf %s "$PIN" > /mnt/user/appdata/haview/secrets/traffic_pin && chmod 600 /mnt/user/appdata/haview/secrets/traffic_pin
@@ -246,7 +263,7 @@ settings) and a specific message when something fails:
 | *UniFi rejected the Network API key* | Create a new key (step 3); apps show as numbers meanwhile |
 | *certificate this container doesn't trust* | Unset `UNIFI_VERIFY_TLS` (the console's certificate is self-signed) |
 | *Your login may view traffic but not block it* | Add that login to `TRAFFIC_BLOCK_EMAILS` (and `ALLOWED_GOOGLE_EMAILS`) |
-| *The PIN file can't be read, so changes are locked* | Create the file from `TRAFFIC_PIN_FILE` (see "PIN for changes") |
+| *The PIN file can't be read, so changes are locked* | Create the file from `TRAFFIC_PIN_FILE` (see "PIN for changes"); until then no screen can save settings either |
 | *Too many wrong PINs* | Wait 15 min (or restart the container) |
 | Tile empty, no error | Traffic Identification is off, or the window is too short (try 24 h) |
 
@@ -261,4 +278,4 @@ settings) and a specific message when something fails:
 | `UNIFI_SITE` | no | default `default` |
 | `UNIFI_VERIFY_TLS` | no | `true` to verify the controller's certificate (off by default: self-signed) |
 | `TRAFFIC_BLOCK_EMAILS` | no | comma-separated logins allowed to block; unset = view only |
-| `TRAFFIC_PIN` / `TRAFFIC_PIN_FILE` | no (recommended) | PIN needed for every change; see "PIN for changes" |
+| `TRAFFIC_PIN` / `TRAFFIC_PIN_FILE` | no (recommended) | one PIN for every change: blocks and settings; see "PIN for changes" |

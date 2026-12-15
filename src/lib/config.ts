@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { pinFetch } from './pin';
 
 /**
  * Connection model. The HA URL + long-lived token live ONLY in the container
@@ -54,7 +55,7 @@ export async function saveConnection(
   token: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const res = await fetch('/config/connection', {
+    const res = await pinFetch('/config/connection', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ hassUrl: normalizeHassUrl(hassUrl), token: token.trim() }),

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { SettingsKit } from '../types';
 import { envviewOptions, setEnvviewOptions, type EnvViewOptions } from './options';
 import { forgetBoard } from './board';
+import { pinFetch } from '../../lib/pin';
 import styles from '../../views/settings/settings.module.css';
 
 /** Settings → Plugins → EnvView: the connection (shared by every screen, kept
@@ -95,7 +96,7 @@ function Connection() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await fetch(ENDPOINT, {
+      const r = await pinFetch(ENDPOINT, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, key }),
@@ -117,7 +118,7 @@ function Connection() {
 
   const disconnect = async () => {
     if (!confirm('Disconnect EnvView? The EnvView page stops working on every screen.')) return;
-    const r = await fetch(ENDPOINT, { method: 'DELETE' }).catch(() => null);
+    const r = await pinFetch(ENDPOINT, { method: 'DELETE' }).catch(() => null);
     if (!r?.ok) {
       setMsg({ ok: false, text: 'Could not disconnect.' });
       return;

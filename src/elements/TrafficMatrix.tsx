@@ -20,9 +20,6 @@ import {
   reconnectNote,
   setBlock,
   setDeviceBlock,
-  unlock,
-  lock,
-  unlockedUntil,
   PinNeededError,
   type NameList,
   type OtherRule,
@@ -30,6 +27,8 @@ import {
   type TrafficData,
 } from './trafficApi';
 import { TrafficFlow, type FlowStyle } from './TrafficFlow';
+import { PinPad } from '../components/PinPad';
+import { isLocked } from '../lib/pin';
 import type { FlowApp, TrafficGroup } from './trafficGroups';
 import styles from './trafficMatrix.module.css';
 import { useTile } from '../grid/tileContext';
@@ -38,8 +37,6 @@ import { deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from '
 /* MDI paths, inlined: importing them from '@mdi/js' pulls the whole 2.8 MB set into this tile */
 const mdiCancel =
   'M12 2C17.5 2 22 6.5 22 12S17.5 22 12 22 2 17.5 2 12 6.5 2 12 2M12 4C10.1 4 8.4 4.6 7.1 5.7L18.3 16.9C19.3 15.5 20 13.8 20 12C20 7.6 16.4 4 12 4M16.9 18.3L5.7 7.1C4.6 8.4 4 10.1 4 12C4 16.4 7.6 20 12 20C13.9 20 15.6 19.4 16.9 18.3Z';
-const mdiLockOpenVariantOutline =
-  'M10 13C11.1 13 12 13.89 12 15C12 16.11 11.11 17 10 17S8 16.11 8 15 8.9 13 10 13M18 1C15.24 1 13 3.24 13 6V8H4C2.9 8 2 8.9 2 10V20C2 21.1 2.9 22 4 22H16C17.1 22 18 21.1 18 20V10C18 8.9 17.1 8 16 8H15V6C15 4.34 16.34 3 18 3S21 4.34 21 6V8H23V6C23 3.24 20.76 1 18 1M16 10V20H4V10H16Z';
 const mdiSync =
   'M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z';
 const mdiShieldOutline =
@@ -124,19 +121,9 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   const [openDev, setOpenDev] = useState<{ mac: string; name: string; infra?: boolean } | null>(null);
   /** a change waiting for the PIN pad */
   const [pinFor, setPinFor] = useState<(() => Promise<void>) | null>(null);
-  const [, setTick] = useState(0);
-  const until = unlockedUntil();
-
-  // count the unlock badge down, and drop it when it expires
-  useEffect(() => {
-    if (!until) return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, [until]);
-
   /** run a change, asking for the PIN first when the server wants one */
   const guarded = (run: () => Promise<void>) => {
-    if (data?.pinRequired && !unlockedUntil()) {
+    if (data?.pinRequired && isLocked()) {
       setPinFor(() => run);
       return;
     }
@@ -464,11 +451,6 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
           <Ico d={mdiShieldOutline} class={styles.titleIcon} />
           <span class={styles.titleText}>{title}</span>
         </h2>
-        {data?.pinRequired && data.canBlock && until > 0 && (
-          <button class={styles.unlocked} onClick={() => void lock().then(() => setTick((t) => t + 1))}>
-            <Ico d={mdiLockOpenVariantOutline} /> {Math.max(0, Math.ceil((until - Date.now()) / 1000))} s · Lock
-          </button>
-        )}
         {hasLabels && !editing && data && (
           <button
             class={styles.syncBtn}
@@ -667,6 +649,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
 
       {pinFor && (
         <PinPad
+          note="Changing blocks needs the PIN. It stays unlocked for 5 minutes after the last change."
           onCancel={() => setPinFor(null)}
           onUnlocked={() => {
             const run = pinFor;
@@ -988,77 +971,6 @@ function DeviceDialog({
             ))}
           <button class={styles.btn} onClick={onClose}>
             Close
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-/** Big on-screen keypad; the server checks the PIN and rate-limits tries. */
-function PinPad({ onCancel, onUnlocked }: { onCancel: () => void; onUnlocked: () => void }) {
-  const [pin, setPin] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (value: string) => {
-    if (!value || busy) return;
-    setBusy(true);
-    try {
-      await unlock(value);
-      onUnlocked();
-    } catch (e) {
-      setErr((e as Error).message);
-      setPin('');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const press = (k: string) => {
-    setErr(null);
-    if (k === '⌫') setPin((p) => p.slice(0, -1));
-    else if (k === 'OK') void submit(pin);
-    else if (pin.length < 12) setPin((p) => p + k);
-  };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (/^[0-9]$/.test(e.key)) press(e.key);
-      else if (e.key === 'Backspace') press('⌫');
-      else if (e.key === 'Enter') press('OK');
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
-  return (
-    <Modal onClose={onCancel} maxWidth={340} labelledBy="tm-pin-title">
-      <div class={styles.dialog}>
-        <h2 id="tm-pin-title" class={styles.dialogTitle}>
-          🔒 Enter PIN
-        </h2>
-        <p class={styles.dialogNote}>Changing blocks needs the PIN. It stays unlocked for 2 minutes.</p>
-        <div class={styles.pinDots} aria-live="polite">
-          {pin.length ? '●'.repeat(pin.length) : <span class={styles.pinHint}>—</span>}
-        </div>
-        {err && <p class={styles.pinErr}>{err}</p>}
-        <div class={styles.pinGrid}>
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map((k) => (
-            <button
-              key={k}
-              class={`${styles.pinKey}${k === 'OK' ? ` ${styles.pinOk}` : ''}`}
-              disabled={busy || (k === 'OK' && !pin)}
-              onClick={() => press(k)}
-              aria-label={k === '⌫' ? 'Delete' : k === 'OK' ? 'Unlock' : k}
-            >
-              {k}
-            </button>
-          ))}
-        </div>
-        <div class={styles.dialogButtons}>
-          <button class={styles.btn} onClick={onCancel}>
-            Cancel
           </button>
         </div>
       </div>

@@ -9,7 +9,7 @@
  *   POST /unifi/block           → { mac, appId, block } turn a per-device app block on/off
  *   POST /unifi/block-device    → { mac, block } turn "block all internet" for a device on/off
  *                                  (both reconnect the device's Wi-Fi after a change, see reconnectSoon)
- *   POST /unifi/unlock          → { pin } → { token, until }: changes allowed for 2 min (TRAFFIC_PIN[_FILE])
+ *   POST /unifi/unlock          → { pin } → { token, until }: same as /config/pin/unlock (pin.mjs)
  *   POST /unifi/lock            → drop the unlock token early
  *
  * Reads use one local UniFi account (UNIFI_USERNAME / UNIFI_PASSWORD[_FILE]).
@@ -23,8 +23,8 @@
  */
 import https from 'node:https';
 import { readFileSync } from 'node:fs';
-import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { getSession } from './auth.mjs';
+import { pinRequired, isUnlocked, tryUnlock, dropUnlock } from './pin.mjs';
 
 const env = process.env;
 const RAW_HOST = (env.UNIFI_HOST || '').trim().replace(/\/+$/, '');
@@ -98,9 +98,9 @@ if (HOST || USERNAME) {
   }
   if (!env.TRAFFIC_BLOCK_EMAILS) console.warn('unifi: TRAFFIC_BLOCK_EMAILS is not set; the traffic tile is view-only.');
   if (env.TRAFFIC_PIN_FILE && !secret('TRAFFIC_PIN')) {
-    console.warn(`unifi: can't read TRAFFIC_PIN_FILE (${env.TRAFFIC_PIN_FILE}); block changes stay locked until it exists.`);
-  } else if (env.TRAFFIC_BLOCK_EMAILS && !secret('TRAFFIC_PIN')) {
-    console.warn('unifi: no TRAFFIC_PIN set; anyone at a signed-in screen can change blocks.');
+    console.warn(`unifi: can't read TRAFFIC_PIN_FILE (${env.TRAFFIC_PIN_FILE}); all changes stay locked until it exists.`);
+  } else if (env.TRAFFIC_BLOCK_EMAILS && !pinRequired()) {
+    console.warn('unifi: no PIN set; anyone at a signed-in screen can change blocks and settings.');
   }
 }
 
@@ -115,37 +115,7 @@ function blockEmails() {
     .filter(Boolean);
 }
 
-/* ---------- PIN gate for changes ---------- */
-
-const UNLOCK_MS = 2 * 60 * 1000;
-const MAX_TRIES = 5;
-const LOCKOUT_MS = 15 * 60 * 1000;
-/** token → { email, until } */
-const unlocks = new Map();
-let failures = 0;
-let lockedUntil = 0;
-
-/** a PIN is required when one is set, or when TRAFFIC_PIN_FILE is configured (fail closed if unreadable) */
-export function pinRequired() {
-  return !!secret('TRAFFIC_PIN') || !!env.TRAFFIC_PIN_FILE;
-}
-
-function pinMatches(given) {
-  const want = secret('TRAFFIC_PIN');
-  // compare fixed-length digests so neither length nor content leaks via timing
-  const a = createHash('sha256').update(String(given ?? '')).digest();
-  const b = createHash('sha256').update(want).digest();
-  return want.length > 0 && timingSafeEqual(a, b);
-}
-
-/** an unlock token from X-Haview-Unlock that is still valid for this login */
-function unlockedFor(req, email) {
-  if (!pinRequired()) return true;
-  const token = String(req.headers['x-haview-unlock'] || '');
-  const u = token && unlocks.get(token);
-  if (!u || u.until < Date.now() || u.email !== email) return false;
-  return true;
-}
+/* ---------- PIN gate for changes: one PIN for blocks and settings (pin.mjs) ---------- */
 
 async function canBlock(req) {
   const s = await getSession(req);
@@ -934,32 +904,15 @@ export async function handleUnifi(req, res) {
       return;
     }
 
+    // older screens unlock here; the same token now also unlocks settings
     if ((path === '/unifi/unlock' || path === '/unifi/lock') && req.method === 'POST') {
       if (!sameOrigin(req)) {
         json(res, 403, { ok: false, error: 'Cross-site request refused.' });
         return;
       }
-      if (!(await canBlock(req))) {
-        json(res, 403, { ok: false, error: 'Your login may view traffic but not block it.' });
-        return;
-      }
-      const sess = await getSession(req);
       if (path === '/unifi/lock') {
-        unlocks.delete(String(req.headers['x-haview-unlock'] || ''));
+        dropUnlock(req);
         json(res, 200, { ok: true });
-        return;
-      }
-      if (!pinRequired()) {
-        json(res, 200, { ok: true, token: '', until: 0 });
-        return;
-      }
-      if (!secret('TRAFFIC_PIN')) {
-        json(res, 503, { ok: false, error: 'The PIN file can\'t be read, so changes are locked. Check TRAFFIC_PIN_FILE.' });
-        return;
-      }
-      if (lockedUntil > Date.now()) {
-        const mins = Math.ceil((lockedUntil - Date.now()) / 60000);
-        json(res, 429, { ok: false, error: `Too many wrong PINs. Try again in ${mins} min.`, lockedUntil });
         return;
       }
       let body;
@@ -969,27 +922,8 @@ export async function handleUnifi(req, res) {
         json(res, 400, { ok: false, error: 'Invalid JSON.' });
         return;
       }
-      if (!pinMatches(body.pin)) {
-        failures++;
-        console.warn(`unifi: wrong traffic PIN from ${sess?.email} (${failures}/${MAX_TRIES})`);
-        if (failures >= MAX_TRIES) {
-          failures = 0;
-          lockedUntil = Date.now() + LOCKOUT_MS;
-          unlocks.clear();
-          console.warn('unifi: traffic PIN locked for 15 min after too many wrong tries');
-          json(res, 429, { ok: false, error: 'Too many wrong PINs. Locked for 15 min.', lockedUntil });
-          return;
-        }
-        json(res, 401, { ok: false, error: `Wrong PIN (${MAX_TRIES - failures} tries left).` });
-        return;
-      }
-      failures = 0;
-      for (const [t, u] of unlocks) if (u.until < Date.now()) unlocks.delete(t);
-      const token = randomBytes(24).toString('base64url');
-      const until = Date.now() + UNLOCK_MS;
-      unlocks.set(token, { email: sess.email, until });
-      console.log(`unifi: ${sess.email} unlocked traffic changes for 2 min`);
-      json(res, 200, { ok: true, token, until });
+      const [status, out] = tryUnlock((await getSession(req))?.email, body.pin);
+      json(res, status, out);
       return;
     }
 
@@ -1002,7 +936,7 @@ export async function handleUnifi(req, res) {
         json(res, 403, { ok: false, error: 'Your login may view traffic but not block it.' });
         return;
       }
-      if (!unlockedFor(req, (await getSession(req))?.email)) {
+      if (!isUnlocked(req, (await getSession(req))?.email)) {
         json(res, 401, { ok: false, error: 'Enter the PIN to change blocks.', pin: true });
         return;
       }
@@ -1034,7 +968,7 @@ export async function handleUnifi(req, res) {
         json(res, 403, { ok: false, error: 'Your login may view traffic but not block it.' });
         return;
       }
-      if (!unlockedFor(req, (await getSession(req))?.email)) {
+      if (!isUnlocked(req, (await getSession(req))?.email)) {
         json(res, 401, { ok: false, error: 'Enter the PIN to change blocks.', pin: true });
         return;
       }

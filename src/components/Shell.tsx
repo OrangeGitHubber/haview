@@ -23,6 +23,15 @@ import { KeyboardHost } from './OnScreenKeyboard';
 import { LookBackground } from './LookBackground';
 import { WeatherLook } from './WeatherLook';
 import { WeatherEffects } from './WeatherEffects';
+import { PinPromptHost } from './PinPad';
+import { SettingsLocked, UnlockedBadge } from './PinLock';
+import { pinInfo, unlockUntil } from '../lib/pin';
+import { useEffect } from 'preact/hooks';
+import { signal } from '@preact/signals';
+
+/** Settings was opened while unlocked: it stays open if the unlock runs out
+    (a change then asks for the PIN again) */
+const settingsPass = signal(false);
 
 const gridPageLoader = () => import('../grid/GridPage');
 const floorPageLoader = () => import('../views/floor/FloorPage');
@@ -43,8 +52,18 @@ export function Shell() {
   let aurora = false;
   let glass = 50;
   let header: string | null = null;
+  const known = pinInfo.value !== null;
+  const locked = !known || (!!pinInfo.value?.required && unlockUntil.value === 0);
+  useEffect(() => {
+    if (route !== 'settings') settingsPass.value = false;
+    else if (!locked) settingsPass.value = true;
+  }, [route, locked]);
   if (route === 'settings') {
-    content = <AsyncView key="settings" load={settingsLoader} />;
+    content = !known && !settingsPass.value ? null : locked && !settingsPass.value ? (
+        <SettingsLocked key="settings-locked" />
+      ) : (
+        <AsyncView key="settings" load={settingsLoader} />
+      );
   } else {
     const page = pages.find((p) => p.id === pageOfRoute(route)) ?? pages[0];
     // optional header (Settings → Header); floor tabs have their own
@@ -150,6 +169,8 @@ export function Shell() {
       <WaterAlarm />
       {s.idleDebug && <IdleDebugOverlay nightActive={nightDim || showSaver} />}
       <ToastHost />
+      <UnlockedBadge />
+      <PinPromptHost />
       <KeyboardHost />
     </div>
   );

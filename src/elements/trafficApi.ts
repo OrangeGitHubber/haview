@@ -132,54 +132,21 @@ export function fetchNames(): Promise<NameList> {
   return namesPromise;
 }
 
-/* ---------- PIN unlock (server-checked; this only holds the short-lived token) ---------- */
+/* ---------- PIN: one for blocks and settings, see lib/pin.ts ---------- */
+
+export { unlock, lock } from '../lib/pin';
+import { needsPin, touchUnlock, unlockHeaders } from '../lib/pin';
 
 export class PinNeededError extends Error {}
-
-let unlockToken = '';
-let unlockUntil = 0;
-
-export function unlockedUntil(): number {
-  return unlockUntil > Date.now() ? unlockUntil : 0;
-}
-
-export async function unlock(pin: string): Promise<void> {
-  const r = await fetch('/unifi/unlock', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
-    body: JSON.stringify({ pin }),
-  });
-  if (!r.ok) throw new Error(await readError(r));
-  const b = (await r.json()) as { token: string; until: number };
-  unlockToken = b.token;
-  unlockUntil = b.until;
-}
-
-export async function lock(): Promise<void> {
-  const token = unlockToken;
-  unlockToken = '';
-  unlockUntil = 0;
-  if (token) {
-    await fetch('/unifi/lock', { method: 'POST', headers: { 'X-Haview': '1', 'X-Haview-Unlock': token } }).catch(
-      () => undefined,
-    );
-  }
-}
 
 async function postChange(url: string, body: unknown): Promise<Response> {
   const r = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Haview': '1', 'X-Haview-Unlock': unlockToken },
+    headers: { 'Content-Type': 'application/json', ...unlockHeaders() },
     body: JSON.stringify(body),
   });
-  if (r.status === 401) {
-    const b = await r.clone().json().catch(() => ({}));
-    if (b && b.pin) {
-      unlockToken = '';
-      unlockUntil = 0;
-      throw new PinNeededError('Enter the PIN to change blocks.');
-    }
-  }
+  if (await needsPin(r)) throw new PinNeededError('Enter the PIN to change blocks.');
+  if (r.ok) touchUnlock();
   return r;
 }
 

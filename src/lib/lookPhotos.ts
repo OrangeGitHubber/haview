@@ -3,6 +3,7 @@
  * here, once, in the browser that uploads: the photo is resized to screen
  * size and a blurred copy is made, so the kiosk only ever shows still images.
  */
+import { pinFetch } from './pin';
 
 /** longest edge of the sharp copy (covers a 1440p screen) */
 const SHARP_EDGE = 2560;
@@ -61,7 +62,7 @@ export async function preparePhoto(
 }
 
 export async function uploadMedia(blob: Blob): Promise<string> {
-  const r = await fetch('/config/media', {
+  const r = await pinFetch('/config/media', {
     method: 'POST',
     headers: { 'Content-Type': blob.type || 'image/jpeg', 'X-Haview': '1' },
     body: blob,
@@ -72,5 +73,5 @@ export async function uploadMedia(blob: Blob): Promise<string> {
 }
 
 export async function deleteMedia(url: string): Promise<void> {
-  await fetch(url, { method: 'DELETE', headers: { 'X-Haview': '1' } }).catch(() => {});
+  await pinFetch(url, { method: 'DELETE', headers: { 'X-Haview': '1' } }).catch(() => {});
 }

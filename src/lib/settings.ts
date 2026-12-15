@@ -1,5 +1,6 @@
 import { effect, signal } from '@preact/signals';
 import { applyTheme, applyColorMode } from './themes';
+import { askPin, isLocked } from './pin';
 import {
   isLookId,
   isMediaUrl,
@@ -839,6 +840,8 @@ function load(): AppSettings {
 export const settings = signal<AppSettings>(load());
 
 let suppressServerPush = false;
+/** settings from before the first change made on a locked screen, to put back if no PIN comes */
+let beforeLocked: AppSettings | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 function scheduleProfileSave(): void {
@@ -848,14 +851,37 @@ function scheduleProfileSave(): void {
   }, 800);
 }
 
-function persist(next: AppSettings): void {
+/**
+ * `auto`: a change nobody asked for on this screen (floor tabs following HA).
+ * On a locked screen it stays on this screen; a person's change asks for the
+ * PIN first and is undone if none comes (one PIN, see lib/pin.ts).
+ */
+function persist(next: AppSettings, opts?: { auto?: boolean }): void {
+  const prev = settings.peek();
   settings.value = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next)); // offline cache
   } catch {
     /* storage full/blocked — keep running with in-memory settings */
   }
-  if (!suppressServerPush) scheduleProfileSave();
+  if (suppressServerPush) return;
+  if (isLocked()) {
+    if (opts?.auto) return;
+    if (beforeLocked) return; // already asking
+    beforeLocked = prev;
+    void askPin('Changing settings needs the PIN.').then((ok) => {
+      const back = beforeLocked;
+      beforeLocked = null;
+      if (ok) scheduleProfileSave();
+      else if (back) {
+        suppressServerPush = true;
+        persist(back);
+        suppressServerPush = false;
+      }
+    });
+    return;
+  }
+  scheduleProfileSave();
 }
 
 /** Replace settings from a server profile without echoing it straight back. */
@@ -912,8 +938,8 @@ export async function removeProfile(name: string): Promise<void> {
   await deleteProfile(name);
 }
 
-export function updateSettings(patch: Partial<AppSettings>): void {
-  persist({ ...settings.peek(), ...patch });
+export function updateSettings(patch: Partial<AppSettings>, opts?: { auto?: boolean }): void {
+  persist({ ...settings.peek(), ...patch }, opts);
 }
 
 export function setSelectedCalendars(ids: string[] | null): void {

@@ -3,6 +3,7 @@
  * object) are stored server-side and shared across devices; which profile a
  * given screen shows is remembered per device in localStorage.
  */
+import { pinFetch } from './pin';
 
 export interface ProfileInfo {
   name: string;
@@ -49,7 +50,7 @@ export async function loadProfile(name: string): Promise<unknown | null> {
 
 export async function saveProfile(name: string, data: unknown): Promise<boolean> {
   try {
-    const r = await fetch('/config/profiles/' + encodeURIComponent(name), {
+    const r = await pinFetch('/config/profiles/' + encodeURIComponent(name), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -62,7 +63,7 @@ export async function saveProfile(name: string, data: unknown): Promise<boolean>
 
 export async function deleteProfile(name: string): Promise<boolean> {
   try {
-    const r = await fetch('/config/profiles/' + encodeURIComponent(name), { method: 'DELETE' });
+    const r = await pinFetch('/config/profiles/' + encodeURIComponent(name), { method: 'DELETE' });
     return r.ok;
   } catch {
     return false;

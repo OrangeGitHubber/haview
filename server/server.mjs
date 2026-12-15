@@ -7,6 +7,7 @@ import { handleUnifi } from './unifi.mjs';
 import { handlePlex } from './plex.mjs';
 import { handleCampus } from './campus.mjs';
 import { handlePlugins } from './plugins/index.mjs';
+import { guardWrite } from './pin.mjs';
 import {
   AUTH_PATHS,
   isAuthConfigured,
@@ -60,6 +61,9 @@ const server = createServer((req, res) => {
       res.end();
       return;
     }
+
+    // one PIN for every settings change (see pin.mjs); /unifi checks its own
+    if ((path.startsWith('/config/') || path.startsWith('/plugins/')) && !(await guardWrite(req, res, path))) return;
 
     return path === '/version'
       ? handleVersion(req, res)

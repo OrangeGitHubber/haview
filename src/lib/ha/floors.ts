@@ -143,7 +143,8 @@ export function syncFloorPages(): void {
   const same =
     next.length === pages.length &&
     next.every((p, i) => p === pages[i] || JSON.stringify(p) === JSON.stringify(pages[i]));
-  if (!same) updateSettings({ pages: next });
+  // automatic: on a locked screen it stays on this screen (no PIN prompt)
+  if (!same) updateSettings({ pages: next }, { auto: true });
 }
 
 /** Mounted once in the Shell: keeps floor tabs in step with HA. */

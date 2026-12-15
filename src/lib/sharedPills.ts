@@ -1,4 +1,5 @@
 import { computed, signal } from '@preact/signals';
+import { pinFetch } from './pin';
 import { normalizeAlerts, settings, updateHeader, type HeaderAlert } from './settings';
 
 /**
@@ -79,7 +80,7 @@ export async function saveSharedAlerts(alerts: HeaderAlert[]): Promise<boolean> 
   const next: SharedPills = { alerts, names };
   sharedPills.value = next;
   try {
-    const r = await fetch('/config/shared/pills', {
+    const r = await pinFetch('/config/shared/pills', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(next),

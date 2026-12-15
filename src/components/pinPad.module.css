@@ -1,0 +1,116 @@
+/* the PIN keypad (one PIN for blocks and settings) */
+
+.dialog {
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-title, 1.2rem);
+}
+
+.note {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.dots {
+  text-align: center;
+  font-size: 1.8rem;
+  letter-spacing: 0.3em;
+  min-height: 2.4rem;
+}
+
+.hint {
+  color: var(--text-dim);
+}
+
+.err {
+  margin: 0;
+  color: var(--red);
+  text-align: center;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.key {
+  min-height: 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ok {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* "unlocked" badge: top centre, above the page, out of the header's corners */
+.badge {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 22%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.locked {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 15vh 24px;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.locked h1 {
+  color: var(--text);
+}

@@ -24,6 +24,7 @@ import { iconPath } from '../lib/icons';
 import { GridItem } from './GridItem';
 import { AddElementModal } from './AddElementModal';
 import { editOnArrive, openPageForEditing } from './editMode';
+import { withPin } from '../lib/pin';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { GRID_COLS, type GridElement, type GridRect, type TileSize } from './types';
 import { collides, stackOrder } from './layout';
@@ -617,7 +618,11 @@ export default function GridPage({
         </div>
 
         {!editing && !readOnly && (
-          <button class={styles.fab} onClick={() => setEditing(true)} aria-label="Edit layout">
+          <button
+            class={styles.fab}
+            onClick={() => withPin('Editing pages needs the PIN.', () => setEditing(true))}
+            aria-label="Edit layout"
+          >
             <svg viewBox="0 0 24 24">
               <path d={PENCIL} fill="currentColor" />
             </svg>
@@ -915,7 +920,11 @@ export default function GridPage({
       </div>
 
       {!editing && !readOnly && (
-        <button class={styles.fab} onClick={() => setEditing(true)} aria-label="Edit layout">
+        <button
+          class={styles.fab}
+          onClick={() => withPin('Editing pages needs the PIN.', () => setEditing(true))}
+          aria-label="Edit layout"
+        >
           <svg viewBox="0 0 24 24">
             <path d={PENCIL} fill="currentColor" />
           </svg>
