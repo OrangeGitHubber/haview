@@ -3,13 +3,12 @@ import type { ComponentChildren } from 'preact';
 import type { ElementProps } from '../grid/elements';
 import { useTile } from '../grid/tileContext';
 import { useEntity } from '../lib/ha/entities';
-import { updateElementOptions } from '../lib/settings';
 import { GraphPopup } from './GraphPopup';
 import { TrafficFlow } from './TrafficFlow';
 import type { FlowApp, TrafficGroup } from './trafficGroups';
 import {
   shownParent,
-  useIntegratedToday,
+  useLast24h,
   useMeters,
   type EnergyUseOptions,
   type Meter,
@@ -20,7 +19,7 @@ import { TitleIcon } from './TitleIcon';
 
 /**
  * "Energy use": what every metered device in Home Assistant draws now (W) or
- * used today (kWh), as a tree. Devices plugged into another metered device
+ * used over the last 24 hours (kWh), as a tree. Devices plugged into another metered device
  * (set in the widget's options) sit under it; the parent's unmetered rest
  * shows as "Other", and the total adds up the top level only.
  */
@@ -121,7 +120,7 @@ function offlineOf(p: Ent, t: Ent): boolean {
 }
 
 /** reads one meter's number; subscribes the tile to that sensor */
-function useValue(m: Meter, view: View, integrated: Map<string, number>): number | null {
+function useValue(m: Meter, view: View, day: Map<string, number>): number | null {
   const p = useEntity(m.power ?? '').value;
   const t = useEntity(m.today ?? '').value;
   if (offlineOf(p, t)) return null;
@@ -131,13 +130,24 @@ function useValue(m: Meter, view: View, integrated: Map<string, number>): number
     if (v === null) return null;
     return p.attributes.unit_of_measurement === 'kW' ? v * 1000 : v;
   }
-  if (m.today) return t ? kwh(t.state, t.attributes.unit_of_measurement) : null;
-  return m.power ? (integrated.get(m.power) ?? null) : null;
+  // last 24 hours: the energy counter's rise when there is one, else the
+  // power sensor's history added up
+  if (m.today) {
+    const v = day.get(m.today);
+    return v === undefined || !t ? null : kwh(String(v), t.attributes.unit_of_measurement);
+  }
+  if (!m.power || !p) return null;
+  const v = day.get(m.power);
+  if (v === undefined) return null;
+  return p.attributes.unit_of_measurement === 'kW' ? v * 1000 : v;
 }
 
-export default function EnergyUse({ pageId, element, editing }: ElementProps) {
+export default function EnergyUse({ element, editing }: ElementProps) {
   const o = (element.options ?? {}) as EnergyUseOptions;
-  const view: View = o.view === 'today' ? 'today' : 'now';
+  // Now / 24 h is picked per screen (no settings write, so no PIN); the card
+  // settings set the view a screen opens on
+  const [viewPick, setView] = useState<View | null>(null);
+  const view: View = viewPick ?? (o.view === 'today' ? 'today' : 'now');
   const tile = useTile();
   const { meters, error } = useMeters();
   const [graph, setGraph] = useState<string | null>(null);
@@ -150,20 +160,22 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
 
   const hidden = new Set(o.hidden ?? []);
   const shown = (meters ?? []).filter((m) => !hidden.has(m.key));
-  const needIntegrate = shown.filter((m) => !m.today && m.power).map((m) => m.power as string);
-  const integrated = useIntegratedToday(needIntegrate, view === 'today');
+  const day = useLast24h(
+    shown.filter((m) => m.today).map((m) => m.today as string),
+    shown.filter((m) => !m.today && m.power).map((m) => m.power as string),
+    view === 'today',
+  );
 
   // one value per meter, in a stable hook order (meters only change on a re-read)
   const values = new Map<string, number | null>();
   const offline = new Set<string>();
   for (const m of shown) {
-    values.set(m.key, useValue(m, view, integrated));
+    values.set(m.key, useValue(m, view, day));
     if (offlineOf(useEntity(m.power ?? '').value, useEntity(m.today ?? '').value))
       offline.add(m.key);
   }
 
   const title = o.title?.trim() || 'Energy use';
-  const setView = (v: View) => updateElementOptions(pageId, element.id, { view: v });
 
   const shell = (body: ComponentChildren, total?: number | null) => (
     <div class={`${el.card} ${styles.card}`} data-tile={tile ?? undefined}>
@@ -211,7 +223,7 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
                 setView(v);
               }}
             >
-              {v === 'now' ? 'Now' : 'Today'}
+              {v === 'now' ? 'Now' : '24 h'}
             </button>
           ))}
         </div>
@@ -306,13 +318,13 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
   const flowProps = {
     device: title,
     windowLabel: '',
-    subtitle: view === 'now' ? 'using power right now' : 'used today, since midnight',
+    subtitle: view === 'now' ? 'using power right now' : 'used over the last 24 hours',
     apps: flow.apps,
     options: { groups: flow.groups, appGroups: flow.appGroups },
     look: o.flowStyle,
     fmt: view === 'now' ? fmtNow : fmtToday,
     noun: 'devices',
-    emptyText: view === 'now' ? 'Nothing is using power right now.' : 'Nothing used yet today.',
+    emptyText: view === 'now' ? 'Nothing is using power right now.' : 'Nothing used in the last 24 hours.',
     detail: (a: FlowApp) => (view === 'now' ? fmtNow(a.down) : fmtToday(a.down)),
     actions: (a: FlowApp) => {
       const target = flow.targets.get(a.id);

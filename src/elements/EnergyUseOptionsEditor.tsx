@@ -47,7 +47,7 @@ export default function EnergyUseOptionsEditor({ pageId, element, onClose }: Edi
               Now (W)
             </button>
             <button class={seg(o.view === 'today')} onClick={() => set({ view: 'today' })}>
-              Today (kWh)
+              Last 24 h (kWh)
             </button>
           </div>
         </Field>
@@ -123,7 +123,7 @@ export default function EnergyUseOptionsEditor({ pageId, element, onClose }: Edi
               <span class={styles.editName}>
                 {m.name}
                 <small>
-                  {[m.area, m.power ? 'live W' : null, m.today ? 'today kWh' : null]
+                  {[m.area, m.power ? 'live W' : null, m.today ? 'kWh counter' : null]
                     .filter(Boolean)
                     .join(' · ')}
                 </small>

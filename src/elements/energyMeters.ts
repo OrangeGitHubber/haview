@@ -17,7 +17,8 @@ import { connectionStatus } from '../lib/ha/connection';
 
 export interface EnergyUseOptions {
   title?: string;
-  /** 'now' = live watts, 'today' = kWh since midnight */
+  /** the view a screen opens on: 'now' = live watts, 'today' = kWh over the
+   *  last 24 hours (stored as 'today' for older profiles) */
   view?: 'now' | 'today';
   /** meter key → the meter key it is plugged into (downstream of) */
   parents?: Record<string, string>;
@@ -129,22 +130,18 @@ export function useMeters(): { meters: Meter[] | null; error: string | null } {
   return { meters, error };
 }
 
-/** local midnight today */
-function midnight(): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-/** kWh since midnight from a power sensor's history (each reading holds until the next) */
+/** kWh from a power sensor's history (each reading holds until the next), in
+ *  the sensor's own unit-hours / 1000: W → kWh, kW → MWh (the caller converts) */
 export function integrateKwh(
   items: { state: string; last_changed?: string }[],
   end: number,
+  from = 0,
 ): number {
   let wh = 0;
   for (let i = 0; i < items.length; i++) {
     const v = Number(items[i].state);
-    const t0 = Date.parse(items[i].last_changed ?? '');
+    // the first item is the state at the window start; count from there
+    const t0 = Math.max(Date.parse(items[i].last_changed ?? ''), from);
     const t1 = i + 1 < items.length ? Date.parse(items[i + 1].last_changed ?? '') : end;
     if (!Number.isFinite(v) || !Number.isFinite(t0) || !Number.isFinite(t1)) continue;
     wh += (v * Math.max(t1 - t0, 0)) / 3_600_000;
@@ -152,32 +149,63 @@ export function integrateKwh(
   return wh / 1000;
 }
 
-const integrated = new Map<string, number>();
+/**
+ * What an energy counter (a daily "today" sensor, or a lifetime total) went up
+ * by over its history: a drop to a lower number is its reset (at midnight) and
+ * counts from zero; a small dip is a glitch and is skipped.
+ */
+export function counterRise(items: { state: string }[]): number {
+  let sum = 0;
+  let prev: number | null = null;
+  for (const it of items) {
+    const v = Number(it.state);
+    if (it.state === '' || !Number.isFinite(v)) continue;
+    if (prev !== null) {
+      if (v >= prev) sum += v - prev;
+      else if (v < prev * 0.5) sum += v;
+    }
+    prev = v;
+  }
+  return sum;
+}
+
+const DAY = 24 * 3600_000;
+const last24 = new Map<string, number>();
 
 /**
- * Today's kWh for power sensors that have no "today" energy sensor (the UPS,
- * the Unraid CPU), worked out from their history since midnight; every 5 min.
+ * Use over the last 24 hours, per sensor, from Home Assistant's history:
+ * energy sensors by how much they went up (their midnight reset handled),
+ * power sensors integrated. Values are in the sensor's own unit (energy) or
+ * unit-hours / 1000 (power); re-read every 5 minutes while shown.
  */
-export function useIntegratedToday(ids: string[], on: boolean): Map<string, number> {
-  const [vals, setVals] = useState<Map<string, number>>(() => new Map(integrated));
-  const key = ids.join(',');
+export function useLast24h(
+  energyIds: string[],
+  powerIds: string[],
+  on: boolean,
+): Map<string, number> {
+  const [vals, setVals] = useState<Map<string, number>>(() => new Map(last24));
+  const eKey = energyIds.join(',');
+  const pKey = powerIds.join(',');
   useEffect(() => {
-    if (!on || !key) return;
+    const ids = [eKey, pKey].filter(Boolean).join(',');
+    if (!on || !ids) return;
+    const energy = new Set(eKey ? eKey.split(',') : []);
     let stop = false;
     const run = async () => {
       try {
-        const start = midnight().toISOString();
+        const now = Date.now();
+        const start = new Date(now - DAY).toISOString();
         const data = await haFetch<
           { entity_id?: string; state: string; last_changed?: string }[][]
         >(
-          `/api/history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(key)}&minimal_response&no_attributes`,
+          `/api/history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(ids)}&minimal_response&no_attributes`,
         );
-        const now = Date.now();
         for (const series of data) {
           const id = series[0]?.entity_id;
-          if (id) integrated.set(id, integrateKwh(series, now));
+          if (!id) continue;
+          last24.set(id, energy.has(id) ? counterRise(series) : integrateKwh(series, now, now - DAY));
         }
-        if (!stop) setVals(new Map(integrated));
+        if (!stop) setVals(new Map(last24));
       } catch {
         /* keep the last numbers; tried again in 5 minutes */
       }
@@ -190,7 +218,7 @@ export function useIntegratedToday(ids: string[], on: boolean): Map<string, numb
       stop = true;
       clearInterval(t);
     };
-  }, [key, on]);
+  }, [eKey, pKey, on]);
   return vals;
 }
 
