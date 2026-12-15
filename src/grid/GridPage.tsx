@@ -468,6 +468,10 @@ export default function GridPage({
   if (tiles) {
     const { cols, cell, type } = tileGeometry(width, tileUnitPx());
     const pitch = cell + TILE_GAP;
+    // "Fit height" on a tiles page: rows stretch so the tiles fill the screen
+    // top to bottom (never smaller than a normal row; a taller page scrolls).
+    // A page with one full tile (Energy) then fills the screen like the FW page.
+    const fitTiles = !!page.fitHeight && !narrow && availH > 0;
     const shown = elements.filter((el) => {
       if (!narrow) return true;
       const raw = el.options?.hideOnMobile;
@@ -512,6 +516,13 @@ export default function GridPage({
             <button class={styles.addBtn} onClick={() => setBgOpen(true)}>
               Page…
             </button>
+            <button
+              class={`${styles.addBtn}${page.fitHeight ? ` ${styles.addBtnOn}` : ''}`}
+              onClick={() => setPageFitHeight(pageId, !page.fitHeight)}
+              title="Stretch the tiles to fill the screen height on any display"
+            >
+              Fit height {page.fitHeight ? '✓' : ''}
+            </button>
             {layoutBtn}
             <input
               class={styles.toolbarTitle}
@@ -542,7 +553,8 @@ export default function GridPage({
           class={`${styles.tiles}${editing ? ` ${styles.tilesEditing}` : ''}`}
           style={{
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-            gridAutoRows: `${cell}px`,
+            gridAutoRows: fitTiles ? `minmax(${cell}px, 1fr)` : `${cell}px`,
+            ...(fitTiles ? { minHeight: `${availH}px` } : {}),
             gap: `${TILE_GAP}px`,
             '--tile-u': `${type}px`,
             '--tile-cell': `${cell}px`,

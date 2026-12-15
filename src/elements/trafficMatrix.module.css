@@ -108,6 +108,9 @@
   font-weight: 600;
   white-space: nowrap;
   background: var(--surface-card, var(--surface));
+  /* rounded like the value cells, so the sticky headers don't read as
+     square grey blocks on glass looks */
+  border-radius: var(--radius-sm);
 }
 
 /* column labels: the small caps-style labels used for secondary text */
@@ -501,9 +504,11 @@
   padding: 0;
 }
 
+/* heading rows span the whole table: no fill of their own, or every
+   section and sub heading draws a full-width grey bar */
 .sectionRow th {
   padding: 0 0 2px;
-  background: var(--surface-card, var(--surface));
+  background: none;
   text-align: left;
 }
 
@@ -613,7 +618,7 @@
 /* sub heading inside a section, e.g. "Kid's devices" */
 .groupRow th {
   padding: 6px 0 1px 0.6em;
-  background: var(--surface-card, var(--surface));
+  background: none;
   text-align: left;
 }
 
@@ -625,6 +630,15 @@
   font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* a fainter hairline than the section's, to the right edge */
+.groupLabel::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  margin-left: 6px;
+  background: color-mix(in srgb, var(--border-card, var(--border)) 55%, transparent);
 }
 
 /* devices under a sub heading are indented a little */
