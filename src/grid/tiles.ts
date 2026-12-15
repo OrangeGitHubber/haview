@@ -173,6 +173,46 @@ export function fitTiles(
   return { cols, cell: (width - gap * (cols - 1)) / cols, gap, fits: false };
 }
 
+/**
+ * Columns and cell size for a Tiles page, chosen by how the tiles actually
+ * pack instead of by width alone: rounding the width to a column count can
+ * leave a row one column short, so one tile drops to a row of its own. Near
+ * the width-based count (cells 80–125 % of the unit) it takes the count that
+ * packs into the fewest rows; with `height` (Fit height) the biggest cells
+ * that still fit the screen top to bottom. Phones keep the plain geometry.
+ */
+export function packedGeometry(
+  sizes: TileSize[],
+  width: number,
+  unit: number,
+  height = 0,
+): { cols: number; cell: number; type: number } {
+  const base = tileGeometry(width, unit);
+  if (base.cols < 6 || !sizes.length) return base;
+  type Cand = { cols: number; cell: number; rows: number; fits: boolean };
+  const cands: Cand[] = [];
+  for (let cols = base.cols - 2; cols <= base.cols + 3; cols++) {
+    const cell = (width - TILE_GAP * (cols - 1)) / cols;
+    if (cols < 6 || cell < unit * 0.8 || cell > unit * 1.25) continue;
+    const rows = packedRows(sizes, cols);
+    const fits = height > 0 && rows * cell + (rows - 1) * TILE_GAP <= height + 0.5;
+    cands.push({ cols, cell, rows, fits });
+  }
+  if (!cands.length) return base;
+  const fitting = cands.filter((c) => c.fits);
+  const pick = fitting.length
+    ? // everything on screen: the biggest cells that manage it
+      fitting.reduce((a, b) => (b.cell > a.cell ? b : a))
+    : // fewest rows; then the cell nearest the normal size
+      cands.reduce((a, b) =>
+        b.rows < a.rows ||
+        (b.rows === a.rows && Math.abs(b.cell - unit) < Math.abs(a.cell - unit))
+          ? b
+          : a,
+      );
+  return { cols: pick.cols, cell: pick.cell, type: Math.min(pick.cell, unit * 1.15) };
+}
+
 /** Free layout row height and gap in px (GridPage's ROW and GAP). */
 export const FREE_ROW = 28;
 export const FREE_GAP = 12;

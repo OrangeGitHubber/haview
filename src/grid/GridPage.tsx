@@ -36,6 +36,7 @@ import {
   spanOf,
   layoutTile,
   tileFromFree,
+  packedGeometry,
   tileGeometry,
   tileOf,
   tileSizesOf,
@@ -461,8 +462,6 @@ export default function GridPage({
   /* ---------- Tiles layout: fixed sizes, flowing in order ---------- */
 
   if (tiles) {
-    const { cols, cell, type } = tileGeometry(width, tileUnitPx());
-    const pitch = cell + TILE_GAP;
     // "Fit height" on a tiles page: rows stretch so the tiles fill the screen
     // top to bottom (never smaller than a normal row; a taller page scrolls).
     // A page with one full tile (Energy) then fills the screen like the FW page.
@@ -472,6 +471,16 @@ export default function GridPage({
       const raw = el.options?.hideOnMobile;
       return typeof raw === 'boolean' ? !raw : el.type !== 'clock';
     });
+    // the column count that packs these tiles best on this screen (cheap: a
+    // handful of tiles tried at a handful of column counts)
+    const geo = packedGeometry(
+      shown.map((el) => tileOf(el)),
+      width,
+      tileUnitPx(),
+      fitTiles ? availH : 0,
+    );
+    const { cols, cell, type } = geo;
+    const pitch = cell + TILE_GAP;
 
     const dropAt = (cx: number, cy: number, dragId: string): string | null | undefined => {
       const hits = document.elementsFromPoint(cx, cy);
