@@ -21,9 +21,6 @@ import { TrafficGroupsEditor } from './TrafficGroupsEditor';
 import { DevicePicture } from './DevicePicture';
 import { TrafficSectionsEditor, placeName } from './TrafficSectionsEditor';
 import {
-  moveDevice,
-  parsePlace,
-  placeKey,
   placeOf,
   placedMacs,
   sectionsOf,
@@ -67,14 +64,6 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
   /** sections replace the old devices / infraDevices / mediaDevices lists */
   const setSections = (next: DeviceSection[]) =>
     set({ sections: next, devices: undefined, infraDevices: undefined, mediaDevices: undefined });
-  /** the section (and sub heading) a device's row is in, for the device list */
-  const placeOptions = sections.flatMap((s) => [
-    { key: placeKey({ section: s.id }), label: placeName(sections, { section: s.id }) },
-    ...(s.groups ?? []).map((g) => ({
-      key: placeKey({ section: s.id, group: g.id }),
-      label: placeName(sections, { section: s.id, group: g.id }),
-    })),
-  ]);
   const viewOnlyAt = (mac: string) => {
     const p = placeOf(sections, mac);
     const s = p && sections.find((x) => x.id === p.section);
@@ -297,18 +286,25 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
         <Section title={`Sections (${sections.length})`}>
           <TrafficSectionsEditor
             options={o}
-            devices={devRows.map((d) => ({ mac: d.mac, name: o.deviceLabels?.[d.mac]?.trim() || d.name }))}
+            devices={devRows.map((d) => ({
+              mac: d.mac,
+              name: o.deviceLabels?.[d.mac]?.trim() || d.name,
+              hint: week.seen?.[d.mac]?.online
+                ? 'online'
+                : week.seen?.[d.mac]?.last
+                  ? `seen ${fmtAgo(week.seen[d.mac])}`
+                  : undefined,
+            }))}
             onChange={setSections}
           />
         </Section>
       )}
 
       {week && (
-        <Section title={`Devices (${placed.length} on the tile)`}>
+        <Section title={`Device icons and names (${placed.length} on the tile)`}>
           <p class={styles.note}>
-            Every device from the last 7 days, busiest first. Pick the section (and sub heading) its row goes in;
-            it lands at the end there. The grey time is when UniFi last saw that MAC: phones with a rotating private
-            address leave old entries behind that stop being seen.
+            The devices on the tile, in tile order. This list only sets how each one looks: its icon and its
+            name. To put a device on the tile, move it or take it off, use Sections above.
           </p>
           <input
             class={styles.filter}
@@ -318,7 +314,12 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
             onInput={(e) => setDevFilter((e.target as HTMLInputElement).value)}
           />
           <div class={styles.list}>
-            {devRows
+            {placed.length === 0 && (
+              <p class={styles.note}>No devices on the tile yet: open a section above and tap + Add devices.</p>
+            )}
+            {placed
+              .map((mac) => devRows.find((d) => d.mac === mac))
+              .filter((d): d is (typeof devRows)[number] => !!d)
               .filter((d) => !df || d.name.toLowerCase().includes(df) || d.mac.includes(df))
               .map((d) => (
                 <div key={d.mac} class={`${styles.item} ${styles.devItem}`}>
@@ -360,21 +361,12 @@ export default function TrafficMatrixOptionsEditor({ pageId, element, onClose }:
                     </span>
                     <span class={styles.size}>{fmtBytes(d.total)}</span>
                   </div>
-                  <select
-                    class={`${styles.typeSelect}${placeOf(sections, d.mac) ? ` ${styles.placeOn}` : ''}`}
-                    value={placeKey(placeOf(sections, d.mac))}
-                    onChange={(e) =>
-                      setSections(moveDevice(sections, d.mac, parsePlace((e.target as HTMLSelectElement).value)))
-                    }
-                    aria-label={`Section for ${d.name}`}
-                  >
-                    <option value="">Not on the tile</option>
-                    {placeOptions.map((p) => (
-                      <option key={p.key} value={p.key}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
+                  <span class={styles.placeTag}>
+                    {(() => {
+                      const p = placeOf(sections, d.mac);
+                      return p ? placeName(sections, p) : '';
+                    })()}
+                  </span>
                   <select
                     class={styles.typeSelect}
                     value={isDeviceType(o.deviceTypes?.[d.mac]) ? o.deviceTypes?.[d.mac] : ''}

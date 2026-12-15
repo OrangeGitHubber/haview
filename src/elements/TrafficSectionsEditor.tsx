@@ -17,6 +17,8 @@ import opt from '../components/options.module.css';
 export interface PickDevice {
   mac: string;
   name: string;
+  /** small grey text after the name, e.g. when UniFi last saw it */
+  hint?: string;
 }
 
 /**
@@ -155,7 +157,8 @@ export function TrafficSectionsEditor({
                     onClick={() => onChange(moveDevice(sections, d.mac, place))}
                   >
                     + {d.name}
-                    {where && <span class={styles.chipWhere}> · {where}</span>}
+                    {d.hint && <span class={styles.chipWhere}>{'\u00a0'}· {d.hint}</span>}
+                    {where && <span class={styles.chipWhere}>{'\u00a0'}· now in {where}</span>}
                   </button>
                 );
               })}
@@ -173,10 +176,11 @@ export function TrafficSectionsEditor({
   return (
     <>
       <p class={styles.note}>
-        Each section gets a heading on the tile; sub headings group devices inside it (for example everything of one
-        person, or all Alexas). Tap a device to move it up or down. A section without devices can show the busiest
-        devices instead. View only sections can't be blocked from the tile: use that for servers and network gear.
-        An empty heading is not shown.
+        This is where you choose which devices the tile shows. Open a section and tap <b>+ Add devices</b>; a device
+        can only be in one place, so adding it somewhere moves it there. Sub headings group devices inside a section
+        (for example everything of one person, or all Alexas). Tap a device chip to move it up or down, × takes it
+        off the tile. View only sections can't be blocked from the tile (servers, network gear). A section without
+        devices can show the busiest devices instead; an empty heading is not shown.
       </p>
       <div class={styles.groupList}>
         {sections.map((s, si) => {

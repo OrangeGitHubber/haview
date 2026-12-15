@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
 import { Modal } from '../components/Modal';
 import { useElementSize } from '../lib/useElementSize';
 import { fmtBytes } from './trafficApi';
@@ -49,6 +50,8 @@ export function TrafficFlow({
   noun = 'apps',
   emptyText = 'No downloads in this period.',
   detail,
+  actions,
+  inline = false,
 }: {
   device: string;
   windowLabel: string;
@@ -69,6 +72,10 @@ export function TrafficFlow({
   emptyText?: string;
   /** footer text for a picked item; default "<down> down, <up> up" */
   detail?: (app: FlowApp) => string;
+  /** extra buttons in the footer for a picked item (the energy tile's History) */
+  actions?: (app: FlowApp) => ComponentChildren;
+  /** drawn inside a tile instead of a dialog: no title row, no Close; onClose unused */
+  inline?: boolean;
 }) {
   const { ref, size } = useElementSize<HTMLDivElement>();
   const [focus, setFocus] = useState<string | null>(null);
@@ -100,7 +107,12 @@ export function TrafficFlow({
   const bar = Math.max(6, 0.5 * rem);
   const x0 = bar;
   const x1 = w * (narrow ? 0.3 : sankey ? 0.36 : 0.42);
-  const x2 = w - (narrow ? 9.8 : 16) * rem;
+  // room for the item labels on the right: more on a wide tile, so names
+  // aren't cut short when there is space for them
+  const labelRoom = narrow ? 9.8 : Math.max(16, Math.min(28, (w / rem) * 0.22));
+  const x2 = w - labelRoom * rem;
+  // group labels may use the space between their column and the item column
+  const groupMax = Math.max(10 * rem, Math.min(x2 - x1 - 2 * rem, 26 * rem));
 
   const strings = useMemo(() => {
     if (!flow || w <= 0 || sankey) return [];
@@ -204,9 +216,9 @@ export function TrafficFlow({
     return g ? groupColor(g) : undefined;
   };
 
-  return (
-    <Modal onClose={onClose} maxWidth={1080} labelledBy="tm-flow-title" solidOverlay>
-      <div class={styles.flow}>
+  const body = (
+      <div class={`${styles.flow}${inline ? ` ${styles.inline}` : ''}`}>
+        {!inline && (
         <div class={styles.head}>
           <h2 id="tm-flow-title" class={tm.dialogTitle}>
             {focusGroup && (
@@ -219,6 +231,7 @@ export function TrafficFlow({
           </h2>
           <span class={styles.sub}>{subtitle ?? `downloaded in the last ${windowLabel}`}</span>
         </div>
+        )}
 
         <div class={styles.scroll} ref={ref}>
           <div class={styles.plot} style={flow ? { minHeight: `${flow.height}px` } : undefined}>
@@ -322,7 +335,7 @@ export function TrafficFlow({
                     <button
                       key={g.group.id}
                       class={`${styles.group}${sankey && !narrow ? ` ${styles.groupBeside}` : ''}`}
-                      style={{ left: `${sankey ? x1 + (narrow ? bar / 2 : bar + 0.4 * rem) : x1}px`, top: `${g.y}px`, '--c': groupColor(g.group) } as Record<string, string>}
+                      style={{ left: `${sankey ? x1 + (narrow ? bar / 2 : bar + 0.4 * rem) : x1}px`, top: `${g.y}px`, '--c': groupColor(g.group), '--gmax': `${Math.round(groupMax)}px` } as Record<string, string>}
                       onClick={() => open(g.group.id)}
                       aria-label={`${g.group.name}: ${fmt(g.value)}, ${pct(g.value)}. Open`}
                     >
@@ -379,6 +392,7 @@ export function TrafficFlow({
                 </select>
               </label>
               )}
+              {actions?.(picked)}
               {onBlock && canBlock?.(picked.id) && (
                 <button class={tm.btn} onClick={() => onBlock(picked)}>
                   Block…
@@ -394,11 +408,18 @@ export function TrafficFlow({
                 : `Tap a group to open it, or ${noun === 'apps' ? 'an app' : 'an item'} for details.`}
             </span>
           )}
-          <button class={tm.btn} onClick={onClose}>
-            Close
-          </button>
+          {!inline && (
+            <button class={tm.btn} onClick={onClose}>
+              Close
+            </button>
+          )}
         </div>
       </div>
+  );
+  if (inline) return body;
+  return (
+    <Modal onClose={onClose} maxWidth={1080} labelledBy="tm-flow-title" solidOverlay>
+      {body}
     </Modal>
   );
 }

@@ -52,6 +52,10 @@ const fmtToday = (v: number) => fmt(v, 'today');
 const mdiFlow =
   'M3 3V21H21V19H5V3H3M19 5C16.4 5 14.6 6.4 13.3 8.1 12.1 9.8 11.3 11.6 10.4 12.9 9.5 14.2 8.6 15 7 15V17C9.4 17 10.9 15.6 12 14 13.1 12.4 13.9 10.6 14.9 9.2 15.9 7.9 17 7 19 7V5Z';
 
+/* MDI "table" */
+const mdiTable =
+  'M5 4H19A2 2 0 0 1 21 6V18A2 2 0 0 1 19 20H5A2 2 0 0 1 3 18V6A2 2 0 0 1 5 4M5 8V12H11V8H5M13 8V12H19V8H13M5 14V18H11V14H5M13 14V18H19V14H13Z';
+
 /**
  * The tree as the traffic tile's flow diagram: total → top-level device →
  * what is plugged into it (plus its unmetered "Other"). A device with nothing
@@ -60,33 +64,43 @@ const mdiFlow =
 function flowOf(
   tree: Node[],
   minOther: number,
-): { apps: FlowApp[]; groups: TrafficGroup[]; appGroups: Record<string, string> } {
+  view: View,
+): {
+  apps: FlowApp[];
+  groups: TrafficGroup[];
+  appGroups: Record<string, string>;
+  /** flow item id → the sensor its History button opens */
+  targets: Map<number, string>;
+} {
   const apps: FlowApp[] = [];
+  const targets = new Map<number, string>();
   const groups: TrafficGroup[] = [];
   const appGroups: Record<string, string> = {};
-  const add = (label: string, v: number, gid: string) => {
+  const add = (label: string, v: number, gid: string, m?: Meter) => {
     if (!(v > 0)) return;
     const id = apps.length + 1;
     apps.push({ id, label, down: v, up: 0 });
     appGroups[String(id)] = gid;
+    const target = m && (view === 'today' && m.today ? m.today : m.power);
+    if (target) targets.set(id, target);
   };
   tree.forEach((r, i) => {
     if (!(r.value && r.value > 0) && !r.children.some((c) => (c.value ?? 0) > 0)) return;
     const gid = `m${i}`;
     groups.push({ id: gid, name: r.meter.name, color: i % 8 });
     if (!r.children.length) {
-      add(r.meter.name, r.value ?? 0, gid);
+      add(r.meter.name, r.value ?? 0, gid, r.meter);
       return;
     }
     let used = 0;
     for (const c of r.children) {
-      add(c.meter.name, c.value ?? 0, gid);
+      add(c.meter.name, c.value ?? 0, gid, c.meter);
       used += c.value ?? 0;
     }
     const rest = (r.value ?? 0) - used;
     if (rest >= minOther) add('Other (not metered)', rest, gid);
   });
-  return { apps, groups, appGroups };
+  return { apps, groups, appGroups, targets };
 }
 
 function fmt(v: number, view: View): string {
@@ -127,6 +141,11 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
   const { meters, error } = useMeters();
   const [graph, setGraph] = useState<string | null>(null);
   const [flowOpen, setFlowOpen] = useState(false);
+  // what the tile body shows: the flow (default) or the table. The button in
+  // the header switches it on this screen only; the card settings set the default
+  const [bodyPick, setBodyPick] = useState<'flow' | 'table' | null>(null);
+  const small = tile === 's' || tile === 'm';
+  const shows = bodyPick ?? (o.body === 'table' || small ? 'table' : 'flow');
 
   const hidden = new Set(o.hidden ?? []);
   const shown = (meters ?? []).filter((m) => !hidden.has(m.key));
@@ -157,7 +176,7 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
               e.stopPropagation();
               setFlowOpen(true);
             }}
-            title="Show as a flow"
+            title="Open the flow full size"
           >
             {fmt(total, view)}
           </button>
@@ -166,15 +185,15 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
           <button
             class={styles.flowBtn}
             disabled={editing}
-            aria-label="Show as a flow"
-            title="Show as a flow"
+            aria-label={shows === 'flow' ? 'Show as a table' : 'Show as a flow'}
+            title={shows === 'flow' ? 'Show as a table' : 'Show as a flow'}
             onClick={(e) => {
               e.stopPropagation();
-              setFlowOpen(true);
+              setBodyPick(shows === 'flow' ? 'table' : 'flow');
             }}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={mdiFlow} />
+              <path d={shows === 'flow' ? mdiTable : mdiFlow} />
             </svg>
           </button>
         )}
@@ -228,6 +247,8 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
   const minOther = view === 'now' ? 1 : 0.01;
 
   const rows: ComponentChildren[] = [];
+  /** parents whose children use more than they measure (shown under the flow too) */
+  const overdrawn: string[] = [];
   const walk = (list: Node[], depth: number) => {
     for (const n of list) {
       const target = view === 'today' && n.meter.today ? n.meter.today : n.meter.power;
@@ -248,7 +269,8 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
         const rest = n.value - n.children.reduce((s, c) => s + (c.value ?? 0), 0);
         // children using clearly more than the parent measures: the
         // "plugged into" setting is probably wrong
-        if (-rest > Math.max(n.value * 0.1, minOther * 3))
+        if (-rest > Math.max(n.value * 0.1, minOther * 3)) {
+          overdrawn.push(n.meter.name);
           rows.push(
             <p
               key={`${n.meter.key}:warn`}
@@ -259,7 +281,7 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
               into (card settings).
             </p>,
           );
-        else if (showOther && rest >= minOther)
+        } else if (showOther && rest >= minOther)
           rows.push(
             <Row
               key={`${n.meter.key}:other`}
@@ -276,27 +298,48 @@ export default function EnergyUse({ pageId, element, editing }: ElementProps) {
   };
   walk(tree, 0);
 
+  const flow = flowOf(tree, minOther, view);
+  const flowProps = {
+    device: title,
+    windowLabel: '',
+    subtitle: view === 'now' ? 'using power right now' : 'used today, since midnight',
+    apps: flow.apps,
+    options: { groups: flow.groups, appGroups: flow.appGroups },
+    look: o.flowStyle,
+    fmt: view === 'now' ? fmtNow : fmtToday,
+    noun: 'devices',
+    emptyText: view === 'now' ? 'Nothing is using power right now.' : 'Nothing used yet today.',
+    detail: (a: FlowApp) => (view === 'now' ? fmtNow(a.down) : fmtToday(a.down)),
+    actions: (a: FlowApp) => {
+      const target = flow.targets.get(a.id);
+      return target && !editing ? (
+        <button class={styles.histBtn} onClick={() => setGraph(target)}>
+          History
+        </button>
+      ) : null;
+    },
+  };
+
   return (
     <>
-      {shell(<div class={styles.list}>{rows}</div>, total)}
-      {graph && <GraphPopup entityId={graph} onClose={() => setGraph(null)} />}
-      {flowOpen && (
-        <TrafficFlow
-          device={title}
-          windowLabel=""
-          subtitle={view === 'now' ? 'using power right now' : 'used today, since midnight'}
-          {...(() => {
-            const f = flowOf(tree, minOther);
-            return { apps: f.apps, options: { groups: f.groups, appGroups: f.appGroups } };
-          })()}
-          look={o.flowStyle}
-          fmt={view === 'now' ? fmtNow : fmtToday}
-          noun="devices"
-          emptyText="Nothing is using power right now."
-          detail={(a) => (view === 'now' ? fmtNow(a.down) : fmtToday(a.down))}
-          onClose={() => setFlowOpen(false)}
-        />
+      {shell(
+        shows === 'flow' ? (
+          <div class={styles.flowBody} style={editing ? { pointerEvents: 'none' } : undefined}>
+            <TrafficFlow {...flowProps} inline onClose={() => {}} />
+            {overdrawn.length > 0 && (
+              <p class={styles.warn} style={{ '--depth': '0' } as Record<string, string>}>
+                The devices under {overdrawn.join(', ')} use more than {overdrawn.length > 1 ? 'they measure' : 'it measures'}.
+                Check what they're plugged into (card settings).
+              </p>
+            )}
+          </div>
+        ) : (
+          <div class={styles.list}>{rows}</div>
+        ),
+        total,
       )}
+      {graph && <GraphPopup entityId={graph} onClose={() => setGraph(null)} />}
+      {flowOpen && <TrafficFlow {...flowProps} onClose={() => setFlowOpen(false)} />}
     </>
   );
 }

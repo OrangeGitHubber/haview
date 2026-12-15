@@ -117,7 +117,7 @@
 }
 
 /* device rows: line 1 = icon · name · seen · size,
-   line 2 = section · type · rename, so long names stay readable */
+   line 2 = where it is · type · rename, so long names stay readable */
 .devItem {
   grid-template-columns: 1.2fr 1fr 1fr;
   row-gap: 4px;
@@ -133,18 +133,11 @@
   grid-column: 1 / -1;
 }
 
-/* a device that has a row on the tile */
-.placeOn {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 @media (max-width: 520px) {
   .devItem {
     grid-template-columns: 1fr 1fr;
   }
-  .devItem > .placeOn,
-  .devItem > select:first-of-type {
+  .devItem > .placeTag {
     grid-column: 1 / -1;
   }
 }
@@ -354,4 +347,15 @@
   width: 1.6em;
   height: 1.6em;
   object-fit: contain;
+}
+
+/* where a device sits on the tile, in the icon list (set in Sections) */
+.placeTag {
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
 }

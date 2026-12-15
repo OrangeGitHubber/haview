@@ -71,7 +71,17 @@ export default function EnergyUseOptionsEditor({ pageId, element, onClose }: Edi
             </button>
           </div>
         </Field>
-        <Field label="Flow look (tap the total)">
+        <Field label="Tile shows">
+          <div class={opt.seg}>
+            <button class={seg(o.body !== 'table')} onClick={() => set({ body: 'flow' })}>
+              Flow
+            </button>
+            <button class={seg(o.body === 'table')} onClick={() => set({ body: 'table' })}>
+              Table
+            </button>
+          </div>
+        </Field>
+        <Field label="Flow look">
           <div class={opt.seg}>
             {(['strings', 'sankey'] as const).map((v) => (
               <button

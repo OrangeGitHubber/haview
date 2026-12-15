@@ -27,8 +27,10 @@ export interface EnergyUseOptions {
   showOther?: boolean;
   /** drop meters that read 0 (or are unavailable) from the tile */
   hideIdle?: boolean;
-  /** look of the flow dialog (tap the total), same as the traffic tile's */
+  /** look of the flow (on the tile and full size), same as the traffic tile's */
   flowStyle?: 'strings' | 'sankey';
+  /** what the tile shows: the flow diagram (default) or the table with bars */
+  body?: 'flow' | 'table';
 }
 
 export interface Meter {

@@ -19,6 +19,41 @@ export interface HouseList {
 
 const NO_AREA = 'No area';
 
+/* sizes in rem: card, gap between cards, gap between rooms, the dialog's side
+   padding (options.module.css .form, 18px), most cards side by side */
+const CARD = 11.5;
+const GAP = 0.5;
+const AREA_GAP = 1.5;
+const PAD = 18 / 16;
+const MAX_COLS = 5;
+
+/**
+ * How wide the dialog should be for these rooms: rooms sit side by side and
+ * wrap (like CSS flex-wrap does with the same widths), so the panel is only as
+ * wide as its widest packed row, never a big box around two cards. On a phone
+ * the cards shrink so two fit across.
+ */
+function fitLayout(counts: number[]): { card: number; width: number; cols: number } {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const avail = (window.innerWidth * 0.96) / rem - 2 * PAD - 0.2;
+  const card = Math.max(7.5, Math.min(CARD, (avail - GAP) / 2));
+  const span = (n: number) => n * card + (n - 1) * GAP;
+  const cols = Math.max(1, Math.min(MAX_COLS, Math.floor((avail + GAP) / (card + GAP))));
+  const maxRow = span(cols);
+  let widest = 0;
+  let row = 0;
+  for (const n of counts) {
+    const w = span(Math.min(n, cols));
+    if (row > 0 && row + AREA_GAP + w > maxRow + 0.01) {
+      widest = Math.max(widest, row);
+      row = 0;
+    }
+    row += (row > 0 ? AREA_GAP : 0) + w;
+  }
+  widest = Math.max(widest, row, 18);
+  return { card, cols, width: widest + 2 * PAD + 0.2 };
+}
+
 /**
  * What's behind a page-header pill: the lights that are on (or the locks, or
  * what's open), grouped by area, as the same cards a room page shows: tap a
@@ -67,11 +102,12 @@ export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: (
       a.localeCompare(b),
   );
 
+  const fit = fitLayout(ordered.map(([, g]) => g.ids.length));
   const lightsOn = list.kind === 'lights';
   const secs = settings.value.header.weatherClose;
   const round = useAutoClose(secs, onClose);
   return (
-    <Modal onClose={onClose} maxWidth={760} label={list.title}>
+    <Modal onClose={onClose} maxWidth={Math.ceil(fit.width * 16)} label={list.title}>
       <header class={opt.header}>
         <span>
           {list.title} · {ids.length}
@@ -101,9 +137,17 @@ export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: (
         )}
         {!places && !failed && <p class={opt.dim}>Finding the rooms…</p>}
         {failed && <p class={opt.dim}>Couldn't look up the rooms; showing the list anyway.</p>}
-        {(places || failed) &&
-          ordered.map(([area, g]) => (
-            <section key={area} class={styles.listGroup}>
+        {(places || failed) && (
+          <div
+            class={styles.listAreas}
+            style={{ '--card-w': `${fit.card}rem`, '--area-gap': `${AREA_GAP}rem` } as Record<string, string>}
+          >
+          {ordered.map(([area, g]) => (
+            <section
+              key={area}
+              class={styles.listGroup}
+              style={{ '--n': String(Math.min(g.ids.length, fit.cols)) } as Record<string, string>}
+            >
               <h3 class={styles.listArea}>
                 {area}
                 {g.floor && g.floor !== area && <span> · {g.floor}</span>}
@@ -137,6 +181,8 @@ export function HouseListDialog({ list, onClose }: { list: HouseList; onClose: (
               </div>
             </section>
           ))}
+          </div>
+        )}
       </div>
       {secs > 0 && (
         <div
