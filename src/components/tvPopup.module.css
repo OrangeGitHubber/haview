@@ -1,0 +1,149 @@
+/* TV "now playing" popup (any app but Plex): builds on plexPopup.module.css,
+   tinted with the app's brand colour (--app). */
+
+.shade {
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      color-mix(in srgb, var(--app) 26%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(8, 10, 18, 0.5) 0%,
+      rgba(8, 10, 18, 0.8) 55%,
+      rgba(8, 10, 18, 0.94) 100%
+    );
+}
+
+.brandIcon {
+  color: var(--app);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1em;
+  padding: 0.9em 1.6em 1.7em;
+}
+
+/* the TV's screen: a 16:9 frame with the live screenshot, or the app badge */
+.screen {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #000;
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.screen img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.badge {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(70% 90% at 30% 20%, color-mix(in srgb, var(--app) 55%, #000), transparent 70%),
+    radial-gradient(80% 80% at 80% 90%, color-mix(in srgb, var(--app) 30%, #000), transparent 70%),
+    #07080c;
+}
+
+.badgeIcon {
+  width: 34%;
+  height: 34%;
+  color: var(--app);
+  filter: drop-shadow(0 10px 30px color-mix(in srgb, var(--app) 60%, transparent));
+}
+
+.live {
+  position: absolute;
+  left: 0.7em;
+  bottom: 0.7em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.2em 0.65em;
+  border-radius: 999px;
+  font-size: 0.75em;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
+.liveDot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.info {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  min-width: 0;
+}
+
+.appIcon {
+  flex: 0 0 auto;
+  width: 3.4em;
+  height: 3.4em;
+  border-radius: 22%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--app) 22%, rgba(255, 255, 255, 0.06));
+  border: 1px solid color-mix(in srgb, var(--app) 45%, transparent);
+}
+
+.appIconSvg {
+  width: 60%;
+  height: 60%;
+  color: var(--app);
+}
+
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.text h2,
+.text p {
+  margin: 0;
+}
+
+.where {
+  font-size: 0.92em;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.controls {
+  justify-content: center;
+}
+
+.big {
+  background: var(--app);
+  color: var(--app-ink);
+}
+
+.big:hover {
+  background: color-mix(in srgb, var(--app) 80%, #fff);
+}
+
+@media (max-width: 560px) {
+  .body {
+    padding: 0.6em 1em 1.3em;
+  }
+}

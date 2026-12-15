@@ -6,6 +6,7 @@ import { entityIcon, stateTone } from './EntityCard';
 import { alertActive, alertReason, type AlertItem } from './alertRules';
 import { DevicePopup } from './DevicePopup';
 import { PlexPopup } from '../components/PlexPopup';
+import { TvPopup } from '../components/TvPopup';
 import type { HassEntity } from '../lib/types';
 import styles from './alertPill.module.css';
 
@@ -31,6 +32,21 @@ function plexOn(e: HassEntity): boolean {
     return false;
   const a = e.attributes;
   return [a.app_name, a.app_id, a.source].some((v) => typeof v === 'string' && /plex/i.test(v));
+}
+
+/**
+ * A TV's "now playing" sensor ("Tennis Channel", "Spotify - Song (paused)")
+ * or a Fire TV / Android TV player: its pill opens the TV popup with the
+ * screen and remote (TvPopup falls back to the device card when HA has no
+ * remote for it).
+ */
+function tvNowPlaying(e: HassEntity): boolean {
+  if (e.entity_id.startsWith('sensor.')) return /now_playing$/.test(e.entity_id);
+  return (
+    e.entity_id.startsWith('media_player.') &&
+    ['playing', 'paused'].includes(e.state) &&
+    typeof e.attributes.adb_response !== 'undefined'
+  );
 }
 
 /**
@@ -104,6 +120,8 @@ export function AlertPill({
             device
             onClose={() => setOpen(false)}
           />
+        ) : tvNowPlaying(entity) ? (
+          <TvPopup entityId={item.entityId} onClose={() => setOpen(false)} />
         ) : (
           <DevicePopup entityId={item.entityId} onClose={() => setOpen(false)} />
         ))}

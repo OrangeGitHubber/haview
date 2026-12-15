@@ -253,7 +253,7 @@ export interface Ctl {
   remote?: string;
 }
 
-function controllerForDevice(deviceId: string | null | undefined): Ctl | null {
+export function controllerForDevice(deviceId: string | null | undefined): Ctl | null {
   if (!deviceId) return null;
   const mine = entityEntries.value.filter((x) => x.device_id === deviceId && !x.disabled_by);
   const of = (platform: string, domain: string) =>
@@ -277,7 +277,7 @@ function deviceIdForMac(mac: string | undefined): string | null {
 }
 
 /** the device behind an entity (e.g. a TV's "now playing" sensor): its id and MACs */
-function deviceOfEntity(entityId: string | undefined): { id: string; macs: string[] } | null {
+export function deviceOfEntity(entityId: string | undefined): { id: string; macs: string[] } | null {
   if (!entityId) return null;
   const e = entityEntries.value.find((x) => x.entity_id === entityId);
   const d = e?.device_id ? devices.value.find((x) => x.id === e.device_id) : undefined;
