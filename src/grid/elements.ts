@@ -157,6 +157,16 @@ export const elementDefs: Record<string, ElementDef> = {
     tiles: ['l', 'xl', 'full'],
     defaultTile: 'full',
   },
+  energy: {
+    type: 'energy',
+    title: 'Energy use',
+    load: () => import('../elements/EnergyUse'),
+    optionsLoader: () => import('../elements/EnergyUseOptionsEditor'),
+    defaultSize: { w: 10, h: 8 },
+    minSize: { w: 4, h: 4 },
+    tiles: ['m', 'l', 'w', 'xl', 'full'],
+    defaultTile: 'l',
+  },
   popup: {
     type: 'popup',
     title: 'Collection',

@@ -1,0 +1,219 @@
+.card {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+/* the title takes the room left; on a narrow tile the total and the switch
+   wrap onto a second line instead of squeezing the title away */
+.head > :first-child {
+  flex: 1 1 7em;
+  min-width: 0;
+}
+
+.total {
+  flex: 0 0 auto;
+  font-family: var(--font-display);
+  font-size: calc(var(--fs-lg) * var(--card-scale, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.seg {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2-card, var(--surface-2));
+}
+
+.segBtn {
+  min-height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segBtn:hover {
+  color: var(--text);
+}
+
+.segActive {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.note {
+  margin: auto 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* name | bar | value; children are indented and drawn with a guide line */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(2rem, 1fr) 5.2em;
+  align-items: center;
+  gap: 10px;
+  min-height: 1.9em;
+  padding: 2px 6px 2px calc(6px + var(--depth, 0) * 1.1em);
+  border-radius: var(--radius-sm);
+  font-size: calc(var(--fs-sm) * var(--card-scale, 1));
+}
+
+.child .rowName {
+  padding-left: 0.6em;
+  border-left: 2px solid var(--border);
+}
+
+.tap {
+  cursor: pointer;
+}
+
+.tap:hover {
+  background: var(--surface-2-card, var(--surface-2));
+}
+
+.rowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2-card, var(--surface-2));
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+
+.val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.other {
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.other .fill {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.dead {
+  opacity: 0.45;
+}
+
+.dead .val {
+  font-weight: 500;
+}
+
+.warn {
+  margin: 0;
+  padding: 2px 6px 4px calc(6px + var(--depth, 0) * 1.1em + 0.6em + 2px);
+  color: var(--yellow);
+  font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
+}
+
+/* small tiles: drop the bars, keep names and numbers */
+.card[data-tile='m'] .row,
+.card[data-tile='l'] .row {
+  grid-template-columns: minmax(0, 1fr) 5.2em;
+}
+
+.card[data-tile='m'] .bar,
+.card[data-tile='l'] .bar {
+  display: none;
+}
+
+/* ---------- options dialog ---------- */
+
+.editHint {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.editRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.editShow {
+  flex: 1 1 14rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.editShow input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.editName {
+  display: grid;
+  min-width: 0;
+}
+
+.editName small {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.editSelect {
+  flex: 0 1 18rem;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  max-width: 100%;
+}
