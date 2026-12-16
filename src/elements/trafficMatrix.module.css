@@ -631,3 +631,291 @@
 .rowGrouped .devBtn {
   padding-left: calc(6px + 0.6em);
 }
+
+/* ---------- phone list (narrow tiles): one row per device ---------- */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.listSection {
+  margin: 14px 0 2px;
+}
+
+.list > .listSection:first-child {
+  margin-top: 0;
+}
+
+.listGroup {
+  margin: 6px 0 0 0.6em;
+}
+
+/* the row is one big button; the 24 h bar is its background */
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--accent) 22%, transparent) var(--pct, 0%),
+      transparent var(--pct, 0%)
+    ),
+    var(--surface-2-card, var(--surface-2));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.listRow:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.listRow:disabled {
+  cursor: default;
+}
+
+.listLower {
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, #6f8fb0 22%, transparent) var(--pct, 0%),
+      transparent var(--pct, 0%)
+    ),
+    var(--surface-2-card, var(--surface-2));
+}
+
+.listGrouped {
+  margin-left: 0.6em;
+  width: calc(100% - 0.6em);
+}
+
+.listInfra .listName {
+  color: var(--text-dim);
+}
+
+.listBlocked {
+  border-color: var(--red);
+}
+
+.listBlocked .listName {
+  color: var(--red);
+}
+
+.listIcon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+}
+
+.listIcon .svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.listPic {
+  width: 2em;
+  height: 2em;
+  object-fit: contain;
+}
+
+.listOff {
+  color: var(--red);
+}
+
+.listMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.listName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+
+.listSub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--text-3);
+  font-size: calc(var(--fs-xs) * var(--card-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.listWarn {
+  color: var(--red);
+}
+
+.listDay {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.listChev {
+  flex: 0 0 auto;
+  color: var(--text-3);
+}
+
+/* ---------- device sheet (phone) ---------- */
+
+.sheetStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+
+.sheetStats > div,
+.sheetStatBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2-card, var(--surface-2));
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.sheetStatBtn {
+  cursor: pointer;
+}
+
+.sheetStatBtn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.sheetStatLabel {
+  color: var(--text-3);
+  font-size: 0.8em;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.linkBtn {
+  padding: 6px 4px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.sheetApps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.appRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--accent) 28%, transparent) var(--pct, 0%),
+      transparent var(--pct, 0%)
+    ),
+    var(--surface-2-card, var(--surface-2));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.appRow:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.appRow:disabled {
+  cursor: default;
+}
+
+.appBlocked {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 22%, var(--surface-2-card, var(--surface-2)));
+}
+
+.appBlocked .icon {
+  color: var(--red);
+}
+
+.appRule {
+  border-color: color-mix(in srgb, var(--red) 60%, transparent);
+  border-style: dotted;
+}
+
+.appRuleSched {
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+  border-style: dashed;
+}
+
+.appName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appTag,
+.appTagSoft {
+  flex: 0 0 auto;
+  font-size: 0.8em;
+  color: var(--red);
+}
+
+.appTagSoft {
+  color: var(--text-3);
+}
+
+.appBytes {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheetMac {
+  margin: 10px 0 0;
+  color: var(--text-3);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}

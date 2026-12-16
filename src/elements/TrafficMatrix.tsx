@@ -44,6 +44,7 @@ const mdiSync =
   'M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z';
 const mdiShieldOutline =
   'M21,11C21,16.55 17.16,21.74 12,23C6.84,21.74 3,16.55 3,11V5L12,1L21,5V11M12,21C15.75,20 19,15.54 19,11.22V6.3L12,3.18L5,6.3V11.22C5,15.54 8.25,20 12,21Z';
+const mdiChevronRight = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z';
 const mdiTrophyOutline =
   'M18 2C17.1 2 16 3 16 4H8C8 3 6.9 2 6 2H2V11C2 12 3 13 4 13H6.2C6.6 15 7.9 16.7 11 17V19.08C8 19.54 8 22 8 22H16C16 22 16 19.54 13 19.08V17C16.1 16.7 17.4 15 17.8 13H20C21 13 22 12 22 11V2H18M6 11H4V4H6V11M16 11.5C16 13.43 15.42 15 12 15C8.59 15 8 13.43 8 11.5V6H16V11.5M20 11H18V4H20V11Z';
 
@@ -115,6 +116,8 @@ interface Cell {
 const LIVE_MS = 15000;
 const DAY_MS = 5 * 60000;
 const DAY = 86400;
+/** tile width (px) below which the table turns into a device list */
+const COMPACT_PX = 560;
 
 export default function TrafficMatrix({ pageId, element, editing }: ElementProps) {
   const o = (element.options ?? {}) as TrafficMatrixOptions;
@@ -143,6 +146,8 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   const [syncOpen, setSyncOpen] = useState(false);
   /** device whose flow diagram is open; `day` = last 24 h, else the chosen window */
   const [flow, setFlow] = useState<{ mac: string; name: string; infra: boolean; day: boolean } | null>(null);
+  /** phone list: device whose app sheet is open */
+  const [sheet, setSheet] = useState<{ mac: string; name: string; infra: boolean } | null>(null);
 
   // Tiles layout: show only the app columns that fit the tile's width, so a
   // tile never scrolls sideways. Widths are in em of the table text (device,
@@ -156,6 +161,9 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
     tile && cardSize.width > 0
       ? Math.max(2, Math.floor((cardSize.width - 21 * em) / (5.8 * em)) - (showOther ? 1 : 0))
       : 0;
+  // Narrow tiles (phones): the table can't fit, so devices become a list and
+  // a tap opens that device's apps in a sheet.
+  const compact = cardSize.width > 0 && cardSize.width < COMPACT_PX;
   const [allNames, setAllNames] = useState<NameList | null>(null);
   const [dayData, setDayData] = useState<TrafficData | null>(null);
   const showLive = o.showLive !== false;
@@ -354,8 +362,11 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
     const blocked = new Map<string, boolean>();
     for (const b of data.blocks) blocked.set(`${b.mac}|${b.appId}`, b.enabled);
     const devBlocked = new Set((data.deviceBlocks ?? []).filter((b) => b.enabled).map((b) => b.mac));
+    /** haview app blocks that are on, per device (phone list) */
+    const appBlocks = new Map<string, number>();
+    for (const b of data.blocks) if (b.enabled) appBlocks.set(b.mac, (appBlocks.get(b.mac) ?? 0) + 1);
 
-    return { rows, colInfo, cells, other, secMax, blocked, devBlocked };
+    return { rows, colInfo, cells, other, secMax, blocked, devBlocked, appBlocks };
   }, [
     data,
     allNames,
@@ -428,6 +439,11 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
       return { id, down, up, label: appLabel({ ...a, name }, o.appLabels) };
     });
   }, [flow, flowData, allNames, o.appLabels]);
+  /** name of any app id, also ones without a column */
+  const appName = (id: number) => {
+    const a = data?.apps.find((x) => x.id === id) ?? { id, cat: Math.floor(id / 65536), app: id % 65536, name: null };
+    return appLabel({ ...a, name: a.name ?? allNames?.apps[String(id)] ?? null }, o.appLabels);
+  };
   const dayDown = new Map<string, number>((daySource?.clients ?? []).map((c) => [c.mac, c.down]));
   // every section gets its own bar scale; the trophy goes to the busiest device of the top one
   const daySecMax = sections.map(() => 0);
@@ -478,7 +494,92 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
       {error && !data && <div class={styles.msg}>{error}</div>}
       {!error && !data && <div class={styles.msg}>Loading traffic…</div>}
 
-      {view && (
+      {view && compact && (
+        <div class={styles.scroll}>
+          <div class={styles.list}>
+            {view.rows.map((r, ri) => {
+              const prev = view.rows[ri - 1];
+              const newSec = ri === 0 || prev.sec !== r.sec;
+              const g = r.group ? groupOf(sections, r.sec, r.group) : undefined;
+              const devOff = !r.infra && view.devBlocked.has(r.mac);
+              const nBlocks = r.infra ? 0 : (view.appBlocks.get(r.mac) ?? 0);
+              const seen = data?.seen?.[r.mac];
+              const d = dayDown.get(r.mac) ?? 0;
+              const m = daySecMax[r.sec];
+              return (
+                <Fragment key={r.mac}>
+                  {newSec && sections[r.sec].title.trim() && (
+                    <div class={`${styles.sectionLabel} ${styles.listSection}`}>
+                      {sections[r.sec].icon && <Ico d={deviceTypeInfo(sections[r.sec].icon as DeviceType).icon} />}
+                      {sections[r.sec].title.trim()}
+                      {sections[r.sec].viewOnly && <span class={styles.sectionNote}>view only</span>}
+                    </div>
+                  )}
+                  {r.group && (newSec || prev.group !== r.group) && (
+                    <div class={`${styles.groupLabel} ${styles.listGroup}`}>
+                      {g?.title.trim() || 'Group'}
+                      {g?.viewOnly && !sections[r.sec].viewOnly && <span class={styles.sectionNote}>view only</span>}
+                    </div>
+                  )}
+                  <button
+                    class={[
+                      styles.listRow,
+                      r.lower ? styles.listLower : '',
+                      r.group ? styles.listGrouped : '',
+                      r.infra ? styles.listInfra : '',
+                      devOff ? styles.listBlocked : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ '--pct': m > 0 ? `${Math.round((d / m) * 100)}%` : '0%' } as Record<string, string>}
+                    disabled={editing}
+                    onClick={() => setSheet({ mac: r.mac, name: r.name, infra: r.infra })}
+                    aria-label={`${r.name}${devOff ? ', internet blocked' : ''}${nBlocks ? `, ${nBlocks} apps blocked` : ''}: ${fmtBytes(d)} in 24 hours. Show apps`}
+                  >
+                    <span class={styles.listIcon}>
+                      {devOff ? (
+                        <Ico d={mdiCancel} class={styles.listOff} />
+                      ) : (
+                        <DevicePicture
+                          src={o.pictures !== false && !isDeviceType(o.deviceTypes?.[r.mac]) ? data?.pictures?.[r.mac] : undefined}
+                          class={styles.listPic}
+                          fallback={<Ico d={deviceTypeInfo(r.type).icon} class={styles.kindIcon} />}
+                        />
+                      )}
+                    </span>
+                    <span class={styles.listMain}>
+                      <span class={styles.listName}>{r.name}</span>
+                      <span class={styles.listSub}>
+                        {seen?.online ? (
+                          <span class={styles.seenOnline}>
+                            {live[r.mac]?.down ? `↓ ${fmtRate(live[r.mac].down)}` : 'online'}
+                          </span>
+                        ) : (
+                          <span class={isStale(seen) ? styles.seenStale : undefined}>{fmtAgo(seen)}</span>
+                        )}
+                        {devOff && <span class={styles.listWarn}>internet blocked</span>}
+                        {!devOff && nBlocks > 0 && (
+                          <span class={styles.listWarn}>
+                            <Ico d={mdiCancel} /> {nBlocks} app{nBlocks === 1 ? '' : 's'}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span class={`${styles.listDay}${r.mac === dayTop ? ` ${styles.dayTop}` : ''}`}>
+                      {r.mac === dayTop && <Ico d={mdiTrophyOutline} class={styles.trophy} />}
+                      {daySource ? (d ? fmtBytes(d) : '0') : '…'}
+                    </span>
+                    <Ico d={mdiChevronRight} class={styles.listChev} />
+                  </button>
+                </Fragment>
+              );
+            })}
+          </div>
+          {error && <div class={styles.stale}>Not updating: {error}</div>}
+        </div>
+      )}
+
+      {view && !compact && (
         <div class={styles.scroll}>
           <table class={styles.table}>
             <thead>
@@ -679,6 +780,26 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
             setPinFor(null);
             void run().catch((e) => showToast({ message: (e as Error).message, duration: 8000 }));
           }}
+        />
+      )}
+
+      {sheet && data && (
+        <DeviceSheet
+          name={sheet.name}
+          mac={sheet.mac}
+          infra={sheet.infra}
+          data={data}
+          windowLabel={windowLabel}
+          live={live[sheet.mac]}
+          day={dayDown.get(sheet.mac)}
+          appName={appName}
+          busy={busy}
+          onApp={(a) =>
+            setOpen({ mac: sheet.mac, device: sheet.name, appId: a.id, app: a.label, down: a.down, up: a.up })
+          }
+          onFlow={(day) => setFlow({ mac: sheet.mac, name: sheet.name, infra: sheet.infra, day })}
+          onDeviceToggle={(b) => guarded(() => toggleDevice(sheet, b))}
+          onClose={() => setSheet(null)}
         />
       )}
 
@@ -1002,6 +1123,181 @@ function DeviceDialog({
               </button>
             ))}
         </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Phone view of one device: its status, every app it used in the window
+ * (blocked ones first) and the whole-device block. Tapping an app opens the
+ * same block dialog as a table cell, on top of this sheet.
+ */
+function DeviceSheet({
+  name,
+  mac,
+  infra,
+  data,
+  windowLabel,
+  live,
+  day,
+  appName,
+  busy,
+  onApp,
+  onFlow,
+  onDeviceToggle,
+  onClose,
+}: {
+  name: string;
+  mac: string;
+  infra: boolean;
+  data: TrafficData;
+  windowLabel: string;
+  live?: { down: number; up: number };
+  day?: number;
+  appName: (id: number) => string;
+  busy: boolean;
+  onApp: (a: { id: number; label: string; down: number; up: number }) => void;
+  onFlow: (day: boolean) => void;
+  onDeviceToggle: (block: boolean) => void;
+  onClose: () => void;
+}) {
+  const [all, setAll] = useState(false);
+  const seen = data.seen?.[mac];
+  const devBlocked = (data.deviceBlocks ?? []).some((b) => b.mac === mac && b.enabled);
+  const usage = data.clients.find((c) => c.mac === mac)?.usage ?? [];
+  const byId = new Map(usage.map(([id, d, u]) => [id, [d, u] as [number, number]]));
+  const blockedIds = new Set(data.blocks.filter((b) => b.mac === mac && b.enabled).map((b) => b.appId));
+  for (const id of blockedIds) if (!byId.has(id)) byId.set(id, [0, 0]);
+  const apps = [...byId.entries()]
+    .map(([id, [down, up]]) => {
+      const others = data.otherRules[`${mac}|${id}`] ?? [];
+      return {
+        id,
+        down,
+        up,
+        total: down + up,
+        label: appName(id),
+        mine: blockedIds.has(id),
+        rule: others.find((x) => x.action === 'block'),
+      };
+    })
+    .sort((a, b) => Number(b.mine) - Number(a.mine) || b.total - a.total);
+  const max = Math.max(1, ...apps.map((a) => a.total));
+  const LIMIT = 12;
+  const shown = all ? apps : apps.slice(0, Math.max(LIMIT, apps.filter((a) => a.mine).length));
+  const others = data.otherDeviceRules?.[mac] ?? [];
+
+  return (
+    <Modal onClose={onClose} maxWidth={520} labelledBy="tm-sheet-title">
+      <div class={styles.dialog}>
+        <div class={styles.dialogHead}>
+          <h2 id="tm-sheet-title" class={styles.dialogTitle}>
+            {name}
+          </h2>
+          <button class="hv-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+
+        <div class={styles.sheetStats}>
+          <div>
+            <span class={styles.sheetStatLabel}>Now</span>
+            <strong>{live?.down ? fmtRate(live.down) : seen?.online ? 'idle' : 'offline'}</strong>
+          </div>
+          <button class={styles.sheetStatBtn} disabled={!day} onClick={() => onFlow(true)}>
+            <span class={styles.sheetStatLabel}>24 h ↓</span>
+            <strong>{day !== undefined ? fmtBytes(day) : '…'}</strong>
+          </button>
+          <div>
+            <span class={styles.sheetStatLabel}>Seen</span>
+            <strong class={seen?.online ? styles.seenOnline : isStale(seen) ? styles.seenStale : undefined}>
+              {seen?.online ? 'now' : fmtAgo(seen)}
+            </strong>
+          </div>
+        </div>
+
+        <div class={styles.sheetHead}>
+          <span>Apps · last {windowLabel}</span>
+          {apps.some((a) => a.total > 0) && (
+            <button class={styles.linkBtn} onClick={() => onFlow(false)}>
+              Flow diagram
+            </button>
+          )}
+        </div>
+        {apps.length === 0 ? (
+          <p class={styles.dialogNote}>No traffic in the last {windowLabel}.</p>
+        ) : (
+          <div class={styles.sheetApps}>
+            {shown.map((a) => (
+              <button
+                key={a.id}
+                class={[
+                  styles.appRow,
+                  a.mine ? styles.appBlocked : '',
+                  !a.mine && a.rule ? (a.rule.scheduled ? styles.appRuleSched : styles.appRule) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{ '--pct': `${Math.round((a.total / max) * 100)}%` } as Record<string, string>}
+                disabled={infra || a.id === UNIDENTIFIED_APP}
+                onClick={() => onApp(a)}
+                aria-label={`${a.label}: ${fmtBytes(a.total)}${a.mine ? ', blocked' : ''}`}
+              >
+                <span class={styles.appName}>
+                  {a.mine && <Ico d={mdiCancel} class={styles.icon} />}
+                  {a.label}
+                </span>
+                {a.mine ? (
+                  <span class={styles.appTag}>blocked</span>
+                ) : a.rule ? (
+                  <span class={styles.appTagSoft}>{a.rule.scheduled ? 'rule (timed)' : 'UniFi rule'}</span>
+                ) : null}
+                <span class={styles.appBytes}>{a.total > 0 ? fmtBytes(a.total) : '–'}</span>
+              </button>
+            ))}
+            {!all && apps.length > shown.length && (
+              <button class={styles.linkBtn} onClick={() => setAll(true)}>
+                Show all {apps.length} apps
+              </button>
+            )}
+          </div>
+        )}
+
+        {others.length > 0 && (
+          <div class={styles.rules}>
+            Other UniFi rules that block this device:
+            <ul>
+              {others.map((r) => (
+                <li key={r.name}>
+                  🛡️ {r.name}
+                  {r.scheduled ? ' (only at scheduled times)' : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {infra ? (
+          <p class={styles.dialogNote}>Server or network device: view only.</p>
+        ) : (
+          <>
+            {!data.canBlock && <p class={styles.dialogNote}>Your login can view traffic but not block it.</p>}
+            {data.canBlock && (
+              <div class={styles.dialogButtons}>
+                {devBlocked ? (
+                  <button class={styles.btn} disabled={busy} onClick={() => onDeviceToggle(false)}>
+                    Unblock internet
+                  </button>
+                ) : (
+                  <button class={`${styles.btn} ${styles.btnDanger}`} disabled={busy} onClick={() => onDeviceToggle(true)}>
+                    Block all internet
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        <p class={styles.sheetMac}>{mac}</p>
       </div>
     </Modal>
   );
