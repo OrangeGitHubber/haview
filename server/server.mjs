@@ -10,6 +10,7 @@ import { handleUnraid } from './unraid.mjs';
 import { handlePlugins } from './plugins/index.mjs';
 import { guardWrite } from './pin.mjs';
 import { loadConnections } from './connections.mjs';
+import { announceSetupCode } from './stepup.mjs';
 import {
   AUTH_PATHS,
   isAuthConfigured,
@@ -99,6 +100,7 @@ attachWsProxy(server);
 
 // connections are read (and older files moved over) before the first request
 await loadConnections();
+await announceSetupCode();
 
 server.listen(PORT, () => {
   console.log(`haview server listening on :${PORT}`);

@@ -8,11 +8,9 @@ const SESSION_COOKIE = 'haview_session';
 const STATE_COOKIE = 'haview_oauth_state';
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60; // 30 days, in seconds
 const STATE_MAX_AGE = 5 * 60; // 5 minutes, in seconds
-/** a fresh Google sign-in (needed to change connections) counts this long */
+/** "confirmed it's you" (passkey or code, needed to change connections) counts this long */
 const REAUTH_COOKIE = 'haview_reauth';
 const REAUTH_MS = 10 * 60 * 1000;
-/** Google must have checked the password at most this long before the answer */
-const REAUTH_FRESH_MS = 5 * 60 * 1000;
 const SECRET_FILE = join(DATA, 'session-secret');
 
 let secretPromise; // Promise<string> | undefined (undefined = not started)
@@ -204,8 +202,8 @@ export async function getSession(req) {
 
 /* ---------- fresh sign-in (step-up) for sensitive changes ---------- */
 
-/** Remember that `email` signed in to Google at `authAt` (ms), for REAUTH_MS. */
-async function setReauthCookie(res, email, authAt) {
+/** Remember that `email` confirmed it's them at `authAt` (ms), for REAUTH_MS (stepup.mjs). */
+export async function setReauthCookie(res, email, authAt = Date.now()) {
   const secret = await getSessionSecret();
   const payload = `reauth:${email}:${authAt}`;
   const token = Buffer.from(`${payload}:${sign(secret, payload)}`, 'utf8').toString('base64url');
@@ -214,8 +212,8 @@ async function setReauthCookie(res, email, authAt) {
 }
 
 /**
- * Until when (ms) this request carries a fresh Google sign-in of the same
- * login as its session; 0 = none. Used for Settings → Connections.
+ * Until when (ms) this request carries a fresh "confirmed it's you" of the
+ * same login as its session; 0 = none. Used for Settings → Connections.
  */
 export async function reauthUntil(req) {
   const s = await getSession(req);
@@ -314,15 +312,7 @@ export function handleLogin(req, res) {
 /** GET /auth/google — redirect to Google's OAuth consent screen. Assumes the
  * router's central isAuthConfigured() gate has already run. */
 export async function handleAuthGoogle(req, res) {
-  // ?reauth=1: sign in again to confirm it's you (Settings → Connections).
-  // The state says so, so the callback knows; it needs a session already.
-  const reauth = new URL(req.url, 'http://internal').searchParams.get('reauth') === '1';
-  const session = reauth ? await getSession(req) : null;
-  if (reauth && !session) {
-    res.writeHead(302, { Location: '/login' }).end();
-    return;
-  }
-  const state = (reauth ? 'r' : 'n') + randomBytes(16).toString('hex');
+  const state = randomBytes(16).toString('hex');
   setStateCookie(res, state);
 
   const params = new URLSearchParams({
@@ -333,11 +323,6 @@ export async function handleAuthGoogle(req, res) {
     state,
     prompt: 'select_account',
   });
-  if (reauth) {
-    // ask Google to check the password again, for this account
-    params.set('max_age', '0');
-    params.set('login_hint', session.email);
-  }
   res.writeHead(302, { Location: `https://accounts.google.com/o/oauth2/v2/auth?${params}` });
   res.end();
 }
@@ -403,29 +388,6 @@ export async function handleAuthGoogleCallback(req, res) {
   const email = payload && payload.email && payload.email_verified ? payload.email : null;
   if (!email || !isEmailAllowed(email)) {
     res.writeHead(403, { 'Content-Type': 'text/plain' }).end('Not authorized.');
-    return;
-  }
-
-  if (state.startsWith('r')) {
-    // a fresh sign-in for a change: same login, and Google checked it just now
-    const session = await getSession(req);
-    const authAt = Number(payload.auth_time) * 1000;
-    if (!session || session.email !== email) {
-      res
-        .writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
-        .end(`Signed in as ${email}, but this screen is signed in as ${session?.email ?? 'nobody'}. Use the same Google account.`);
-      return;
-    }
-    if (!Number.isFinite(authAt) || Date.now() - authAt > REAUTH_FRESH_MS) {
-      res
-        .writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
-        .end("Google didn't ask for your password again, so haview can't count this as a fresh sign-in. Sign out of Google in this browser and try again.");
-      return;
-    }
-    await setReauthCookie(res, email, authAt);
-    console.log(`auth: ${email} signed in again for a change`);
-    res.writeHead(302, { Location: '/#/settings' });
-    res.end();
     return;
   }
 

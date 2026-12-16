@@ -5,6 +5,7 @@ import { fetchServerConfig, serverConfig } from '../../lib/config';
 import { forgetBoard } from '../../plugins/envview/board';
 import styles from './settings.module.css';
 import c from './connections.module.css';
+import { ConfirmItsYou } from './ConfirmItsYou';
 
 /* ---------- what /config/connections answers (server/connections.mjs) ---------- */
 
@@ -43,7 +44,7 @@ interface Kind {
 
 interface Overview {
   canChange: boolean;
-  /** until when this screen's fresh Google sign-in lasts; 0 = none */
+  /** until when this screen's "confirm it's you" lasts; 0 = none */
   freshUntil: number;
   adminListSet: boolean;
   kinds: Kind[];
@@ -57,7 +58,7 @@ interface Feature {
 
 interface Result {
   ok: boolean;
-  /** the fresh Google sign-in ran out */
+  /** the "confirm it's you" ran out */
   reauth?: boolean;
   error?: string;
   summary?: string;
@@ -83,15 +84,6 @@ const clock = (ms: number) =>
 
 type SubheadFC = FunctionComponent<{ title: string; info?: ComponentChildren }>;
 
-/** where Settings opens after the Google round trip (see SettingsView) */
-export const RETURN_KEY = 'haview.settingsReturn';
-
-/** off to Google to confirm it's you; back to Settings → Connections after */
-function reauth() {
-  sessionStorage.setItem(RETURN_KEY, 'connections');
-  location.href = '/auth/google?reauth=1';
-}
-
 /**
  * Settings → Connections: every outside service haview talks to, for every
  * screen at once. Home Assistant is required; the rest are optional. Saved
@@ -115,7 +107,7 @@ export function ConnectionsSettings({ Subhead }: { Subhead: SubheadFC }) {
     void reload();
   }, []);
 
-  // the fresh sign-in runs out while the page is open
+  // "confirm it's you" runs out while the page is open
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 15000);
@@ -148,20 +140,7 @@ export function ConnectionsSettings({ Subhead }: { Subhead: SubheadFC }) {
           )}
         </p>
       )}
-      {ov.canChange && !fresh && (
-        <div class={c.note}>
-          <p class={c.noteText}>
-            To change connections, confirm it's you: sign in with Google again. It counts for 10
-            minutes, on this screen only.
-          </p>
-          <button type="button" class={styles.primaryBtn} onClick={reauth}>
-            Sign in with Google again
-          </button>
-        </div>
-      )}
-      {editable && (
-        <p class={c.noteOk}>You can change connections until {clock(ov.freshUntil)}.</p>
-      )}
+      {ov.canChange && <ConfirmItsYou freshUntil={ov.freshUntil} onChanged={reload} />}
       {ov.kinds.map((k) => (
         <KindSection
           key={k.kind}

@@ -38,9 +38,17 @@ or why it doesn't.
   set, `TRAFFIC_BLOCK_EMAILS`). With neither list, nobody may (only Home Assistant's very first
   setup works without it).
 - **Confirm it's you, every time.** Changing, testing or removing a connection also needs the PIN
-  and a fresh Google sign-in: **Sign in with Google again** at the top of the tab. Google asks for
-  the password again, and the sign-in counts for 10 minutes, on that screen only. haview checks
-  Google's own sign-in time (`auth_time`), so a remembered Google session doesn't count.
+  and a confirmation: a **passkey** (Face ID, fingerprint, Windows Hello) or, as a backup, a 6-digit
+  code from an **authenticator app**. It counts for 10 minutes, on that screen only. (Google can't
+  be made to ask for the password again, so a second Google sign-in proves nothing.)
+  - **The first one** needs the setup code haview writes to its log at start, in the line that
+    starts with `stepup:` (Unraid → Docker → haview → Logs). So only someone who can see the server
+    can set it up. After that, adding or removing a passkey or the app needs a confirmation first.
+  - **Add a passkey on each device** you change settings from: under **Ways to confirm it's you**,
+    once confirmed. A passkey works only at the address in `PUBLIC_URL`.
+  - **Lost every device?** Delete `stepup.json` in haview's data folder and restart; the log shows a
+    new setup code.
+  - An authenticator code works once, and five wrong codes stop all tries for 15 minutes.
 - **Shared screens:** sign wall screens and kiosks in with a Google account of their own that is
   in `ALLOWED_GOOGLE_EMAILS` but not in `HAVIEW_ADMIN_EMAILS`. They can show everything and can
   never change connections, even with the PIN.

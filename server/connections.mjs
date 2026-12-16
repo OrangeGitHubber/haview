@@ -17,9 +17,9 @@
  *    shown as "set by the container" and can't be changed here.
  *  - Changing anything needs an admin login (HAVIEW_ADMIN_EMAILS, or
  *    TRAFFIC_BLOCK_EMAILS from before; nobody when neither is set), the PIN
- *    (guardWrite in server.mjs) and a Google sign-in of that login from the
- *    last 10 minutes (auth.mjs reauthUntil). Only Home Assistant's very first
- *    setup is exempt.
+ *    (guardWrite in server.mjs) and "confirm it's you" with a passkey or an
+ *    authenticator code in the last 10 minutes (stepup.mjs, auth.mjs
+ *    reauthUntil). Only Home Assistant's very first setup is exempt.
  *
  * Stored in /data/connections/<kind>.json (mode 600), one file per kind,
  * written atomically. The older files (connection.json, plugins/envview.json)
@@ -702,7 +702,7 @@ export async function handleConnections(req, res, path, email, freshUntil = 0) {
     return json(res, 401, {
       ok: false,
       reauth: true,
-      error: 'Sign in with Google again to change connections.',
+      error: 'Confirm it\u2019s you first.',
     });
   if (id === 'env')
     return json(res, 409, {

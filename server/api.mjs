@@ -10,7 +10,8 @@ import {
 import { handleMedia } from './media.mjs';
 import { handlePin } from './pin.mjs';
 import { handleConnections, saveConnection, isAdmin, connectionsOf, NOT_ADMIN } from './connections.mjs';
-import { getSession, reauthUntil } from './auth.mjs';
+import { getSession, reauthUntil, setReauthCookie } from './auth.mjs';
+import { handleStepup } from './stepup.mjs';
 
 function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -51,6 +52,15 @@ export async function handleConfig(req, res) {
     return;
   }
 
+  if (url === '/config/stepup' || url.startsWith('/config/stepup/')) {
+    await handleStepup(req, res, url, {
+      email: (await getSession(req))?.email,
+      freshUntil: await reauthUntil(req),
+      confirm: (r, email) => setReauthCookie(r, email),
+    });
+    return;
+  }
+
   if (url === '/config/connection') {
     if (req.method === 'GET') {
       const conn = await getConnection();
@@ -74,7 +84,7 @@ export async function handleConfig(req, res) {
         return;
       }
       if (!first && !((await reauthUntil(req)) > Date.now())) {
-        json(res, 401, { ok: false, reauth: true, error: 'Sign in with Google again to change the connection.' });
+        json(res, 401, { ok: false, reauth: true, error: 'Confirm it\u2019s you first (Settings → Connections).' });
         return;
       }
       const [code, out] = await saveConnection(

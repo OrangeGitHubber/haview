@@ -27,7 +27,7 @@ import { useEntitiesByDomain } from '../../lib/ha/entities';
 import { displayName } from '../../lib/names';
 import styles from './settings.module.css';
 import { PluginSettings } from './PluginSettings';
-import { ConnectionsSettings, RETURN_KEY } from './ConnectionsSettings';
+import { ConnectionsSettings } from './ConnectionsSettings';
 import { wantedSettingsCat } from './openSettings';
 import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
 
@@ -164,10 +164,7 @@ function Subhead({ title, info }: { title: string; info?: ComponentChildren }) {
 
 export default function SettingsView() {
   const [cat, setCat] = useState<CatId>(() => {
-    // back from Google (fresh sign-in for Connections): open where we left
-    const back = sessionStorage.getItem(RETURN_KEY);
-    if (back) sessionStorage.removeItem(RETURN_KEY);
-    const w = back ?? wantedSettingsCat.peek();
+    const w = wantedSettingsCat.peek();
     return CATEGORIES.some((c) => c.id === w) ? (w as CatId) : 'look';
   });
   // another page asked for a section (openSettings): show it, once
