@@ -1,67 +1,216 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { signal } from '@preact/signals';
 import { useEntity } from '../lib/ha/entities';
 import { useWetSensors } from '../lib/ha/water';
-import { settings } from '../lib/settings';
-import { StreamModal } from '../views/cameras/StreamModal';
+import { placesOf } from '../lib/ha/areaOf';
+import { settings, type DoorCamEntry } from '../lib/settings';
+import { LiveVideo } from '../views/cameras/StreamModal';
+import styles from '../views/cameras/cameras.module.css';
 
 /** true while the door camera view is open: Shell keeps the screen awake
     (no night dim, no screensaver) meanwhile */
 export const doorCamOpen = signal(false);
 
+/** the camera's own name when it has no area: "Doorbell Pro High resolution
+    channel" → "Doorbell Pro" */
+export function cameraName(friendly: string | undefined, id: string): string {
+  const n = friendly ?? id.replace(/^camera\./, '').replace(/_/g, ' ');
+  return n.replace(/\s+(high|medium|low)\s+resolution\s+channel$/i, '').trim() || n;
+}
+
 /**
- * Door camera takeover (settings.doorCam). When the trigger, a UniFi Protect
- * "person detected" sensor that Home Assistant already has, turns on, a big
- * live view of the chosen camera opens over every page, the night dim and the
- * screensaver. It stays while the person is seen and closes holdSec after the
- * sensor clears; a new detection meanwhile keeps it open. ✕, Escape or a tap
- * beside it closes it early, and it then waits for the next detection. A water
- * alarm wins: the view stays closed while anything is wet.
+ * Door camera takeover (settings.doorCam). When a camera's trigger, a UniFi
+ * Protect "person detected" sensor that Home Assistant already has, turns on,
+ * a big live view of that camera opens over every page, the night dim and the
+ * screensaver. It stays while the person is seen and closes the camera's
+ * holdSec after the sensor clears; a new detection meanwhile keeps it open.
+ * Several cameras at once sit side by side (2×2 for 3 or 4), in the order
+ * they saw someone. The title names the cameras' Home Assistant areas. ✕,
+ * Escape or a tap beside it closes them all; each then waits for its next
+ * detection. A water alarm wins: the view stays closed while anything is wet.
  */
 export function DoorCam() {
-  const opts = settings.value.doorCam;
-  const trigger = useEntity(opts.trigger).value;
-  const camera = useEntity(opts.camera).value;
+  const o = settings.value.doorCam;
   const wet = useWetSensors().length > 0;
-  const [open, setOpen] = useState(false);
-  const was = useRef<string | undefined>(undefined);
-  const timer = useRef<number | undefined>(undefined);
-  const seen = trigger?.state === 'on';
+  /** open cameras (trigger ids), oldest first */
+  const [open, setOpen] = useState<string[]>([]);
+  const timers = useRef(new Map<string, number>());
 
+  const start = useCallback((trigger: string) => {
+    window.clearTimeout(timers.current.get(trigger));
+    timers.current.delete(trigger);
+    setOpen((l) => (l.includes(trigger) ? l : [...l, trigger]));
+  }, []);
+  const stop = useCallback((trigger: string, holdSec: number) => {
+    window.clearTimeout(timers.current.get(trigger));
+    timers.current.set(
+      trigger,
+      window.setTimeout(() => {
+        timers.current.delete(trigger);
+        setOpen((l) => l.filter((t) => t !== trigger));
+      }, holdSec * 1000),
+    );
+  }, []);
+  const closeAll = useCallback(() => {
+    for (const t of timers.current.values()) window.clearTimeout(t);
+    timers.current.clear();
+    setOpen([]);
+  }, []);
+  useEffect(() => closeAll, []);
+
+  const shown = o.on && !wet ? open.map((t) => o.cams.find((c) => c.trigger === t)).filter(
+    (c): c is DoorCamEntry => !!c,
+  ) : [];
+  useEffect(() => {
+    doorCamOpen.value = shown.length > 0;
+  }, [shown.length]);
+
+  return (
+    <>
+      {o.on &&
+        o.cams.map((c) => (
+          <Watch key={c.trigger} cam={c} onStart={start} onStop={stop} />
+        ))}
+      {shown.length > 0 && <Takeover cams={shown} onClose={closeAll} />}
+    </>
+  );
+}
+
+/** follows one camera's person sensor: on (rising edge only) → start, off →
+    stop after its hold. A sensor already on at page load doesn't open it. */
+function Watch({
+  cam,
+  onStart,
+  onStop,
+}: {
+  cam: DoorCamEntry;
+  onStart: (trigger: string) => void;
+  onStop: (trigger: string, holdSec: number) => void;
+}) {
+  const state = useEntity(cam.trigger).value?.state;
+  const was = useRef<string | undefined>(undefined);
   useEffect(() => {
     const prev = was.current;
-    was.current = trigger?.state;
-    if (!opts.on) return;
-    // a rising edge only: a sensor that is already on when the page loads,
-    // or after the view was closed by hand, doesn't open it again
-    if (seen && prev !== undefined && prev !== 'on') {
-      window.clearTimeout(timer.current);
-      setOpen(true);
-    } else if (!seen && prev === 'on') {
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setOpen(false), opts.holdSec * 1000);
-    }
-  }, [trigger?.state, opts.on]);
+    was.current = state;
+    if (state === 'on' && prev !== undefined && prev !== 'on') onStart(cam.trigger);
+    else if (state !== 'on' && prev === 'on') onStop(cam.trigger, cam.holdSec);
+  }, [state]);
+  return null;
+}
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const show = open && opts.on && !wet && !!camera;
+function Takeover({ cams, onClose }: { cams: DoorCamEntry[]; onClose: () => void }) {
+  const pressedBackdrop = useRef(false);
+  const [areas, setAreas] = useState<Record<string, string | null>>({});
+  const ids = cams.map((c) => c.camera);
   useEffect(() => {
-    doorCamOpen.value = show;
-  }, [show]);
+    let live = true;
+    placesOf(ids)
+      .then((p) => {
+        if (live) setAreas(Object.fromEntries(ids.map((id) => [id, p[id]?.area ?? null])));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [ids.join(',')]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
-  const close = useCallback(() => {
-    window.clearTimeout(timer.current);
-    setOpen(false);
-  }, []);
-
-  if (!show || !camera) return null;
-  return (
-    <StreamModal
-      entity={camera}
-      onClose={close}
-      takeover
-      title={seen ? 'Someone is at the door' : 'Front door'}
-    />
+  const cols = cams.length > 1 ? 2 : 1;
+  const rows = Math.ceil(cams.length / cols);
+  return createPortal(
+    <div
+      class={`${styles.modal} ${styles.takeover}`}
+      onPointerDown={(e) => {
+        pressedBackdrop.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (pressedBackdrop.current && e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        class={styles.modalInner}
+        style={{ '--cols': cols, '--rows': rows }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <TakeoverHeader cams={cams} areas={areas} onClose={onClose} />
+        <div class={styles.takeoverGrid}>
+          {cams.map((c) => (
+            <Pane key={c.trigger} cam={c} area={areas[c.camera]} labelled={cams.length > 1} />
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
+}
+
+function usePlace(cam: DoorCamEntry, area: string | null | undefined) {
+  const camera = useEntity(cam.camera).value;
+  const seen = useEntity(cam.trigger).value?.state === 'on';
+  const name =
+    area || cameraName(camera?.attributes.friendly_name as string | undefined, cam.camera);
+  return { camera, seen, name };
+}
+
+function TakeoverHeader({
+  cams,
+  areas,
+  onClose,
+}: {
+  cams: DoorCamEntry[];
+  areas: Record<string, string | null>;
+  onClose: () => void;
+}) {
+  return (
+    <header class={styles.modalHeader}>
+      <span>
+        {cams.map((c, i) => (
+          <HeaderName key={c.trigger} cam={c} area={areas[c.camera]} first={i === 0} />
+        ))}
+        <span class={styles.seenTag}>person detected</span>
+      </span>
+      <button class={styles.closeBtn} onClick={onClose} aria-label="Close">
+        ✕
+      </button>
+    </header>
+  );
+}
+
+function HeaderName({
+  cam,
+  area,
+  first,
+}: {
+  cam: DoorCamEntry;
+  area: string | null | undefined;
+  first: boolean;
+}) {
+  const { name } = usePlace(cam, area);
+  return (
+    <>
+      {first ? '' : ' · '}
+      {name}
+    </>
+  );
+}
+
+function Pane({
+  cam,
+  area,
+  labelled,
+}: {
+  cam: DoorCamEntry;
+  area: string | null | undefined;
+  labelled: boolean;
+}) {
+  const { camera, name } = usePlace(cam, area);
+  if (!camera) return <div class={styles.videoWrap} />;
+  return <LiveVideo entity={camera} label={labelled ? name : undefined} />;
 }

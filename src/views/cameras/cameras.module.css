@@ -288,14 +288,20 @@
 }
 
 /* door camera takeover: above the night dim (100) and screensaver (101),
-   below the water alarm (200); the video fills the screen at 16:9 */
+   below the water alarm (200). --cols × --rows 16:9 videos, as big as the
+   screen allows (src/components/DoorCam.tsx) */
 .takeover {
   z-index: 150;
   padding: 8px;
 }
 
 .takeover .modalInner {
-  width: min(100%, calc((100dvh - 16px - 3.4rem) * 16 / 9));
+  --cols: 1;
+  --rows: 1;
+  width: min(
+    100%,
+    calc((100dvh - 16px - 3.4rem - (var(--rows) - 1) * 4px) / var(--rows) * 16 / 9 * var(--cols))
+  );
   border-color: var(--accent, var(--border));
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--accent, #ff9800) 55%, transparent),
@@ -304,6 +310,40 @@
 
 .takeover .modalHeader {
   font-size: var(--fs-l, 1.25rem);
+}
+
+.takeoverGrid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 4px;
+  background: #000;
+}
+
+/* "person detected" after the area name(s) */
+.seenTag {
+  margin-left: 0.6em;
+  font-weight: 500;
+  font-size: 0.75em;
+  color: var(--text-dim);
+}
+
+/* camera's area in the corner of its video (takeover with 2+ cameras) */
+.videoLabel {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-weight: 650;
+  font-size: var(--fs-s, 0.95rem);
+  pointer-events: none;
+}
+
+.videoLabel[data-seen] {
+  background: color-mix(in srgb, var(--accent, #ff9800) 85%, #000);
 }
 
 /* ---------- Tiles layout ---------- */

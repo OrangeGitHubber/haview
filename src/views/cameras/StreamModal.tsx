@@ -14,24 +14,11 @@ const START_TIMEOUT_MS = 15_000;
  * Live camera view. Tries WebRTC first (this is what HA's own UI uses for
  * UniFi Protect / go2rtc), falling back to HLS. Playback is detected from
  * the <video> element's own events, and a hard timeout guarantees the user
- * always gets feedback instead of an endless spinner.
+ * always gets feedback instead of an endless spinner. The player alone
+ * (16:9 box); StreamModal and the door camera takeover put it on screen.
  */
-export function StreamModal({
-  entity,
-  onClose,
-  title,
-  takeover = false,
-}: {
-  entity: HassEntity;
-  onClose: () => void;
-  /** header text instead of the camera's name */
-  title?: string;
-  /** door camera takeover: as big as the screen allows, above the night dim
-      and screensaver (src/components/DoorCam.tsx) */
-  takeover?: boolean;
-}) {
+export function LiveVideo({ entity, label }: { entity: HassEntity; label?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const pressedBackdrop = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(true);
   const name = (entity.attributes.friendly_name as string | undefined) ?? entity.entity_id;
@@ -271,15 +258,9 @@ export function StreamModal({
       if (!rtcOk) await tryHLS();
     })();
 
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-
     return () => {
       cancelled = true;
       window.clearTimeout(timeout);
-      window.removeEventListener('keydown', onKey);
       if (unsub) unsub();
       if (pc) pc.close();
       if (hls) hls.destroy();
@@ -292,12 +273,50 @@ export function StreamModal({
         video.load();
       }
     };
-  }, [entity.entity_id, onClose]);
+  }, [entity.entity_id]);
+
+  return (
+    <div class={styles.videoWrap}>
+      {label && <span class={styles.videoLabel}>{label}</span>}
+      <video ref={videoRef} playsInline muted autoPlay controls={false} />
+      {/* show the live snapshot immediately while the stream connects, so
+          the camera image appears in ~1s instead of black + spinner */}
+      {starting && !error && snapshotSrc && (
+        <img class={styles.fallbackSnap} src={snapshotSrc} alt={name} />
+      )}
+      {starting && !error && (
+        <div class={styles.videoOverlay}>
+          <Spinner />
+          <span class={styles.connectingNote}>Connecting live view…</span>
+        </div>
+      )}
+      {error && snapshotSrc && (
+        <>
+          <img class={styles.fallbackSnap} src={snapshotSrc} alt={name} />
+          <div class={styles.fallbackNote}>{error}</div>
+        </>
+      )}
+      {error && !snapshotSrc && <div class={styles.videoOverlay}>{error}</div>}
+    </div>
+  );
+}
+
+/** a camera's live view in a dialog (camera tiles) */
+export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: () => void }) {
+  const pressedBackdrop = useRef(false);
+  const name = (entity.attributes.friendly_name as string | undefined) ?? entity.entity_id;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   // portal: must paint above grid items regardless of where it's rendered
   return createPortal(
     <div
-      class={takeover ? `${styles.modal} ${styles.takeover}` : styles.modal}
+      class={styles.modal}
       onPointerDown={(e) => {
         pressedBackdrop.current = e.target === e.currentTarget;
       }}
@@ -307,32 +326,12 @@ export function StreamModal({
     >
       <div class={styles.modalInner} onClick={(e) => e.stopPropagation()}>
         <header class={styles.modalHeader}>
-          <span>{title ?? name}</span>
+          <span>{name}</span>
           <button class={styles.closeBtn} onClick={onClose} aria-label="Close">
             ✕
           </button>
         </header>
-        <div class={styles.videoWrap}>
-          <video ref={videoRef} playsInline muted autoPlay controls={false} />
-          {/* show the live snapshot immediately while the stream connects, so
-              the camera image appears in ~1s instead of black + spinner */}
-          {starting && !error && snapshotSrc && (
-            <img class={styles.fallbackSnap} src={snapshotSrc} alt={name} />
-          )}
-          {starting && !error && (
-            <div class={styles.videoOverlay}>
-              <Spinner />
-              <span class={styles.connectingNote}>Connecting live view…</span>
-            </div>
-          )}
-          {error && snapshotSrc && (
-            <>
-              <img class={styles.fallbackSnap} src={snapshotSrc} alt={name} />
-              <div class={styles.fallbackNote}>{error}</div>
-            </>
-          )}
-          {error && !snapshotSrc && <div class={styles.videoOverlay}>{error}</div>}
-        </div>
+        <LiveVideo entity={entity} />
       </div>
     </div>,
     document.body,

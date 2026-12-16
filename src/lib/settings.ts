@@ -26,8 +26,7 @@ import {
   setCurrentProfileName,
 } from './profiles';
 
-export interface DoorCamOptions {
-  on: boolean;
+export interface DoorCamEntry {
   /** binary_sensor.*_person_detected (UniFi Protect smart detection) */
   trigger: string;
   /** camera.* shown live */
@@ -36,31 +35,48 @@ export interface DoorCamOptions {
   holdSec: number;
 }
 
-export const DOOR_CAM_DEFAULT: DoorCamOptions = {
-  on: false,
+export interface DoorCamOptions {
+  on: boolean;
+  cams: DoorCamEntry[];
+}
+
+export const DOOR_CAM_FIRST: DoorCamEntry = {
   trigger: 'binary_sensor.doorbell_pro_person_detected',
   camera: 'camera.doorbell_pro_high_resolution_channel',
   holdSec: 30,
 };
 
+export const DOOR_CAM_DEFAULT: DoorCamOptions = { on: false, cams: [DOOR_CAM_FIRST] };
+
 export const DOOR_CAM_HOLD_CHOICES = [10, 30, 60, 120, 300];
 
-function normalizeDoorCam(raw: unknown): DoorCamOptions {
+/** the most cameras the takeover shows at once (2×2) */
+export const DOOR_CAM_MAX = 4;
+
+function normalizeDoorCamEntry(raw: unknown): DoorCamEntry | null {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const d = DOOR_CAM_DEFAULT;
+  if (typeof r.trigger !== 'string' || !/^binary_sensor\.[a-z0-9_]+$/.test(r.trigger)) return null;
+  if (typeof r.camera !== 'string' || !/^camera\.[a-z0-9_]+$/.test(r.camera)) return null;
   return {
-    on: r.on === true,
-    trigger:
-      typeof r.trigger === 'string' && /^binary_sensor\.[a-z0-9_]+$/.test(r.trigger)
-        ? r.trigger
-        : d.trigger,
-    camera:
-      typeof r.camera === 'string' && /^camera\.[a-z0-9_]+$/.test(r.camera) ? r.camera : d.camera,
+    trigger: r.trigger,
+    camera: r.camera,
     holdSec:
       typeof r.holdSec === 'number' && Number.isFinite(r.holdSec)
         ? Math.min(Math.max(Math.round(r.holdSec), 5), 600)
-        : d.holdSec,
+        : DOOR_CAM_FIRST.holdSec,
   };
+}
+
+function normalizeDoorCam(raw: unknown): DoorCamOptions {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  // 27d8fe1 kept one camera as {on, trigger, camera, holdSec}
+  const list = Array.isArray(r.cams) ? r.cams : 'trigger' in r ? [r] : [DOOR_CAM_FIRST];
+  const seen = new Set<string>();
+  const cams = list
+    .map(normalizeDoorCamEntry)
+    .filter((c): c is DoorCamEntry => !!c && !seen.has(c.trigger) && !!seen.add(c.trigger))
+    .slice(0, DOOR_CAM_MAX);
+  return { on: r.on === true, cams };
 }
 
 
@@ -416,9 +432,10 @@ export interface AppSettings {
   /** the on/off entity that means "a package is waiting" (HA automation
       "Doorbell Package Detected Announcement" turns it on) */
   packageEntity: string;
-  /** door camera takeover (src/components/DoorCam.tsx): when the trigger
-      (a UniFi Protect "person detected" sensor) turns on, a big live view of
-      the camera opens over everything until holdSec after it clears */
+  /** door camera takeover (src/components/DoorCam.tsx): when a camera's
+      trigger (a UniFi Protect "person detected" sensor) turns on, a big live
+      view of it opens over everything until its holdSec after it clears;
+      several at once sit side by side */
   doorCam: DoorCamOptions;
   /** build a nav tab per Home Assistant floor (kind 'floor' pages) */
   floorTabs: boolean;
@@ -522,7 +539,7 @@ function defaults(): AppSettings {
     waterSensors: {},
     packageAlarm: true,
     packageEntity: 'input_boolean.package_at_front_door',
-    doorCam: { ...DOOR_CAM_DEFAULT },
+    doorCam: { ...DOOR_CAM_DEFAULT, cams: [...DOOR_CAM_DEFAULT.cams] },
     floorTabs: false,
     floorOptions: {},
     plugins: {},
