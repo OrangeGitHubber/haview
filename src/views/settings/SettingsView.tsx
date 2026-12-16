@@ -145,7 +145,15 @@ export default function SettingsView() {
           <button
             key={c.id}
             class={`${styles.navItem}${c.id === cat ? ` ${styles.navActive}` : ''}`}
-            onClick={() => setCat(c.id)}
+            onClick={(e) => {
+              setCat(c.id);
+              // phone tab row scrolls sideways: bring a half-hidden tab fully in
+              (e.currentTarget as HTMLElement).scrollIntoView({
+                block: 'nearest',
+                inline: 'nearest',
+                behavior: 'smooth',
+              });
+            }}
             aria-current={c.id === cat ? 'page' : undefined}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
