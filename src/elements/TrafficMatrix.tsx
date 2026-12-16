@@ -610,8 +610,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                         {showPlex && plexOf(r.mac) + plexAwayOf(r.mac) > 0 && (
                           <span class={styles.listPlex}>
                             ▶ Plex {approx}
-                            {r.mac === plex?.server ? '↑ ' : ''}
-                            {plexOf(r.mac) > 0 && fmtBytes(plexOf(r.mac))}
+                            {plexOf(r.mac) > 0 && `🏠 ${fmtBytes(plexOf(r.mac))}`}
                             {plexAwayOf(r.mac) > 0 && ` 🌍 ${fmtBytes(plexAwayOf(r.mac))}`}
                           </span>
                         )}
@@ -798,7 +797,6 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                       const home = plexOf(r.mac);
                       const away = plexAwayOf(r.mac);
                       const b = home + away;
-                      const isServer = r.mac === plex?.server;
                       return (
                         <td
                           class={`${styles.cell} ${styles.plexCell}${b > 0 ? '' : ` ${styles.zero}`}`}
@@ -813,7 +811,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                           >
                             {plex?.pending ? '…' : b === 0 ? '–' : (
                               <>
-                                {home > 0 && <span>{approx}{isServer ? '↑ ' : ''}{fmtBytes(home)}</span>}
+                                {home > 0 && <span>{approx}🏠 {fmtBytes(home)}</span>}
                                 {away > 0 && <span class={styles.plexAway}>🌍 {fmtBytes(away)}</span>}
                               </>
                             )}
