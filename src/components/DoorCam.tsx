@@ -160,6 +160,11 @@ function Takeover({ cams, onClose }: { cams: DoorCamEntry[]; onClose: () => void
 
   const cols = cams.length > 1 ? 2 : 1;
   const rows = Math.ceil(cams.length / cols);
+  // one camera: its own shape (doorbell 1600×1200 = 4:3); several: 16:9 tiles
+  const first = useEntity(cams[0].camera).value?.attributes;
+  const w = Number(first?.width);
+  const h = Number(first?.height);
+  const aspect = cams.length === 1 && w > 0 && h > 0 ? Math.min(Math.max(w / h, 0.5), 2.5) : 16 / 9;
   return createPortal(
     <div
       class={`${styles.modal} ${styles.takeover}`}
@@ -172,7 +177,7 @@ function Takeover({ cams, onClose }: { cams: DoorCamEntry[]; onClose: () => void
     >
       <div
         class={styles.modalInner}
-        style={{ '--cols': cols, '--rows': rows }}
+        style={{ '--cols': cols, '--rows': rows, '--aspect': aspect.toFixed(4) }}
         onClick={(e) => e.stopPropagation()}
       >
         <TakeoverHeader cams={cams} areas={areas} onClose={onClose} />
