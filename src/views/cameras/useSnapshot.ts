@@ -59,7 +59,13 @@ function preload(url: string): Promise<void> {
  * until it arrives; `staggerMs` only offsets the refreshes after that, so a
  * grid doesn't keep firing all its requests in one burst.
  */
-export function useSnapshot(entityId: string, staggerMs: number, picture?: string) {
+export function useSnapshot(
+  entityId: string,
+  staggerMs: number,
+  picture?: string,
+  /** refresh interval; the live view asks for ~2 s while it has no video */
+  refreshMs: number = REFRESH_MS,
+) {
   const [src, setSrc] = useState<string | null>(() => lastFrame.get(entityId)?.src ?? null);
   const [stale, setStale] = useState(() => isOld(entityId));
   const missed = useRef(0);
@@ -97,7 +103,7 @@ export function useSnapshot(entityId: string, staggerMs: number, picture?: strin
     tick();
     const startTimer = setTimeout(() => {
       if (staggerMs > 0) tick();
-      interval = window.setInterval(tick, REFRESH_MS);
+      interval = window.setInterval(tick, refreshMs);
     }, staggerMs);
 
     const onVisible = () => {
@@ -111,7 +117,7 @@ export function useSnapshot(entityId: string, staggerMs: number, picture?: strin
       if (interval !== undefined) clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [entityId, staggerMs, picture]);
+  }, [entityId, staggerMs, picture, refreshMs]);
 
   return { src, stale };
 }

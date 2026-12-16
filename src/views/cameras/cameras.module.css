@@ -298,9 +298,16 @@
 .takeover .modalInner {
   --cols: 1;
   --rows: 1;
+  --aspect: 1.7778;
+  /* as wide as the weather popup (Modal maxWidth 980 → 61.25rem), and no
+     taller than the screen at the camera's own shape */
   width: min(
-    100%,
-    calc((100dvh - 16px - 3.4rem - (var(--rows) - 1) * 4px) / var(--rows) * 16 / 9 * var(--cols))
+    61.25rem,
+    96vw,
+    calc(
+      (88dvh - 3.4rem - (var(--rows) - 1) * 4px) / var(--rows) * var(--aspect) *
+        var(--cols)
+    )
   );
   border-color: var(--accent, var(--border));
   box-shadow:
@@ -310,6 +317,11 @@
 
 .takeover .modalHeader {
   font-size: var(--fs-l, 1.25rem);
+}
+
+/* one camera: the box takes the camera's own shape (the doorbell is 4:3) */
+.takeoverGrid .videoWrap {
+  aspect-ratio: var(--aspect);
 }
 
 .takeoverGrid {

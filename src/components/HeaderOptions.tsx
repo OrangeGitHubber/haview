@@ -270,7 +270,7 @@ export function HeaderOptions() {
     setHeaderAlerts([...alerts, ...add]);
   };
 
-  const pill = (key: 'lights' | 'locks' | 'open' | 'plex', label: string, info: string) => (
+  const pill = (key: 'lights' | 'locks' | 'open' | 'plex' | 'battery', label: string, info: string) => (
     <CheckItem
       checked={h[key]}
       onChange={(v) => updateHeader({ [key]: v })}
@@ -417,6 +417,11 @@ export function HeaderOptions() {
         {pill('locks', 'Unlocked locks', 'Shows only while a lock is unlocked.')}
         {pill('open', 'Doors and windows open', 'From the door and window sensors.')}
         {pill('plex', 'Plex', 'One pill per person watching, at home or away: who, and what.')}
+        {pill(
+          'battery',
+          'Low batteries',
+          'From Battery Notes: devices below their own alert level (e.g. the Yale lock at 60 %). Tap the pill for the list and what to buy. “Clear” hides it on that screen until the daily battery check runs again.',
+        )}
         <LightLabels />
         <LightChooser />
       </Section>

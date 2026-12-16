@@ -8,24 +8,38 @@ import { Spinner } from '../../components/Spinner';
 import { useSnapshot } from './useSnapshot';
 import styles from './cameras.module.css';
 
-const START_TIMEOUT_MS = 15_000;
+const START_TIMEOUT_MS = 22_000;
+/** WebRTC connected but no picture within this → try HLS instead */
+const FIRST_FRAME_MS = 6_000;
+/** no new video frame for this long → show the refreshing snapshot again */
+const STALL_MS = 4_000;
+/** snapshot refresh while there is no moving picture */
+const SNAP_FAST_MS = 2_000;
 
 /**
  * Live camera view. Tries WebRTC first (this is what HA's own UI uses for
- * UniFi Protect / go2rtc), falling back to HLS. Playback is detected from
- * the <video> element's own events, and a hard timeout guarantees the user
- * always gets feedback instead of an endless spinner. The player alone
- * (16:9 box); StreamModal and the door camera takeover put it on screen.
+ * UniFi Protect / go2rtc), falling back to HLS. It only counts as playing
+ * once real video frames are drawn (requestVideoFrameCallback, else a moving
+ * currentTime with a picture size): 'loadeddata'/'playing' can fire on the
+ * audio track alone, or for video the browser can't decode, which left a
+ * black box over the snapshot. WebRTC that connects without frames falls
+ * back to HLS. Until there is a picture, and whenever the video freezes,
+ * the camera snapshot shows, refreshed every 2 s. A hard timeout guarantees
+ * feedback instead of an endless spinner. The player alone (16:9 box);
+ * StreamModal and the door camera takeover put it on screen.
  */
 export function LiveVideo({ entity, label }: { entity: HassEntity; label?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(true);
+  const [stalled, setStalled] = useState(false);
   const name = (entity.attributes.friendly_name as string | undefined) ?? entity.entity_id;
+  const moving = !starting && !error && !stalled;
   const { src: snapshotSrc } = useSnapshot(
     entity.entity_id,
     0,
     entity.attributes.entity_picture as string | undefined,
+    moving ? undefined : SNAP_FAST_MS,
   );
 
   useEffect(() => {
@@ -52,10 +66,42 @@ export function LiveVideo({ entity, label }: { entity: HassEntity; label?: strin
       setStarting(false);
     }, START_TIMEOUT_MS);
 
-    if (video) {
-      video.addEventListener('playing', markPlaying);
-      video.addEventListener('loadeddata', markPlaying);
-    }
+    // real frames only: a picture size and a new frame drawn
+    let lastFrameAt = 0;
+    let rvfc = 0;
+    let lastTime = -1;
+    const sawFrame = () => {
+      if (cancelled || !video || video.videoWidth === 0) return;
+      lastFrameAt = performance.now();
+      if (!started) markPlaying();
+    };
+    const hasRvfc =
+      typeof (video as { requestVideoFrameCallback?: unknown } | null)?.requestVideoFrameCallback ===
+      'function';
+    const onFrame = () => {
+      sawFrame();
+      if (!cancelled && video) rvfc = video.requestVideoFrameCallback(onFrame);
+    };
+    if (video && hasRvfc) rvfc = video.requestVideoFrameCallback(onFrame);
+    const poll = window.setInterval(() => {
+      if (cancelled || !video) return;
+      if (!hasRvfc) {
+        const t = video.currentTime;
+        if (!video.paused && t !== lastTime) sawFrame();
+        lastTime = t;
+      }
+      if (started) setStalled(performance.now() - lastFrameAt > STALL_MS);
+    }, 500);
+    const waitFrame = (ms: number) =>
+      new Promise<boolean>((resolve) => {
+        const until = performance.now() + ms;
+        const check = () => {
+          if (cancelled || started) return resolve(started);
+          if (performance.now() > until) return resolve(false);
+          window.setTimeout(check, 200);
+        };
+        check();
+      });
 
     const features =
       typeof entity.attributes.supported_features === 'number'
@@ -254,8 +300,20 @@ export function LiveVideo({ entity, label }: { entity: HassEntity; label?: strin
       }
       const rtcOk = await tryWebRTC();
       if (cancelled || started) return;
-      // tryWebRTC cleaned up after itself on failure; just fall back
-      if (!rtcOk) await tryHLS();
+      if (rtcOk) {
+        // connected, but is there a picture? (audio alone, or a codec this
+        // browser can't show, gives a connected stream with no frames)
+        if (await waitFrame(FIRST_FRAME_MS)) return;
+        if (cancelled) return;
+        webrtcDiag = 'WebRTC connected but sent no picture';
+        if (unsub) (unsub as () => void)();
+        unsub = null;
+        if (pc) (pc as RTCPeerConnection).close();
+        pc = null;
+        if (video) video.srcObject = null;
+      }
+      // tryWebRTC cleaned up after itself on failure; fall back
+      await tryHLS();
     })();
 
     return () => {
@@ -264,9 +322,9 @@ export function LiveVideo({ entity, label }: { entity: HassEntity; label?: strin
       if (unsub) unsub();
       if (pc) pc.close();
       if (hls) hls.destroy();
+      window.clearInterval(poll);
+      if (video && rvfc) video.cancelVideoFrameCallback(rvfc);
       if (video) {
-        video.removeEventListener('playing', markPlaying);
-        video.removeEventListener('loadeddata', markPlaying);
         video.pause();
         video.srcObject = null;
         video.removeAttribute('src');
@@ -281,8 +339,11 @@ export function LiveVideo({ entity, label }: { entity: HassEntity; label?: strin
       <video ref={videoRef} playsInline muted autoPlay controls={false} />
       {/* show the live snapshot immediately while the stream connects, so
           the camera image appears in ~1s instead of black + spinner */}
-      {starting && !error && snapshotSrc && (
+      {(starting || stalled) && !error && snapshotSrc && (
         <img class={styles.fallbackSnap} src={snapshotSrc} alt={name} />
+      )}
+      {stalled && !starting && !error && (
+        <div class={styles.fallbackNote}>Live video paused, showing a picture every 2 seconds…</div>
       )}
       {starting && !error && (
         <div class={styles.videoOverlay}>
