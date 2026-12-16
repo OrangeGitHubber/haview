@@ -762,3 +762,273 @@
 .textInput {
   width: 16rem;
 }
+
+/* ---------- Look → ① Style / ② Colours (LookChooser.tsx) ---------- */
+
+.nowShowing {
+  margin: 0 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.nowShowing strong {
+  color: var(--text);
+}
+
+.step {
+  margin: 16px 0 2px;
+}
+
+.stepHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stepNo {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+.stepTitle {
+  margin: 0;
+  font-size: var(--fs-lg, 1.15rem);
+  font-weight: 700;
+}
+
+.styleCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.styleCard,
+.modeCard {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.styleOn {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.styleName {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.styleTag {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.styleText {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+/* the drawing: four tiles in the current look's colours */
+.stylePrev {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  min-height: 96px;
+}
+
+.prevHv {
+  grid-template-columns: 1fr 1fr;
+}
+
+.prevHv > span {
+  position: relative;
+  border-radius: 12px;
+  background: var(--surface);
+  min-height: 38px;
+}
+
+.prevHv > span i {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  opacity: 0.6;
+}
+
+.prevHv > span b {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: 50%;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--text-dim);
+  opacity: 0.5;
+}
+
+.prevHv > span em {
+  display: none;
+}
+
+.prevHv > .prevOn {
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.prevHv > .prevOn i {
+  background: var(--accent);
+  opacity: 1;
+}
+
+.prevEv {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.prevEv > span {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.prevEv > span i {
+  grid-row: 1 / 3;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.prevEv > span b {
+  width: 45%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-dim);
+  opacity: 0.6;
+}
+
+/* the 24-hour strip */
+.prevEv > span em {
+  height: 4px;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--border) 0 30%,
+    var(--accent) 30% 45%,
+    var(--border) 45% 70%,
+    var(--accent) 70% 80%,
+    var(--border) 80%
+  );
+}
+
+.prevEv > .prevOn i {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.fineToggle {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customTag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--text);
+  font-size: var(--fs-xs);
+}
+
+.fineBox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+
+.modeSwatches {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.modeSwatches i {
+  width: 26px;
+  height: 18px;
+  border-radius: 4px;
+  border: 2px solid;
+}
+
+.lookFamily {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.familyHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.familyNote {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}

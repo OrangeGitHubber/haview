@@ -5,7 +5,6 @@ import {
   updateHeader,
   updateSettings,
   type AppSettings,
-  type HeaderOptions,
 } from '../../lib/settings';
 import type { SettingsRowProps as RowProps } from '../../plugins/types';
 import styles from './settings.module.css';
@@ -39,108 +38,88 @@ function Seg<T extends string>({
 
 const floorIds = () => settings.peek().pages.flatMap((p) => (p.floorId ? [p.floorId] : []));
 
-/** everything EnvView, in one go (each part stays its own choice below) */
-function applyAll(): void {
-  const s: Partial<AppSettings> = {
-    look: 'envview',
-    lookBg: 'flat',
-    accentColor: '',
-    titleColor: '',
-    shapes: 'flat',
-    cardLayout: 'row',
-    historyStrip: 'cards',
-    devicePopup: 'details',
-  };
-  updateSettings(s);
-  updateHeader({ alertStyle: 'bar' } satisfies Partial<HeaderOptions>);
-  for (const id of floorIds()) updateFloorOptions(id, { style: 'groups' });
-}
-
-/** the original haview look again (the Classic look, room cards on floors) */
-function backToHaview(): void {
-  updateSettings({
-    look: 'classic',
-    shapes: 'haview',
-    cardLayout: 'classic',
-    historyStrip: 'off',
-    devicePopup: 'card',
-  });
-  updateHeader({ alertStyle: 'pills' });
-  const all = settings.peek().floorOptions;
-  for (const id of floorIds())
-    if (all[id]?.style === 'groups') updateFloorOptions(id, { style: 'rooms' });
-}
+export type StyleId = 'haview' | 'envview';
 
 /**
- * Settings → Look → EnvView style: EnvView's building blocks, each its own
- * choice, all off by default. Part of the profile, like the rest of Look.
+ * The two styles (Settings → Look → Style). A style is only shapes and
+ * layout: it never changes the colours (Look → Colours does that).
  */
-export function EnvViewStyleRows({ Row }: { Row: FunctionComponent<RowProps> }) {
-  const s = settings.value;
-  const floors = floorIds();
-  const grouped = floors.filter((id) => s.floorOptions[id]?.style === 'groups').length;
-  const allOn =
-    s.look === 'envview' &&
-    s.shapes === 'flat' &&
-    s.cardLayout === 'row' &&
-    s.historyStrip === 'cards' &&
-    s.devicePopup === 'details' &&
-    s.header.alertStyle === 'bar' &&
-    grouped === floors.length;
-  const allOff =
+export function applyStyle(id: StyleId): void {
+  const env = id === 'envview';
+  updateSettings({
+    shapes: env ? 'flat' : 'haview',
+    cardLayout: env ? 'row' : 'classic',
+    historyStrip: env ? 'cards' : 'off',
+    devicePopup: env ? 'details' : 'card',
+  });
+  updateHeader({ alertStyle: env ? 'bar' : 'pills' });
+  const all = settings.peek().floorOptions;
+  for (const f of floorIds())
+    if (env) updateFloorOptions(f, { style: 'groups' });
+    else if (all[f]?.style === 'groups') updateFloorOptions(f, { style: 'rooms' });
+}
+
+/** which style the profile has: one of the two, or a mix of their parts */
+export function styleOf(s: AppSettings): StyleId | 'custom' {
+  const floors = s.pages.flatMap((p) => (p.floorId ? [p.floorId] : []));
+  const grouped = floors.filter((f) => s.floorOptions[f]?.style === 'groups').length;
+  if (
     s.shapes === 'haview' &&
     s.cardLayout === 'classic' &&
     s.historyStrip === 'off' &&
     s.devicePopup === 'card' &&
     s.header.alertStyle === 'pills' &&
-    grouped === 0;
+    grouped === 0
+  )
+    return 'haview';
+  if (
+    s.shapes === 'flat' &&
+    s.cardLayout === 'row' &&
+    s.historyStrip === 'cards' &&
+    s.devicePopup === 'details' &&
+    s.header.alertStyle === 'bar' &&
+    grouped === floors.length
+  )
+    return 'envview';
+  return 'custom';
+}
+
+/**
+ * Settings → Look → Style → Fine-tune: the parts a style is made of, each
+ * its own choice. Part of the profile, like the rest of Look.
+ */
+export function StylePartsRows({ Row }: { Row: FunctionComponent<RowProps> }) {
+  const s = settings.value;
+  const floors = floorIds();
+  const grouped = floors.filter((id) => s.floorOptions[id]?.style === 'groups').length;
 
   return (
     <>
       <Row
-        label="All of it"
-        hint="One tap for every part below: the EnvView look (navy and indigo), flat shapes, row cards with their 24-hour strip, the details popup, the attention bar in the header and groups on every floor tab. Back to haview puts the original look back (the Classic look, room cards on the floor tabs). Each part can still be changed on its own."
-      >
-        <div class={styles.modeRow}>
-          <button
-            class={`${styles.modeBtn}${allOn ? ` ${styles.modeActive}` : ''}`}
-            onClick={applyAll}
-          >
-            Use EnvView style
-          </button>
-          <button
-            class={`${styles.modeBtn}${allOff ? ` ${styles.modeActive}` : ''}`}
-            onClick={backToHaview}
-          >
-            Back to haview
-          </button>
-        </div>
-      </Row>
-      <Row
         label="Shapes"
-        hint="Flat: EnvView's flat panels with a thin line and no glow or shadow, plain bordered pills and buttons, dialogs on a plain dark overlay (no blur, which is also lighter work for a Raspberry Pi). The colours stay the look's: pick the EnvView look above for EnvView's own."
+        hint="Flat: EnvView's flat panels with a thin line and no glow or shadow, plain bordered pills and buttons, dialogs on a plain dark overlay (no blur, which is also lighter work for a Raspberry Pi). Rounded is haview's own. Colours don't change: they are under Colours."
       >
         <Seg
           value={s.shapes}
           choices={
             [
-              ['haview', 'haview'],
-              ['flat', 'Flat (EnvView)'],
+              ['haview', 'Rounded'],
+              ['flat', 'Flat'],
             ] as const
           }
           onPick={(v) => updateSettings({ shapes: v })}
         />
       </Row>
       <Row
-        label="Card layout"
-        hint="Row: every device card becomes an EnvView tile, an icon square with the name and one status line (On · 80 %, Locked, Open 14 min). It takes the state colour itself; State colours above then only changes the classic cards. A small square tile puts the icon above the text."
+        label="Cards"
+        hint="Rows: every device card becomes an EnvView tile, an icon square with the name and one status line (On · 80 %, Locked, Open 14 min). It takes the state colour itself; State colours (under Cards) then only changes the tiles. A small square tile puts the icon above the text."
       >
         <Seg
           value={s.cardLayout}
           choices={
             [
-              ['classic', 'Classic'],
-              ['row', 'Row (EnvView)'],
+              ['classic', 'Tiles'],
+              ['row', 'Rows'],
             ] as const
           }
           onPick={(v) => updateSettings({ cardLayout: v })}
@@ -171,7 +150,7 @@ export function EnvViewStyleRows({ Row }: { Row: FunctionComponent<RowProps> }) 
           choices={
             [
               ['card', 'Big card'],
-              ['details', 'Details (EnvView)'],
+              ['details', 'Details'],
             ] as const
           }
           onPick={(v) => updateSettings({ devicePopup: v })}

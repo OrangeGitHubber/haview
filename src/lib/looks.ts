@@ -31,25 +31,36 @@ export interface LookDef {
   accent: string;
   /** what the preset suggests for the background when picked */
   suggestBg: 'flat' | 'photo';
+  /** where Settings lists it: haview's own looks, EnvView's colours, or the
+      looks made for "Follow the weather" (also usable on their own) */
+  family: LookFamily;
 }
 
+export type LookFamily = 'haview' | 'envview' | 'weather';
+
+export const LOOK_FAMILIES: { id: LookFamily; name: string; note?: string }[] = [
+  { id: 'haview', name: 'haview looks' },
+  { id: 'envview', name: 'EnvView looks' },
+  { id: 'weather', name: 'Weather looks', note: 'made for Follow the weather, also usable on their own' },
+];
+
 export const LOOKS: LookDef[] = [
-  { id: 'classic', name: 'Classic', bg: '#151312', card: '#201d1b', accent: '#f28c28', suggestBg: 'flat' },
-  { id: 'midnight', name: 'Midnight glass', bg: '#0c1220', card: '#1d2536', accent: '#7cc4ff', suggestBg: 'photo' },
-  { id: 'dusk', name: 'Warm dusk', bg: '#1a120d', card: '#33241c', accent: '#ffb36b', suggestBg: 'photo' },
-  { id: 'daylight', name: 'Daylight', bg: '#e6ebf1', card: '#ffffff', accent: '#1f7ae0', suggestBg: 'photo' },
+  { id: 'classic', name: 'Classic', bg: '#151312', card: '#201d1b', accent: '#f28c28', suggestBg: 'flat', family: 'haview' },
+  { id: 'midnight', name: 'Midnight glass', bg: '#0c1220', card: '#1d2536', accent: '#7cc4ff', suggestBg: 'photo', family: 'haview' },
+  { id: 'dusk', name: 'Warm dusk', bg: '#1a120d', card: '#33241c', accent: '#ffb36b', suggestBg: 'photo', family: 'haview' },
+  { id: 'daylight', name: 'Daylight', bg: '#e6ebf1', card: '#ffffff', accent: '#1f7ae0', suggestBg: 'photo', family: 'haview' },
   // EnvView's own colours (Settings → Look → EnvView style)
-  { id: 'envview', name: 'EnvView', bg: '#030712', card: '#1a2136', accent: '#8e97ff', suggestBg: 'flat' },
-  { id: 'envlight', name: 'EnvView light', bg: '#eef1f6', card: '#ffffff', accent: '#4f46e5', suggestBg: 'flat' },
+  { id: 'envview', name: 'EnvView', bg: '#030712', card: '#1a2136', accent: '#8e97ff', suggestBg: 'flat', family: 'envview' },
+  { id: 'envlight', name: 'EnvView light', bg: '#eef1f6', card: '#ffffff', accent: '#4f46e5', suggestBg: 'flat', family: 'envview' },
   // weather looks (also pickable by hand); "Follow the weather" switches between them
-  { id: 'sunny', name: 'Sunny', bg: '#f6eddc', card: '#fffaf1', accent: '#e07b00', suggestBg: 'flat' },
-  { id: 'overcast', name: 'Overcast', bg: '#1d2127', card: '#2b3038', accent: '#aebdd0', suggestBg: 'flat' },
-  { id: 'rain', name: 'Rain', bg: '#0a1a21', card: '#14313c', accent: '#4cc6dc', suggestBg: 'flat' },
-  { id: 'storm', name: 'Storm', bg: '#110f17', card: '#221c2f', accent: '#b68cff', suggestBg: 'flat' },
-  { id: 'frost', name: 'Snow', bg: '#e9f1f8', card: '#ffffff', accent: '#2f86d2', suggestBg: 'flat' },
-  { id: 'fog', name: 'Fog', bg: '#24272b', card: '#33373c', accent: '#d2c8b8', suggestBg: 'flat' },
-  { id: 'cold', name: 'Cold', bg: '#0c1622', card: '#172739', accent: '#9fe4ff', suggestBg: 'flat' },
-  { id: 'heat', name: 'Heat', bg: '#1d0e09', card: '#341a11', accent: '#ff7a45', suggestBg: 'flat' },
+  { id: 'sunny', name: 'Sunny', bg: '#f6eddc', card: '#fffaf1', accent: '#e07b00', suggestBg: 'flat', family: 'weather' },
+  { id: 'overcast', name: 'Overcast', bg: '#1d2127', card: '#2b3038', accent: '#aebdd0', suggestBg: 'flat', family: 'weather' },
+  { id: 'rain', name: 'Rain', bg: '#0a1a21', card: '#14313c', accent: '#4cc6dc', suggestBg: 'flat', family: 'weather' },
+  { id: 'storm', name: 'Storm', bg: '#110f17', card: '#221c2f', accent: '#b68cff', suggestBg: 'flat', family: 'weather' },
+  { id: 'frost', name: 'Snow', bg: '#e9f1f8', card: '#ffffff', accent: '#2f86d2', suggestBg: 'flat', family: 'weather' },
+  { id: 'fog', name: 'Fog', bg: '#24272b', card: '#33373c', accent: '#d2c8b8', suggestBg: 'flat', family: 'weather' },
+  { id: 'cold', name: 'Cold', bg: '#0c1622', card: '#172739', accent: '#9fe4ff', suggestBg: 'flat', family: 'weather' },
+  { id: 'heat', name: 'Heat', bg: '#1d0e09', card: '#341a11', accent: '#ff7a45', suggestBg: 'flat', family: 'weather' },
 ];
 
 const LOOK_IDS = new Set<string>(LOOKS.map((l) => l.id));
@@ -98,6 +109,68 @@ export const DEFAULT_WEATHER_LOOKS: Record<WeatherMood, LookId> = {
   cold: 'cold',
   hot: 'heat',
 };
+
+/**
+ * Starting points for "Follow the weather" (Settings → Look → Colours): a
+ * whole set of looks in one tap; any line can still be changed after.
+ * An empty map = DEFAULT_WEATHER_LOOKS (the weather looks).
+ */
+export const WEATHER_PRESETS: {
+  id: 'weather' | 'haview' | 'envview';
+  name: string;
+  hint: string;
+  map: Partial<Record<WeatherMood, LookId>>;
+}[] = [
+  {
+    id: 'weather',
+    name: 'Weather looks',
+    hint: 'A look of its own for every kind of weather (the default).',
+    map: {},
+  },
+  {
+    id: 'haview',
+    name: 'haview looks',
+    hint: 'Daylight on sunny and snowy days, Classic when grey, Midnight glass for rain, storms, cold and night, Warm dusk when hot.',
+    map: {
+      sunny: 'daylight',
+      partly: 'daylight',
+      cloudy: 'classic',
+      rain: 'midnight',
+      storm: 'midnight',
+      snow: 'daylight',
+      fog: 'classic',
+      night: 'midnight',
+      cold: 'midnight',
+      hot: 'dusk',
+    },
+  },
+  {
+    id: 'envview',
+    name: 'EnvView looks',
+    hint: 'EnvView light in fair weather; EnvView (dark) at night and for rain, storms and cold.',
+    map: {
+      sunny: 'envlight',
+      partly: 'envlight',
+      cloudy: 'envlight',
+      rain: 'envview',
+      storm: 'envview',
+      snow: 'envlight',
+      fog: 'envlight',
+      night: 'envview',
+      cold: 'envview',
+      hot: 'envlight',
+    },
+  },
+];
+
+/** which starting point a mapping is (null = changed by hand) */
+export function weatherPresetOf(map: Partial<Record<WeatherMood, LookId>>): string | null {
+  for (const p of WEATHER_PRESETS) {
+    if (WEATHER_MOODS.every(({ id }) => (map[id] ?? DEFAULT_WEATHER_LOOKS[id]) === (p.map[id] ?? DEFAULT_WEATHER_LOOKS[id])))
+      return p.id;
+  }
+  return null;
+}
 
 export interface WeatherLookSettings {
   on: boolean;

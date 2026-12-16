@@ -5,7 +5,10 @@ import { settings, updateSettings } from '../../lib/settings';
 import { useEntitiesByDomain, useEntity } from '../../lib/ha/entities';
 import {
   LOOKS,
+  LOOK_FAMILIES,
   WEATHER_MOODS,
+  WEATHER_PRESETS,
+  weatherPresetOf,
   lookForMood,
   previewMood,
   weatherMood,
@@ -18,16 +21,54 @@ import styles from './settings.module.css';
 
 import type { SettingsRowProps as RowProps } from '../../plugins/types';
 
-const lookName = (id: LookId) => LOOKS.find((l) => l.id === id)?.name ?? id;
-const moodLabel = (m: WeatherMood | null) =>
+export const lookName = (id: LookId) => LOOKS.find((l) => l.id === id)?.name ?? id;
+export const moodLabel = (m: WeatherMood | null) =>
   m ? (WEATHER_MOODS.find((x) => x.id === m)?.label ?? m) : 'unknown';
 
+/** Settings → Background & weather → Weather effects (works with or without Follow the weather) */
+export function WeatherEffectsRow({ Row }: { Row: FunctionComponent<RowProps> }) {
+  const w = settings.value.weatherLook;
+  const set = (patch: Partial<WeatherLookSettings>) =>
+    updateSettings({ weatherLook: { ...settings.peek().weatherLook, ...patch } });
+  return (
+    <Row
+      label="Weather effects"
+      hint="A quiet animation behind the cards that shows the current weather: rain and snow fall, the sun glows by day, the moon (in its real phase) and stars come out at night, clouds and fog drift, lightning flashes. Works with any look, also without Follow the weather (Look → Colours). Glass cards skip their blur while it runs."
+    >
+      <div class={styles.modeRow}>
+        {(
+          [
+            [false, 'Off'],
+            [true, 'On'],
+          ] as const
+        ).map(([v, label]) => (
+          <button
+            key={label}
+            class={`${styles.modeBtn}${w.effects === v ? ` ${styles.modeActive}` : ''}`}
+            onClick={() => set({ effects: v })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </Row>
+  );
+}
+
+/** what Follow the weather shows right now, in words: "☁️ Cloudy → Overcast" */
+export function useWeatherNow(): { mood: WeatherMood | null; look: LookId; preview: boolean } {
+  const w = settings.value.weatherLook;
+  const live = useLiveMood();
+  const mood = previewMood.value ?? weatherMood.value ?? live;
+  return { mood, look: mood ? lookForMood(w, mood) : settings.value.look, preview: !!previewMood.value };
+}
+
 /**
- * Settings → Background & weather → "Follow the weather": the look changes with the current
- * weather (components/WeatherLook.tsx). Each mood picks a look; Preview shows
- * a mood's look right away (not saved, ends when leaving Settings).
+ * Settings → Look → Colours → Follow the weather: a starting set, then the
+ * look for each kind of weather (components/WeatherLook.tsx switches it).
+ * Preview shows a mood's look right away (not saved, ends when leaving Settings).
  */
-export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
+export function WeatherMapRows({ Row }: { Row: FunctionComponent<RowProps> }) {
   const s = settings.value;
   const w = s.weatherLook;
   const live = useLiveMood();
@@ -43,63 +84,38 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
     updateSettings({ weatherLook: { ...settings.peek().weatherLook, ...patch } });
   const setMap = (m: WeatherMood, id: LookId) =>
     set({ map: { ...settings.peek().weatherLook.map, [m]: id } });
+  const preset = weatherPresetOf(w.map);
 
   return (
     <>
       <Row
-        label="Follow the weather"
-        note={
-          w.on
-            ? `Now: ${moodLabel(previewMood.value ?? weatherMood.value ?? live)}${
-                entity ? ` (${entity.state}, ${entity.attributes.temperature}${unit})` : ''
-              } → ${lookName(lookForMood(w, (previewMood.value ?? weatherMood.value ?? live) || 'partly'))}${
-                previewMood.value ? ' · preview' : ''
-              }`
-            : undefined
+        label="Start from"
+        note={preset ? undefined : 'Changed by hand'}
+        hint={
+          <ul>
+            {WEATHER_PRESETS.map((p) => (
+              <li key={p.id}>
+                {p.name}: {p.hint}
+              </li>
+            ))}
+            <li>Any line below can still be changed after.</li>
+          </ul>
         }
-        hint="The look changes with the current weather: sunny, cloudy, rain, storm, snow, fog, cold, hot and clear nights. Pick which look goes with each below. A change waits 5 minutes, so the screen doesn't flicker."
-
       >
         <div class={styles.modeRow}>
-          {(
-            [
-              [false, 'Off'],
-              [true, 'On'],
-            ] as const
-          ).map(([v, label]) => (
+          {WEATHER_PRESETS.map((p) => (
             <button
-              key={label}
-              class={`${styles.modeBtn}${w.on === v ? ` ${styles.modeActive}` : ''}`}
-              onClick={() => set({ on: v })}
+              key={p.id}
+              class={`${styles.modeBtn}${preset === p.id ? ` ${styles.modeActive}` : ''}`}
+              onClick={() => set({ map: { ...p.map } })}
+              aria-pressed={preset === p.id}
             >
-              {label}
+              {p.name}
             </button>
           ))}
         </div>
       </Row>
-      <Row
-        label="Weather effects"
-        hint="A quiet animation behind the cards that shows the current weather: rain and snow fall, the sun glows by day, the moon (in its real phase) and stars come out at night, clouds and fog drift, lightning flashes. Glass cards skip their blur while it runs."
-
-      >
-        <div class={styles.modeRow}>
-          {(
-            [
-              [false, 'Off'],
-              [true, 'On'],
-            ] as const
-          ).map(([v, label]) => (
-            <button
-              key={label}
-              class={`${styles.modeBtn}${w.effects === v ? ` ${styles.modeActive}` : ''}`}
-              onClick={() => set({ effects: v })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </Row>
-      {w.on && (
+      {(
         <>
           <WithInfo
             class={styles.subheadWrap}
@@ -137,10 +153,14 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
                     aria-label={`Look for ${label}`}
                     onChange={(e) => setMap(id, (e.target as HTMLSelectElement).value as LookId)}
                   >
-                    {LOOKS.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name}
-                      </option>
+                    {LOOK_FAMILIES.map((f) => (
+                      <optgroup key={f.id} label={f.name}>
+                        {LOOKS.filter((l) => l.family === f.id).map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.name}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                   <button

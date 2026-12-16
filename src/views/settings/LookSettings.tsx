@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { FunctionComponent } from 'preact';
 import { settings, updateSettings } from '../../lib/settings';
-import { LOOKS, SUN_PHASES, previewPhase, type LookId, type SunPhase } from '../../lib/looks';
+import { SUN_PHASES, previewPhase, type SunPhase } from '../../lib/looks';
 import { deleteMedia, preparePhoto, uploadMedia } from '../../lib/lookPhotos';
 import { useSunPhase } from '../../components/LookBackground';
 import { showToast } from '../../components/Toast';
-import { WeatherLookRows } from './WeatherLookSettings';
+import { WeatherEffectsRow } from './WeatherLookSettings';
 import styles from './settings.module.css';
 
 import type { SettingsRowProps as RowProps } from '../../plugins/types';
@@ -14,9 +14,9 @@ import type { SettingsRowProps as RowProps } from '../../plugins/types';
 type BlurLevel = 'off' | 'bg' | 'cards';
 
 /**
- * Settings → Look (part 'look': preset, blur, state colours) and
+ * Settings → Look → Cards (part 'cards': blur, state colours) and
  * Settings → Background & weather (part 'background': background, photos,
- * follow the weather, effects). All of it is part of the profile, so the
+ * weather effects; Follow the weather is in Look → Colours, LookChooser.tsx). All of it is part of the profile, so the
  * kiosk and a phone can differ.
  */
 export function LookRows({
@@ -24,7 +24,7 @@ export function LookRows({
   part,
 }: {
   Row: FunctionComponent<RowProps>;
-  part: 'look' | 'cards' | 'background';
+  part: 'cards' | 'background';
 }) {
   const s = settings.value;
   const now = useSunPhase();
@@ -32,17 +32,6 @@ export function LookRows({
   // a preview is only for while you are here
   useEffect(() => () => void (previewPhase.value = null), []);
   const blur: BlurLevel = s.cardStyle === 'glass' ? 'cards' : s.lookBlur === 'off' ? 'off' : 'bg';
-
-  const pickLook = (id: LookId) => {
-    const def = LOOKS.find((l) => l.id === id)!;
-    // the preset's own accent and titles; the background follows its suggestion
-    updateSettings({
-      look: id,
-      lookBg: def.suggestBg,
-      accentColor: '',
-      titleColor: '',
-    });
-  };
 
   const setBlur = (v: BlurLevel) =>
     updateSettings({
@@ -86,37 +75,6 @@ export function LookRows({
     }
   };
 
-  if (part === 'look')
-    return (
-      <>
-        <Row
-          label="Look"
-          note={s.weatherLook.on ? 'Following the weather' : undefined}
-          hint={
-            s.weatherLook.on
-              ? 'The colours of the whole dashboard. Follow the weather is on (Background & weather), so the look changes with the weather; the one picked here is used while the weather is unknown.'
-              : 'The colours of the whole dashboard. Classic is the original look. To change the look with the weather, see Background & weather.'
-          }
-        >
-          <div class={styles.lookRow}>
-            {LOOKS.map((l) => (
-              <button
-                key={l.id}
-                class={`${styles.lookBtn}${s.look === l.id ? ` ${styles.lookActive}` : ''}`}
-                onClick={() => pickLook(l.id)}
-                aria-pressed={s.look === l.id}
-              >
-                <span class={styles.lookPreview} style={{ background: l.bg }} aria-hidden="true">
-                  <span class={styles.lookCard} style={{ background: l.card }} />
-                  <span class={styles.lookDot} style={{ background: l.accent }} />
-                </span>
-                {l.name}
-              </button>
-            ))}
-          </div>
-        </Row>
-      </>
-    );
   if (part === 'cards')
     return (
       <>
@@ -244,7 +202,7 @@ export function LookRows({
           </div>
         </Row>
       )}
-      <WeatherLookRows Row={Row} />
+      <WeatherEffectsRow Row={Row} />
     </>
   );
 }

@@ -1,11 +1,16 @@
 # Looks that follow the weather
 
-Settings → Background & weather → **Follow the weather** (per profile, off by default).
+Settings → Look → ② Colours → **Follow the weather** (per profile, off by default).
 
 While it is on, haview reads a Home Assistant `weather.*` entity (the one picked
 under "Weather from", else the profile's weather entity, else the first weather
 entity HA has) and `sun.sun`, works out a mood and shows the look mapped to it.
-The Look picked above is used while the weather is unknown.
+"While the weather is unknown" sets the look used until HA reports the weather.
+
+**Start from** fills every mood at once: *Weather looks* (the table below), *haview looks*
+(Daylight, Classic, Midnight glass, Warm dusk) or *EnvView looks* (EnvView light by day and in
+mild weather, EnvView for rain, storms, night and cold). Change any line afterwards; the row then
+says "Changed by hand".
 
 | Mood | When | Default look |
 |---|---|---|
@@ -24,7 +29,7 @@ The Look picked above is used while the weather is unknown.
 - After the first mood, a change must last 5 minutes before the look switches,
   so a condition flipping back and forth doesn't make screens flicker.
 - Code: `src/lib/looks.ts` (moods, `moodOf`), `src/components/WeatherLook.tsx`,
-  `src/views/settings/WeatherLookSettings.tsx`; looks in `src/styles/theme.css`.
+  `src/views/settings/WeatherLookSettings.tsx`, `src/views/settings/LookChooser.tsx`; looks in `src/styles/theme.css`.
 
 ## Weather effects
 

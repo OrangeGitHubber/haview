@@ -11,7 +11,7 @@ import { PagesEditor } from './PagesEditor';
 import { ProfilesEditor } from './ProfilesEditor';
 import { ExportImport } from './ExportImport';
 import { LookRows } from './LookSettings';
-import { EnvViewStyleRows } from './EnvViewStyleSettings';
+import { ColourChooser, NowShowing, StyleChooser } from './LookChooser';
 import { HeaderOptions } from '../../components/HeaderOptions';
 import { useWaterCandidates, useWaterSensors, watchesWater } from '../../lib/ha/water';
 import { EntityTokenInput } from '../../components/EntityTokenInput';
@@ -73,8 +73,8 @@ const ICON: Record<CatId, string> = {
 };
 
 const CATEGORIES: { id: CatId; label: string; hint: string }[] = [
-  { id: 'look', label: 'Look', hint: 'Colours, cards and state colours' },
-  { id: 'background', label: 'Background & weather', hint: 'Background photos, looks that follow the weather, weather effects' },
+  { id: 'look', label: 'Look', hint: 'Two choices: the style (shapes and layout) and the colours (one look, or follow the weather)' },
+  { id: 'background', label: 'Background & weather', hint: 'Background colour or photos, weather effects' },
   { id: 'header', label: 'Header', hint: 'The bar above the page: title, clock, pills, alerts, weather' },
   { id: 'pages', label: 'Pages & navigation', hint: 'Dashboard name, sidebar or dock, the pages and their order' },
   { id: 'screen', label: 'Screen', hint: 'Size, time zone, night dimming and screensaver' },
@@ -186,7 +186,10 @@ export default function SettingsView() {
 
         {cat === 'look' && (
           <div class={styles.rows}>
-            <LookRows Row={Row} part="look" />
+            <NowShowing />
+            <StyleChooser Row={Row} />
+            <ColourChooser Row={Row} />
+            <Subhead title="Fine colours" info="Small changes on top of the look: light or dark (Classic), your own accent and title colours." />
             {s.look === 'classic' && (
               <Row label="Mode" hint="Auto follows the device's own light or dark setting.">
                 <div class={styles.modeRow}>
@@ -334,11 +337,6 @@ export default function SettingsView() {
                 </button>
               </div>
             </Row>
-            <Subhead
-              title="EnvView style"
-              info="EnvView's look and building blocks for haview, each part its own choice. All off until you pick them; part of this profile, so the kiosk and a phone can differ."
-            />
-            <EnvViewStyleRows Row={Row} />
           </div>
         )}
 
