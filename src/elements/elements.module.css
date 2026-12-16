@@ -941,23 +941,6 @@
   padding: 1rem 0.75rem 0.9rem 1.15rem;
 }
 
-.popIcon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--pop-tone) 16%, transparent);
-  color: var(--pop-tone);
-}
-
-.popIcon svg {
-  width: 1.6rem;
-  height: 1.6rem;
-  fill: currentColor;
-}
-
 .popTitle {
   flex: 1;
   min-width: 0;
@@ -984,42 +967,129 @@
   padding: 0 1.15rem 1.15rem;
 }
 
-.popCard {
-  height: 6.25rem;
+/* the state, big: icon tile, the word and "for 7 min", and what a tap
+   does (Lock, Turn off, Tap again to unlock…). A plain box when a tap
+   does nothing (sensors). */
+.popHero {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--pop-tone) 35%, var(--border));
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--pop-tone) 16%, var(--surface)),
+    color-mix(in srgb, var(--pop-tone) 5%, var(--surface))
+  );
+  color: var(--text);
+  font: inherit;
+  text-align: left;
 }
 
-.popCard > * {
-  height: 100%;
+.popHero[data-act] {
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.15s ease;
 }
 
-/* the name and icon are in the header already: the card is the state,
-   big, centred in its box */
-.popCard :global(.card-title),
-.popCard .glyph,
-.popCard .state:empty {
-  display: none;
+.popHero[data-act]:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pop-tone) 22%, transparent);
 }
 
-.popCard .card {
-  justify-content: center;
+.popHero[data-act]:active {
+  transform: scale(0.985);
 }
 
-.popCard .stateWord {
-  display: block;
+.popHero:disabled {
+  opacity: 1;
+}
+
+.popIcon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--pop-tone) 20%, var(--surface));
+  color: var(--pop-tone);
+}
+
+.popIcon svg {
+  width: 2.6rem;
+  height: 2.6rem;
+  fill: currentColor;
+}
+
+/* something needs a look (open door, leak, unlocked): a slow ring */
+.popHero[data-tone='alert'] .popIcon::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 21px;
+  border: 2px solid var(--pop-tone);
+  opacity: 0;
+  animation: popRing 2.4s ease-out infinite;
+}
+
+@keyframes popRing {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popHero[data-tone='alert'] .popIcon::after {
+    animation: none;
+  }
+}
+
+.popState {
   flex: 1;
   min-width: 0;
-  font-size: 2.1rem;
-  font-weight: 750;
-  letter-spacing: -0.01em;
-  text-align: left;
-  color: var(--tone, var(--text));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: grid;
+  gap: 0.15rem;
 }
 
-.popCard .toneWord {
-  display: none !important;
+.popState strong {
+  font-size: 2.1rem;
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--tone, var(--text));
+  overflow-wrap: anywhere;
+}
+
+.popState span {
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  font-weight: 550;
+}
+
+.popAct {
+  flex: none;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.popAct[data-armed] {
+  background: var(--red);
+  border-color: transparent;
+  color: #fff;
 }
 
 .popTiles {

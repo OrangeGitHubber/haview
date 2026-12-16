@@ -22,7 +22,7 @@ function duration(ms: number): string {
 }
 
 /** the one thing the main button does, or null (lights with their own controls, thermostats, players) */
-function mainAction(e: HassEntity): { label: string; run: () => void; confirm?: string } | null {
+export function mainAction(e: HassEntity): { label: string; run: () => void; confirm?: string } | null {
   const id = e.entity_id;
   const domain = id.split('.')[0];
   if (e.state === 'unavailable') return null;

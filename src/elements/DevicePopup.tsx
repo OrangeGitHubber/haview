@@ -8,13 +8,11 @@ import { MdiIcon } from '../components/MdiIcon';
 import { HistoryStrip } from '../components/HistoryStrip';
 import { stripFacts, stripKindOf, useStripHistory } from '../lib/ha/stripHistory';
 import { entityIcon, stateText, stateTone } from './EntityCard';
-import { relativeTime } from './roomFace';
-import EntityCard from './EntityCard';
+import { reading, relativeTime } from './roomFace';
 import { ClimateControls, LightControls, MediaControls } from './EntityDetailsModal';
 import { hasExtraControls } from './lightCaps';
-import type { GridElement } from '../grid/types';
 import { settings } from '../lib/settings';
-import { DeviceDetails } from './DeviceDetails';
+import { DeviceDetails, mainAction } from './DeviceDetails';
 import styles from './elements.module.css';
 
 /** "2 h 5 min", "40 min", "3 days" */
@@ -54,20 +52,18 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
   }, [entityId]);
 
   const domain = entityId.split('.')[0];
-  const element: GridElement = {
-    id: `popup-${entityId}`,
-    type: 'entity',
-    x: 0,
-    y: 0,
-    w: 1,
-    h: 1,
-    // the big card stays a classic card, also with EnvView row cards on
-    options: { entityId, fontScale: 140, layout: 'classic' },
-  };
   // "Basement · Basement" when the room is named after its floor: say it once
   const where = [...new Set([place?.area, place?.floor].filter(Boolean))].join(' · ');
   const strip = settings.value.historyStrip !== 'off' && !!entity && stripKindOf(entity) !== null;
   const changes = useStripHistory(strip ? entityId : null);
+  // a lock or cover asks "tap again" before it unlocks/opens
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  useEffect(() => setArmed(false), [entity?.state]);
 
   if (settings.value.devicePopup === 'details')
     return (
@@ -81,7 +77,14 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
   const toneVar =
     tone && tone !== 'off' ? `var(--tone-${tone})` : tone === 'off' ? 'var(--text-dim)' : undefined;
   const icon = entity ? entityIcon(entity) : null;
-  const word = entity ? stateText(entity) : '';
+  const big = entity ? reading(entity) : null;
+  const word = entity ? stateText(entity) : 'Not found';
+  const bri = entity?.attributes.brightness;
+  const level =
+    domain === 'light' && entity?.state === 'on' && typeof bri === 'number'
+      ? `${Math.round((bri / 255) * 100)} %`
+      : '';
+  const act = entity ? mainAction(entity) : null;
   const t = entity ? Date.parse(entity.last_changed) : NaN;
   const has = Number.isFinite(t);
   const facts = strip ? stripFacts(changes, entity) : null;
@@ -90,25 +93,18 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
     def?.kind === 'open' ? (domain === 'lock' ? 'Unlocked' : 'Open') : def?.kind === 'ok' ? 'Active' : 'On';
   const offWord = def?.kind === 'open' ? (domain === 'lock' ? 'Locked' : 'Closed') : 'Off';
   const tiles: [string, string][] = [];
-  if (has) {
-    const recent = Date.now() - t < 20 * 3_600_000;
-    tiles.push([
-      'Since',
-      recent ? fmtTime(new Date(t), { hour: 'numeric', minute: '2-digit' }) : relativeTime(t),
-    ]);
-    tiles.push([`${word} for`, span(Date.now() - t)]);
-  }
+  const since = has
+    ? Date.now() - t < 20 * 3_600_000
+      ? `since ${fmtTime(new Date(t), { hour: 'numeric', minute: '2-digit' })}`
+      : `since ${relativeTime(t)}`
+    : '';
+  if (facts?.activeMs) tiles.push([`${activeWord} today`, span(facts.activeMs)]);
   if (facts?.times) tiles.push([`${def?.kind === 'open' ? 'Opened' : 'Changed'} today`, `${facts.times}×`]);
 
   return (
     <Modal onClose={onClose} maxWidth={460} label={name}>
       <div class={styles.pop} style={toneVar ? { '--tone': toneVar } : undefined}>
         <header class={styles.popHead}>
-          {icon && (
-            <span class={styles.popIcon}>
-              <MdiIcon names={icon.names} fallbackPath={icon.fallbackPath} />
-            </span>
-          )}
           <div class={styles.popTitle}>
             <h2>{name}</h2>
             {where && <span>{where}</span>}
@@ -118,9 +114,40 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
           </button>
         </header>
         <div class={styles.popBody}>
-          <div class={styles.popCard}>
-            <EntityCard pageId="" element={element} editing={false} />
-          </div>
+          <button
+            type="button"
+            class={styles.popHero}
+            data-tone={tone ?? undefined}
+            data-act={act ? '' : undefined}
+            disabled={!act}
+            onClick={() => {
+              if (!act) return;
+              if (act.confirm && !armed) return setArmed(true);
+              setArmed(false);
+              act.run();
+            }}
+          >
+            {icon && (
+              <span class={styles.popIcon}>
+                <MdiIcon names={icon.names} fallbackPath={icon.fallbackPath} />
+              </span>
+            )}
+            <span class={styles.popState}>
+              <strong>{big ? `${big.value}${big.unit ? ` ${big.unit}` : ''}` : word}</strong>
+              {(level || has) && (
+                <span>
+                  {[level, has && !big ? `for ${span(Date.now() - t)}` : '', since]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              )}
+            </span>
+            {act && (
+              <span class={styles.popAct} data-armed={armed && act.confirm ? '' : undefined}>
+                {armed && act.confirm ? act.confirm : act.label}
+              </span>
+            )}
+          </button>
           {tiles.length > 0 && (
             <dl class={styles.popTiles}>
               {tiles.map(([k, v]) => (
