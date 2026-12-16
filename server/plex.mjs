@@ -9,6 +9,8 @@
  *                                 time it was (Plex itself only says "Chrome", "iPhone", ...)
  *   POST /plex/stop {key}       → end that stream on the server (any player, home or away;
  *                                 needs Plex Pass). Header X-Haview: 1 (same-origin guard).
+ *   GET /plex/bandwidth?window=N → what Plex streamed per player in the last N seconds, split
+ *                                 home (lan) / away, players tied to UniFi MACs (FW tile)
  *   GET /plex/thumb?p=<path>    → a poster, resized by Plex (the token never reaches the browser);
  *                                 &ar=wide (16:9 backdrop) or &ar=square (album art)
  *
@@ -19,7 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { clientForIp } from './unifi.mjs';
+import { clientForIp, macForName } from './unifi.mjs';
 import { DATA } from './config-store.mjs';
 
 const env = process.env;
@@ -244,8 +246,8 @@ async function nameDevices(list) {
     if (net) {
       x.deviceName = net;
       x.deviceNameFrom = 'network';
-      if (x.machineId && k[x.machineId]?.name !== net) {
-        k[x.machineId] = { name: net, at: Date.now() };
+      if (x.machineId && (k[x.machineId]?.name !== net || k[x.machineId]?.mac !== client.mac)) {
+        k[x.machineId] = { name: net, mac: client.mac, at: Date.now() };
         changed = true;
       }
     } else if (x.machineId && k[x.machineId]) {
@@ -268,6 +270,155 @@ async function nameDevices(list) {
     }
   }
   return list;
+}
+
+/* ---------- bandwidth per player (FW tile's Plex column) ---------- */
+
+/* UniFi only counts internet traffic, so Plex streams inside the house are
+   invisible there. Plex keeps its own history: per second for ~2 minutes
+   (timespan 6) and per hour for ~5 weeks (timespan 4). Short windows (up to
+   1 h) come from per-second rows haview collects every minute; longer ones
+   from the hourly rows. */
+const SEC_POLL_MS = 60 * 1000;
+/** Plex keeps ~125 s of per-second rows; polls further apart leave a gap */
+const SEC_REACH = 110;
+const SEC_KEEP = 3700;
+/** `${at}|${deviceID}|${accountID}|${lan}` → row */
+const secRows = new Map();
+/** unix s from which the collected per-second rows are complete */
+let secFrom = 0;
+let secLastOk = 0;
+let secTimer = null;
+/** Plex ids → names, from every bandwidth answer */
+const plexDevices = new Map();
+const plexAccounts = new Map();
+
+function absorbNames(mc) {
+  for (const d of mc?.Device ?? []) plexDevices.set(d.id, d);
+  for (const a of mc?.Account ?? []) plexAccounts.set(a.id, a.name || '');
+}
+
+async function pollSeconds() {
+  const now = Math.floor(Date.now() / 1000);
+  try {
+    const mc = (await plexGet('/statistics/bandwidth', { timespan: 6 }))?.MediaContainer;
+    absorbNames(mc);
+    // first poll, or one missed for too long: complete only from what Plex still has
+    if (!secLastOk || now - secLastOk > SEC_REACH) secFrom = now - SEC_REACH;
+    secLastOk = now;
+    for (const r of mc?.StatisticsBandwidth ?? [])
+      secRows.set(`${r.at}|${r.deviceID}|${r.accountID}|${r.lan ? 1 : 0}`, r);
+    for (const [k, r] of secRows) if (r.at < now - SEC_KEEP) secRows.delete(k);
+  } catch (e) {
+    console.warn('plex: bandwidth poll failed:', e.message);
+  }
+}
+
+function startSecondsPoll() {
+  if (secTimer || !isPlexConfigured()) return;
+  void pollSeconds();
+  secTimer = setInterval(pollSeconds, SEC_POLL_MS);
+  secTimer.unref?.();
+}
+startSecondsPoll();
+
+/** the Plex server's own MAC, from its address in PLEX_URL */
+let serverMac = { at: 0, mac: null };
+async function plexServerMac() {
+  if (Date.now() - serverMac.at < 10 * 60000) return serverMac.mac;
+  let mac = null;
+  try {
+    mac = (await clientForIp(new URL(URL_BASE).hostname))?.mac ?? null;
+  } catch {
+    /* no MAC: the server row just shows no Plex cell */
+  }
+  serverMac = { at: Date.now(), mac };
+  return mac;
+}
+
+/** Plex device → UniFi MAC: remembered from a session at home, else by name */
+async function macOfDevice(dev) {
+  if (!dev) return null;
+  const k = await loadKnown();
+  const kn = dev.clientIdentifier ? k[dev.clientIdentifier] : null;
+  if (kn?.mac) return kn.mac;
+  if (kn?.name) return macForName(kn.name);
+  return null;
+}
+
+const bwCache = new Map();
+
+async function bandwidth(window) {
+  const hit = bwCache.get(window);
+  if (hit && Date.now() - hit.at < 30000) return hit.body;
+  const now = Math.floor(Date.now() / 1000);
+  const since = now - window;
+  let rows;
+  let approx = false;
+  let pending = 0;
+  if (window <= 3600 && secLastOk && secFrom <= since + 5) {
+    rows = [...secRows.values()].filter((r) => r.at > since);
+  } else if (window < 3600) {
+    // an hourly row would overstate a few minutes; wait until haview has collected them
+    rows = [];
+    pending = Math.max(1, Math.ceil(((secFrom || now) - since) / 60));
+  } else {
+    // hourly rows: whole hours, so the first one may start before the window
+    const mc = (await plexGet('/statistics/bandwidth', { timespan: 4 }))?.MediaContainer;
+    absorbNames(mc);
+    rows = (mc?.StatisticsBandwidth ?? []).filter((r) => r.at > since - 3600);
+    approx = window < 86400;
+  }
+
+  const per = new Map(); // deviceID|accountID → { lan, away }
+  for (const r of rows) {
+    const key = `${r.deviceID}|${r.accountID}`;
+    const v = per.get(key) ?? { device: r.deviceID, account: r.accountID, lan: 0, away: 0 };
+    if (r.lan) v.lan += r.bytes;
+    else v.away += r.bytes;
+    per.set(key, v);
+  }
+
+  const byMac = {};
+  const awayByMac = {};
+  const unmatched = [];
+  const awayList = [];
+  let total = 0;
+  let away = 0;
+  for (const v of per.values()) {
+    const dev = plexDevices.get(v.device);
+    const mac = await macOfDevice(dev);
+    const k = await loadKnown();
+    const player =
+      (dev?.clientIdentifier && k[dev.clientIdentifier]?.name) || dev?.name || dev?.platform || 'Unknown player';
+    const account = plexAccounts.get(v.account) || '';
+    total += v.lan;
+    away += v.away;
+    if (v.lan) {
+      if (mac) byMac[mac] = (byMac[mac] ?? 0) + v.lan;
+      else unmatched.push({ name: account ? `${player} (${account})` : player, bytes: v.lan });
+    }
+    if (v.away) {
+      if (mac) awayByMac[mac] = (awayByMac[mac] ?? 0) + v.away;
+      awayList.push({ player, account, bytes: v.away, mac: mac ?? undefined });
+    }
+  }
+  const body = {
+    ok: true,
+    byMac,
+    awayByMac,
+    server: (await plexServerMac()) ?? undefined,
+    total,
+    away,
+    // API clients (Sonarr, Seerr, Home Assistant) fetch a few kB: leave them out
+    unmatched: unmatched.filter((x) => x.bytes >= 1e6).sort((a, b) => b.bytes - a.bytes),
+    awayList: awayList.filter((x) => x.bytes >= 1e6).sort((a, b) => b.bytes - a.bytes),
+    approx,
+    /** short window not collected yet: minutes until it is */
+    pending: pending || undefined,
+  };
+  bwCache.set(window, { at: Date.now(), body });
+  return body;
 }
 
 async function sessions() {
@@ -389,6 +540,17 @@ export async function handlePlex(req, res) {
       return json(res, 200, { sessions: await sessions(), at: Date.now() });
     } catch (e) {
       console.warn('plex: sessions failed:', e.message);
+      return json(res, 502, { error: e.message });
+    }
+  }
+
+  if (u.pathname === '/plex/bandwidth') {
+    const w = Number(u.searchParams.get('window'));
+    if (![300, 900, 1800, 3600, 86400, 604800].includes(w)) return json(res, 400, { error: 'Unsupported window.' });
+    try {
+      return json(res, 200, await bandwidth(w));
+    } catch (e) {
+      console.warn('plex: bandwidth failed:', e.message);
       return json(res, 502, { error: e.message });
     }
   }

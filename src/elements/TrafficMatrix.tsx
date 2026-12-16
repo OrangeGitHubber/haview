@@ -10,6 +10,8 @@ import {
   UNIDENTIFIED_APP,
   appLabel,
   fetchLive,
+  fetchPlexHome,
+  type PlexHome,
   fetchNames,
   fetchTraffic,
   fmtAgo,
@@ -92,6 +94,9 @@ export interface TrafficMatrixOptions {
   hideUnidentified?: boolean;
   /** "Other" column: everything that has no column of its own (default on) */
   showOther?: boolean;
+  /** "Plex (home)" column: Plex streams inside the house, from Plex's own
+      history (UniFi doesn't count them). Default on; hidden without Plex. */
+  showPlex?: boolean;
   /** how the traffic flow dialog is drawn (default: strings) */
   flowStyle?: FlowStyle;
   /** groups of the flow diagram behind the 24 h number; unset = haview's own */
@@ -146,6 +151,8 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   const [syncOpen, setSyncOpen] = useState(false);
   /** device whose flow diagram is open; `day` = last 24 h, else the chosen window */
   const [flow, setFlow] = useState<{ mac: string; name: string; infra: boolean; day: boolean } | null>(null);
+  /** Plex (home) cell whose explanation is open */
+  const [plexInfo, setPlexInfo] = useState<{ mac: string; name: string } | null>(null);
   /** phone list: device whose app sheet is open */
   const [sheet, setSheet] = useState<{ mac: string; name: string; infra: boolean } | null>(null);
 
@@ -157,6 +164,13 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   const cardEl = (cardRef as { current: HTMLDivElement | null }).current;
   const em = cardEl ? parseFloat(getComputedStyle(cardEl).fontSize) || 16 : 16;
   const showOther = o.showOther !== false;
+  const [plex, setPlex] = useState<PlexHome | null>(null);
+  const showPlex = !!plex && o.showPlex !== false;
+  /** in-house Plex bytes for a row: what the player got, or all the server sent */
+  const plexOf = (mac: string) => (!plex ? 0 : mac === plex.server ? plex.total : (plex.byMac[mac] ?? 0));
+  /** Plex bytes streamed outside the house: by this player, or all the server sent out */
+  const plexAwayOf = (mac: string) => (!plex ? 0 : mac === plex.server ? plex.away : (plex.awayByMac[mac] ?? 0));
+  const approx = plex?.approx ? '≈ ' : '';
   // The em estimate is only a first guess (Seen and long names make the
   // fixed columns wider): if the table still overflows, drop one more app
   // column per render until it fits. Starts over when the tile resizes.
@@ -164,7 +178,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   useEffect(() => setTrim(0), [cardSize.width]);
   const appFit =
     cardSize.width > 0
-      ? Math.max(1, Math.max(2, Math.floor((cardSize.width - 21 * em) / (5.8 * em)) - (showOther ? 1 : 0)) - trim)
+      ? Math.max(1, Math.max(2, Math.floor((cardSize.width - 21 * em) / (5.8 * em)) - (showOther ? 1 : 0) - (showPlex ? 1 : 0)) - trim)
       : 0;
   const tableRef = useRef<HTMLTableElement>(null);
   // Narrow tiles (phones): the table can't fit, so devices become a list and
@@ -229,6 +243,29 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
       clearInterval(id);
     };
   }, [win, chosenMacs.join(',')]);
+
+  // Plex streams in the house, for the chosen window
+  useEffect(() => {
+    if (o.showPlex === false) {
+      setPlex(null);
+      return;
+    }
+    let stop = false;
+    const tick = () => {
+      if (stop || document.visibilityState === 'hidden') return;
+      fetchPlexHome(win)
+        .then((p) => !stop && setPlex(p))
+        .catch(() => {
+          /* column just goes away */
+        });
+    };
+    tick();
+    const id = setInterval(tick, 60000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [win, o.showPlex]);
 
   // 24 h totals for the "24 h ↓" column, independent of the chosen window
   useEffect(() => {
@@ -471,7 +508,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
 
   const cardScale = { '--card-scale': String(fontScaleOf(o.fontScale)) } as Record<string, string>;
   const title = o.title?.trim() || 'Network traffic';
-  const span = 1 + (seenMode ? 1 : 0) + (showLive ? 1 : 0) + (showDay ? 1 : 0) + (showOther ? 1 : 0) + (view?.colInfo.length ?? 0);
+  const span = 1 + (seenMode ? 1 : 0) + (showLive ? 1 : 0) + (showDay ? 1 : 0) + (showOther ? 1 : 0) + (showPlex ? 1 : 0) + (view?.colInfo.length ?? 0);
 
   return (
     <div class={styles.card} style={cardScale} ref={cardRef} data-tile={tile ?? undefined}>
@@ -570,6 +607,14 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                         ) : (
                           <span class={isStale(seen) ? styles.seenStale : undefined}>{fmtAgo(seen)}</span>
                         )}
+                        {showPlex && plexOf(r.mac) + plexAwayOf(r.mac) > 0 && (
+                          <span class={styles.listPlex}>
+                            ▶ Plex {approx}
+                            {r.mac === plex?.server ? '↑ ' : ''}
+                            {plexOf(r.mac) > 0 && fmtBytes(plexOf(r.mac))}
+                            {plexAwayOf(r.mac) > 0 && ` 🌍 ${fmtBytes(plexAwayOf(r.mac))}`}
+                          </span>
+                        )}
                         {devOff && <span class={styles.listWarn}>internet blocked</span>}
                         {!devOff && nBlocks > 0 && (
                           <span class={styles.listWarn}>
@@ -612,6 +657,14 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                 {showOther && (
                   <th class={styles.appHead} title="Everything that has no column of its own">
                     Other
+                  </th>
+                )}
+                {showPlex && (
+                  <th
+                    class={`${styles.appHead} ${styles.plexHead}`}
+                    title="Plex streams from Plex's own history: 🏠 at home (UniFi doesn't see these) and 🌍 to players outside the house"
+                  >
+                    Plex
                   </th>
                 )}
                 {view.colInfo.map((c) => (
@@ -740,6 +793,34 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                       </button>
                     </td>
                   )}
+                  {showPlex &&
+                    (() => {
+                      const home = plexOf(r.mac);
+                      const away = plexAwayOf(r.mac);
+                      const b = home + away;
+                      const isServer = r.mac === plex?.server;
+                      return (
+                        <td
+                          class={`${styles.cell} ${styles.plexCell}${b > 0 ? '' : ` ${styles.zero}`}`}
+                          style={{ '--heat': b > 0 && plex ? (Math.log10(b + 1) / Math.log10(plex.total + plex.away + 1)).toFixed(3) : '0' } as Record<string, string>}
+                          title={plex?.pending ? `Collecting from Plex: ready in about ${plex.pending} min` : undefined}
+                        >
+                          <button
+                            class={`${styles.cellBtn} ${styles.plexBtn}`}
+                            disabled={editing || b === 0}
+                            onClick={() => setPlexInfo({ mac: r.mac, name: r.name })}
+                            aria-label={`Plex, ${r.name}: ${fmtBytes(home)} at home, ${fmtBytes(away)} away`}
+                          >
+                            {plex?.pending ? '…' : b === 0 ? '–' : (
+                              <>
+                                {home > 0 && <span>{approx}{isServer ? '↑ ' : ''}{fmtBytes(home)}</span>}
+                                {away > 0 && <span class={styles.plexAway}>🌍 {fmtBytes(away)}</span>}
+                              </>
+                            )}
+                          </button>
+                        </td>
+                      );
+                    })()}
                   {view.colInfo.map((c, ci) => {
                     const [down, up] = view.cells[ri][ci];
                     const total = down + up;
@@ -796,6 +877,18 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
         />
       )}
 
+      {plexInfo && plex && (
+        <PlexInfoDialog
+          name={plexInfo.name}
+          isServer={plexInfo.mac === plex.server}
+          bytes={plexOf(plexInfo.mac)}
+          away={plexAwayOf(plexInfo.mac)}
+          plex={plex}
+          windowLabel={windowLabel}
+          onClose={() => setPlexInfo(null)}
+        />
+      )}
+
       {sheet && data && (
         <DeviceSheet
           name={sheet.name}
@@ -806,6 +899,9 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
           live={live[sheet.mac]}
           day={dayDown.get(sheet.mac)}
           appName={appName}
+          plexBytes={showPlex ? plexOf(sheet.mac) : 0}
+          plexAway={showPlex ? plexAwayOf(sheet.mac) : 0}
+          plexServer={sheet.mac === plex?.server}
           busy={busy}
           onApp={(a) =>
             setOpen({ mac: sheet.mac, device: sheet.name, appId: a.id, app: a.label, down: a.down, up: a.up })
@@ -1141,6 +1237,79 @@ function DeviceDialog({
   );
 }
 
+/** what a Plex (home) cell means; Plex streams can't be blocked from here */
+function PlexInfoDialog({
+  name,
+  isServer,
+  bytes,
+  away,
+  plex,
+  windowLabel,
+  onClose,
+}: {
+  name: string;
+  isServer: boolean;
+  bytes: number;
+  away: number;
+  plex: PlexHome;
+  windowLabel: string;
+  onClose: () => void;
+}) {
+  return (
+    <Modal onClose={onClose} maxWidth={460} labelledBy="tm-plex-title">
+      <div class={styles.dialog}>
+        <div class={styles.dialogHead}>
+          <h2 id="tm-plex-title" class={styles.dialogTitle}>
+            Plex · {name}
+          </h2>
+          <button class="hv-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        <p class={styles.dialogLine}>
+          🏠 Last {windowLabel}: <strong>{fmtBytes(bytes)}</strong> {isServer ? 'sent to players at home' : 'streamed at home'}
+        </p>
+        <p class={styles.dialogLine}>
+          🌍 <strong>{fmtBytes(away)}</strong> {isServer ? 'sent to players outside the house' : 'streamed while away'}
+        </p>
+        {plex.approx && (
+          <p class={styles.dialogNote}>Plex keeps this in whole hours, so it can include up to an hour before the window.</p>
+        )}
+        {isServer && plex.awayList.length > 0 && (
+          <div class={styles.rules}>
+            Streamed outside the house:
+            <ul>
+              {plex.awayList.map((a) => (
+                <li key={`${a.player}|${a.account}`}>
+                  {a.player}
+                  {a.account ? ` · ${a.account}` : ''}: {fmtBytes(a.bytes)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {isServer && plex.unmatched.length > 0 && (
+          <div class={styles.rules}>
+            Players not tied to a device yet (they get a row once they play while haview is open):
+            <ul>
+              {plex.unmatched.map((u) => (
+                <li key={u.name}>
+                  {u.name}: {fmtBytes(u.bytes)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p class={styles.dialogNote}>
+          From Plex's own history. UniFi only counts internet traffic, so streams inside the house are not in the
+          other columns or the 24 h total; streams outside the house are counted by UniFi as the server's upload.
+          They can't be blocked here.
+        </p>
+      </div>
+    </Modal>
+  );
+}
+
 /**
  * Phone view of one device: its status, every app it used in the window
  * (blocked ones first) and the whole-device block. Tapping an app opens the
@@ -1155,6 +1324,9 @@ function DeviceSheet({
   live,
   day,
   appName,
+  plexBytes,
+  plexAway,
+  plexServer,
   busy,
   onApp,
   onFlow,
@@ -1169,6 +1341,10 @@ function DeviceSheet({
   live?: { down: number; up: number };
   day?: number;
   appName: (id: number) => string;
+  /** in-house Plex bytes in the window (0 = none / no Plex) */
+  plexBytes: number;
+  plexAway: number;
+  plexServer: boolean;
   busy: boolean;
   onApp: (a: { id: number; label: string; down: number; up: number }) => void;
   onFlow: (day: boolean) => void;
@@ -1230,6 +1406,27 @@ function DeviceSheet({
           </div>
         </div>
 
+        {plexBytes + plexAway > 0 && (
+          <>
+            <div class={styles.sheetHead}>
+              <span>Plex · last {windowLabel}</span>
+            </div>
+            <div class={styles.sheetApps}>
+              {plexBytes > 0 && (
+                <div class={`${styles.appRow} ${styles.plexRow}`}>
+                  <span class={styles.appName}>🏠 {plexServer ? 'Sent to players at home' : 'Streamed at home'}</span>
+                  <span class={styles.appBytes}>{fmtBytes(plexBytes)}</span>
+                </div>
+              )}
+              {plexAway > 0 && (
+                <div class={`${styles.appRow} ${styles.plexRow}`}>
+                  <span class={styles.appName}>🌍 {plexServer ? 'Sent outside the house' : 'Streamed while away'}</span>
+                  <span class={styles.appBytes}>{fmtBytes(plexAway)}</span>
+                </div>
+              )}
+            </div>
+          </>
+        )}
         <div class={styles.sheetHead}>
           <span>Apps · last {windowLabel}</span>
           {apps.some((a) => a.total > 0) && (

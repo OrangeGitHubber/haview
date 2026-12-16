@@ -111,6 +111,37 @@ export async function fetchLive(): Promise<Record<string, { down: number; up: nu
   return ((await r.json()) as { rates: Record<string, { down: number; up: number }> }).rates;
 }
 
+/** Plex streams inside the house (UniFi only counts internet traffic) */
+export interface PlexHome {
+  ok: true;
+  /** bytes Plex sent to each player in the window, by the player's MAC */
+  byMac: Record<string, number>;
+  /** MAC of the Plex server, if UniFi knows it: its row shows everything it sent */
+  server?: string;
+  /** all in-house Plex traffic in the window */
+  total: number;
+  /** players haview can't tie to a MAC yet (never seen playing while haview watched) */
+  unmatched: { name: string; bytes: number }[];
+  /** streams to players outside the house, by the player's MAC where known */
+  awayByMac: Record<string, number>;
+  /** all streams to players outside the house */
+  away: number;
+  /** who streamed from outside: player, Plex account, bytes */
+  awayList: { player: string; account: string; bytes: number; mac?: string }[];
+  /** whole hours from Plex's hourly history, so a little more than the window */
+  approx?: boolean;
+  /** short window not collected yet: minutes until it is */
+  pending?: number;
+}
+
+/** null when Plex isn't set up on the container */
+export async function fetchPlexHome(window: number): Promise<PlexHome | null> {
+  const r = await fetch(`/plex/bandwidth?window=${window}`, { cache: 'no-store' });
+  if (r.status === 404 || r.status === 503) return null;
+  if (!r.ok) throw new Error(await readError(r));
+  return (await r.json()) as PlexHome;
+}
+
 export interface NameList {
   apps: Record<string, string>;
   cats: Record<string, string>;

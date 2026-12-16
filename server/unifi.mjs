@@ -371,6 +371,29 @@ export async function clientForIp(ip) {
   return null;
 }
 
+/** MAC of the client UniFi knows by this name (online or not; the most
+    recently seen one if several share it), or null. Matching ignores case
+    and a trailing "(WiFi)" style link type. Used to tie Plex players that
+    were named before haview remembered their MAC. */
+export async function macForName(name) {
+  const want = tidyName(name);
+  if (!want || !isUnifiConfigured()) return null;
+  try {
+    let best = null;
+    for (const [mac, c] of Object.entries(await knownClients()))
+      if (tidyName(c.name) === want && (!best || c.last > best.last)) best = { mac, last: c.last };
+    return best?.mac ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const tidyName = (n) =>
+  String(n || '')
+    .replace(/\s*\((?:wi-?fi|wired|lan|ethernet|wlan|5g|2\.4g)\)\s*$/i, '')
+    .trim()
+    .toLowerCase();
+
 /** every client UniFi knows (online or not): mac → { name, first, last },
     cached 10 min. The traffic report only names clients with traffic in the
     window, so a chosen device that was quiet would otherwise show as its MAC.
