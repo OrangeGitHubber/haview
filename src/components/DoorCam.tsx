@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { signal } from '@preact/signals';
-import { useEntity } from '../lib/ha/entities';
+import { useEntitiesByDomain, useEntity } from '../lib/ha/entities';
 import { useWetSensors } from '../lib/ha/water';
 import { placesOf } from '../lib/ha/areaOf';
-import { settings, type DoorCamEntry } from '../lib/settings';
+import { settings } from '../lib/settings';
 import { LiveVideo } from '../views/cameras/StreamModal';
 import styles from '../views/cameras/cameras.module.css';
 
@@ -19,6 +19,35 @@ export function cameraName(friendly: string | undefined, id: string): string {
   return n.replace(/\s+(high|medium|low)\s+resolution\s+channel$/i, '').trim() || n;
 }
 
+/** UniFi Protect smart detection sensors: on while the camera sees a person */
+export const PERSON_DETECTED = /^binary_sensor\.[a-z0-9_]+_person_detected$/;
+
+/** one chosen camera: its person sensor, the camera shown, how long it stays */
+interface DoorCamEntry {
+  trigger: string;
+  camera: string;
+  holdSec: number;
+}
+
+/** the camera that belongs to a person sensor: same name start
+    (binary_sensor.doorbell_pro_person_detected → camera.doorbell_pro_…),
+    the high resolution channel first, package cameras and unavailable ones
+    last */
+export function cameraFor(
+  trigger: string,
+  cams: { entity_id: string; state: string }[],
+): string | null {
+  const stem = trigger.replace(/^binary_sensor\./, '').replace(/_person_detected$/, '');
+  const score = (c: { entity_id: string; state: string }) =>
+    (c.state === 'unavailable' ? 0 : 4) +
+    (/high_resolution/.test(c.entity_id) ? 2 : 0) +
+    (/package/.test(c.entity_id) ? 0 : 1);
+  const hits = cams
+    .filter((c) => c.entity_id.slice('camera.'.length).includes(stem))
+    .sort((a, b) => score(b) - score(a));
+  return hits[0]?.entity_id ?? null;
+}
+
 /**
  * Door camera takeover (settings.doorCam). When a camera's trigger, a UniFi
  * Protect "person detected" sensor that Home Assistant already has, turns on,
@@ -31,7 +60,14 @@ export function cameraName(friendly: string | undefined, id: string): string {
  * detection. A water alarm wins: the view stays closed while anything is wet.
  */
 export function DoorCam() {
-  const o = settings.value.doorCam;
+  const opts = settings.value.doorCam;
+  const cameras = useEntitiesByDomain('camera').value;
+  const o = {
+    on: opts.on,
+    cams: opts.triggers
+      .map((trigger) => ({ trigger, camera: cameraFor(trigger, cameras) ?? '', holdSec: opts.holdSec }))
+      .filter((c) => c.camera),
+  };
   const wet = useWetSensors().length > 0;
   /** open cameras (trigger ids), oldest first */
   const [open, setOpen] = useState<string[]>([]);

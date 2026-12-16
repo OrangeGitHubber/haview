@@ -26,57 +26,46 @@ import {
   setCurrentProfileName,
 } from './profiles';
 
-export interface DoorCamEntry {
-  /** binary_sensor.*_person_detected (UniFi Protect smart detection) */
-  trigger: string;
-  /** camera.* shown live */
-  camera: string;
-  /** seconds the view stays open after the person is no longer seen */
+export interface DoorCamOptions {
+  on: boolean;
+  /** the chosen UniFi Protect person sensors (binary_sensor.*_person_detected);
+      each one's camera is found by name (src/components/DoorCam.tsx cameraFor) */
+  triggers: string[];
+  /** seconds a camera stays open after it no longer sees a person */
   holdSec: number;
 }
 
-export interface DoorCamOptions {
-  on: boolean;
-  cams: DoorCamEntry[];
-}
-
-export const DOOR_CAM_FIRST: DoorCamEntry = {
-  trigger: 'binary_sensor.doorbell_pro_person_detected',
-  camera: 'camera.doorbell_pro_high_resolution_channel',
+export const DOOR_CAM_DEFAULT: DoorCamOptions = {
+  on: false,
+  triggers: ['binary_sensor.doorbell_pro_person_detected'],
   holdSec: 30,
 };
 
-export const DOOR_CAM_DEFAULT: DoorCamOptions = { on: false, cams: [DOOR_CAM_FIRST] };
-
 export const DOOR_CAM_HOLD_CHOICES = [10, 30, 60, 120, 300];
 
-/** the most cameras the takeover shows at once (2×2) */
-export const DOOR_CAM_MAX = 4;
-
-function normalizeDoorCamEntry(raw: unknown): DoorCamEntry | null {
-  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  if (typeof r.trigger !== 'string' || !/^binary_sensor\.[a-z0-9_]+$/.test(r.trigger)) return null;
-  if (typeof r.camera !== 'string' || !/^camera\.[a-z0-9_]+$/.test(r.camera)) return null;
-  return {
-    trigger: r.trigger,
-    camera: r.camera,
-    holdSec:
-      typeof r.holdSec === 'number' && Number.isFinite(r.holdSec)
-        ? Math.min(Math.max(Math.round(r.holdSec), 5), 600)
-        : DOOR_CAM_FIRST.holdSec,
-  };
-}
+const PERSON_SENSOR = /^binary_sensor\.[a-z0-9_]+_person_detected$/;
 
 function normalizeDoorCam(raw: unknown): DoorCamOptions {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  // 27d8fe1 kept one camera as {on, trigger, camera, holdSec}
-  const list = Array.isArray(r.cams) ? r.cams : 'trigger' in r ? [r] : [DOOR_CAM_FIRST];
-  const seen = new Set<string>();
-  const cams = list
-    .map(normalizeDoorCamEntry)
-    .filter((c): c is DoorCamEntry => !!c && !seen.has(c.trigger) && !!seen.add(c.trigger))
-    .slice(0, DOOR_CAM_MAX);
-  return { on: r.on === true, cams };
+  const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+  // earlier shapes: {trigger, camera, holdSec} (27d8fe1), {cams: [...]} (ca673a4)
+  const old = Array.isArray(r.cams) ? r.cams.map(obj) : 'trigger' in r ? [r] : null;
+  const list = Array.isArray(r.triggers)
+    ? r.triggers
+    : old
+      ? old.map((c) => c.trigger)
+      : DOOR_CAM_DEFAULT.triggers;
+  const hold = typeof r.holdSec === 'number' ? r.holdSec : old?.[0]?.holdSec;
+  return {
+    on: r.on === true,
+    triggers: [
+      ...new Set(list.filter((t): t is string => typeof t === 'string' && PERSON_SENSOR.test(t))),
+    ],
+    holdSec:
+      typeof hold === 'number' && Number.isFinite(hold)
+        ? Math.min(Math.max(Math.round(hold), 5), 600)
+        : DOOR_CAM_DEFAULT.holdSec,
+  };
 }
 
 
@@ -539,7 +528,7 @@ function defaults(): AppSettings {
     waterSensors: {},
     packageAlarm: true,
     packageEntity: 'input_boolean.package_at_front_door',
-    doorCam: { ...DOOR_CAM_DEFAULT, cams: [...DOOR_CAM_DEFAULT.cams] },
+    doorCam: { ...DOOR_CAM_DEFAULT, triggers: [...DOOR_CAM_DEFAULT.triggers] },
     floorTabs: false,
     floorOptions: {},
     plugins: {},

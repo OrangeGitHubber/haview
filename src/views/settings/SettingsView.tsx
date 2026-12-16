@@ -5,14 +5,13 @@ import type { SettingsRowProps } from '../../plugins/types';
 import { InfoButton, InfoText, WithInfo, useInfo } from '../../components/InfoTip';
 import {
   DOOR_CAM_HOLD_CHOICES,
-  DOOR_CAM_MAX,
   settings,
   updateHeader,
   updateSettings,
 } from '../../lib/settings';
-import type { DoorCamEntry, DoorCamOptions } from '../../lib/settings';
+import type { DoorCamOptions } from '../../lib/settings';
 import { placesOf } from '../../lib/ha/areaOf';
-import { cameraName } from '../../components/DoorCam';
+import { PERSON_DETECTED, cameraFor, cameraName } from '../../components/DoorCam';
 import { fmtTime } from '../../lib/datetime';
 import { themes } from '../../lib/themes';
 import { serverConfig, setupRequested } from '../../lib/config';
@@ -875,35 +874,31 @@ function WaterSensorRows() {
   );
 }
 
-/** UniFi Protect smart detection sensors: on while the camera sees a person */
-const PERSON_DETECTED = /^binary_sensor\.[a-z0-9_]+_person_detected$/;
-
-/** the camera that belongs to a person sensor: same name start
-    (binary_sensor.doorbell_pro_person_detected → camera.doorbell_pro_…),
-    the high resolution channel first, unavailable ones last */
-function cameraFor(trigger: string, cams: { entity_id: string; state: string }[]): string | null {
-  const stem = trigger.replace(/^binary_sensor\./, '').replace(/_person_detected$/, '');
-  const score = (c: { entity_id: string; state: string }) =>
-    (c.state === 'unavailable' ? 0 : 4) +
-    (/high_resolution/.test(c.entity_id) ? 2 : 0) +
-    (/package/.test(c.entity_id) ? 0 : 1);
-  const hits = cams
-    .filter((c) => c.entity_id.slice('camera.'.length).includes(stem))
-    .sort((a, b) => score(b) - score(a));
-  return hits[0]?.entity_id ?? null;
-}
-
-/** Door camera takeover (src/components/DoorCam.tsx). Only offered when Home
-    Assistant has UniFi Protect person detection sensors. One block per camera;
-    the takeover's title is the camera's Home Assistant area. */
+/** Camera pop-ups (src/components/DoorCam.tsx): on/off, the cameras as pills
+    (every camera Home Assistant has a UniFi Protect person sensor for; tap
+    to choose), and one Keep open time. Each camera's high resolution channel
+    is picked by itself. Only offered when such sensors exist. */
 function DoorCamRows() {
   const o = settings.value.doorCam;
   const sensors = useEntitiesByDomain('binary_sensor').value.filter((e) =>
     PERSON_DETECTED.test(e.entity_id),
   );
   const cams = useEntitiesByDomain('camera').value;
+  const choices = sensors
+    .map((e) => {
+      const camera = cameraFor(e.entity_id, cams);
+      const cam = cams.find((c) => c.entity_id === camera);
+      return {
+        trigger: e.entity_id,
+        camera,
+        name: cameraName(cam?.attributes.friendly_name as string | undefined, camera ?? e.entity_id),
+        offline: e.state === 'unavailable' || !cam || cam.state === 'unavailable',
+      };
+    })
+    .filter((c): c is typeof c & { camera: string } => !!c.camera)
+    .sort((a, b) => a.name.localeCompare(b.name));
   const [areas, setAreas] = useState<Record<string, string | null>>({});
-  const camIds = o.cams.map((c) => c.camera).join(',');
+  const camIds = choices.map((c) => c.camera).join(',');
   useEffect(() => {
     let live = true;
     const ids = camIds ? camIds.split(',') : [];
@@ -914,18 +909,19 @@ function DoorCamRows() {
       live = false;
     };
   }, [camIds]);
-  const setCams = (list: DoorCamEntry[]) =>
-    updateSettings({ doorCam: { ...settings.peek().doorCam, cams: list } });
-  const setCam = (i: number, patch: Partial<DoorCamEntry>) =>
-    setCams(settings.peek().doorCam.cams.map((c, j) => (j === i ? { ...c, ...patch } : c)));
-  const byName = <T extends { entity_id: string }>(list: T[]) =>
-    [...list].sort((a, b) =>
-      displayName(a as never, a.entity_id).localeCompare(displayName(b as never, b.entity_id)),
-    );
-  if (!sensors.length) {
+  const set = (patch: Partial<DoorCamOptions>) =>
+    updateSettings({ doorCam: { ...settings.peek().doorCam, ...patch } });
+  const toggle = (trigger: string) => {
+    const cur = settings.peek().doorCam.triggers;
+    set({
+      triggers: cur.includes(trigger) ? cur.filter((t) => t !== trigger) : [...cur, trigger],
+    });
+  };
+
+  if (!choices.length) {
     return (
       <Row
-        label="Door camera"
+        label="Camera pop-ups"
         note="Needs UniFi Protect in Home Assistant"
         hint="When a UniFi Protect camera sees a person, the screen can show its live view in big. This needs the UniFi Protect integration in Home Assistant (its Person detected sensors); none were found."
       >
@@ -933,128 +929,62 @@ function DoorCamRows() {
       </Row>
     );
   }
-  const unused = byName(sensors).filter((e) => !o.cams.some((c) => c.trigger === e.entity_id));
-  const add = () => {
-    const t = unused[0]?.entity_id;
-    if (!t) return;
-    setCams([
-      ...o.cams,
-      { trigger: t, camera: cameraFor(t, cams) ?? cams[0]?.entity_id ?? '', holdSec: 30 },
-    ]);
-  };
+  const picked = choices.filter((c) => o.triggers.includes(c.trigger)).length;
   return (
     <>
       <Row
-        label="Door camera"
-        hint="When a camera sees a person (Home Assistant's UniFi Protect Person detected sensor turns on), a big live view of it opens over any page, the night dimming and the screensaver, so you can see who is there. The title shows the camera's area from Home Assistant (change it there). If two cameras see someone at once they sit side by side. It closes by itself a while after the person is gone; ✕ closes it earlier."
+        label="Camera pop-ups"
+        hint="When a chosen camera sees a person (its UniFi Protect Person detected sensor in Home Assistant turns on), a big live view of it opens over any page, the night dimming and the screensaver, so you can see who is there. Two at once sit side by side. The title is the camera's area in Home Assistant (change it there). It closes by itself after Keep open once the person is gone; ✕ closes it earlier."
       >
-        <Toggle label="Door camera" checked={o.on} onChange={(v) => set({ on: v })} />
+        <Toggle label="Camera pop-ups" checked={o.on} onChange={(v) => set({ on: v })} />
       </Row>
-      {o.on &&
-        o.cams.map((c, i) => {
-          const camEntity = cams.find((e) => e.entity_id === c.camera);
-          const shownAs =
-            areas[c.camera] ||
-            cameraName(camEntity?.attributes.friendly_name as string | undefined, c.camera);
-          return (
-            <div
-              key={c.trigger}
-              class={styles.rows}
-              style={i > 0 ? { borderTop: '1px solid var(--border)', paddingTop: '8px' } : undefined}
-            >
-              <Row label={`Camera ${i + 1}`} note={`Title: ${shownAs}`}>
-                <button
-                  type="button"
-                  class={styles.fileBtn}
-                  onClick={() => setCams(o.cams.filter((_, j) => j !== i))}
-                >
-                  Remove
-                </button>
-              </Row>
-              <Row
-                label="Person sensor"
-                hint="The UniFi Protect Person detected sensor that opens the view. Picking one also picks its camera."
-              >
-                <select
-                  class={styles.select}
-                  value={c.trigger}
-                  onChange={(e) => {
-                    const trigger = (e.target as HTMLSelectElement).value;
-                    setCam(i, { trigger, camera: cameraFor(trigger, cams) ?? c.camera });
-                  }}
-                >
-                  {!sensors.some((e) => e.entity_id === c.trigger) && (
-                    <option value={c.trigger}>{c.trigger}</option>
-                  )}
-                  {byName(sensors)
-                    .filter(
-                      (e) =>
-                        e.entity_id === c.trigger || !o.cams.some((x) => x.trigger === e.entity_id),
-                    )
-                    .map((e) => (
-                      <option key={e.entity_id} value={e.entity_id}>
-                        {displayName(e, e.entity_id)}
-                      </option>
-                    ))}
-                </select>
-              </Row>
-              <Row
-                label="Camera"
-                hint="The camera shown live. The high resolution channel looks best. Its Home Assistant area is the title on screen."
-              >
-                <select
-                  class={styles.select}
-                  value={c.camera}
-                  onChange={(e) => setCam(i, { camera: (e.target as HTMLSelectElement).value })}
-                >
-                  {!cams.some((e) => e.entity_id === c.camera) && (
-                    <option value={c.camera}>{c.camera}</option>
-                  )}
-                  {byName(cams).map((e) => (
-                    <option key={e.entity_id} value={e.entity_id}>
-                      {displayName(e, e.entity_id)}
-                      {e.state === 'unavailable' ? ' (unavailable)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </Row>
-              <Row
-                label="Keep open"
-                hint="How long the view stays after this camera stops seeing a person."
-              >
-                <select
-                  class={styles.select}
-                  value={String(c.holdSec)}
-                  onChange={(e) =>
-                    setCam(i, { holdSec: Number((e.target as HTMLSelectElement).value) })
-                  }
-                >
-                  {[...new Set([...DOOR_CAM_HOLD_CHOICES, c.holdSec])]
-                    .sort((a, b) => a - b)
-                    .map((n) => (
-                      <option key={n} value={String(n)}>
-                        {n < 60 ? `${n} seconds` : n === 60 ? '1 minute' : `${n / 60} minutes`}
-                      </option>
-                    ))}
-                </select>
-              </Row>
+      {o.on && (
+        <>
+          <Row
+            label="Cameras"
+            note={picked ? `${picked} of ${choices.length} chosen` : 'None chosen yet'}
+            hint="Every camera that can tell a person is there. Tap one to choose it or to drop it. The grey part is its area in Home Assistant, which is the title on screen."
+            wide
+          >
+            <div class={styles.camPills}>
+              {choices.map((c) => {
+                const on = o.triggers.includes(c.trigger);
+                return (
+                  <button
+                    key={c.trigger}
+                    type="button"
+                    aria-pressed={on}
+                    class={on ? `${styles.camPill} ${styles.camPillOn}` : styles.camPill}
+                    onClick={() => toggle(c.trigger)}
+                  >
+                    {on ? '✓ ' : '+ '}
+                    {c.name}
+                    {areas[c.camera] && (
+                      <span class={styles.camPillDim}>{'\u00a0'}· {areas[c.camera]}</span>
+                    )}
+                    {c.offline && <span class={styles.camPillDim}>{'\u00a0'}· offline</span>}
+                  </button>
+                );
+              })}
             </div>
-          );
-        })}
-      {o.on && unused.length > 0 && o.cams.length < DOOR_CAM_MAX && (
-        <button
-          type="button"
-          class={styles.fileBtn}
-          style={{ justifySelf: 'start' }}
-          onClick={add}
-        >
-          + Add camera
-        </button>
+          </Row>
+          <Row label="Keep open" hint="How long a camera stays on screen after it stops seeing a person.">
+            <select
+              class={styles.select}
+              value={String(o.holdSec)}
+              onChange={(e) => set({ holdSec: Number((e.target as HTMLSelectElement).value) })}
+            >
+              {[...new Set([...DOOR_CAM_HOLD_CHOICES, o.holdSec])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n < 60 ? `${n} seconds` : n === 60 ? '1 minute' : `${n / 60} minutes`}
+                  </option>
+                ))}
+            </select>
+          </Row>
+        </>
       )}
     </>
   );
-
-  function set(patch: Partial<DoorCamOptions>) {
-    updateSettings({ doorCam: { ...settings.peek().doorCam, ...patch } });
-  }
 }

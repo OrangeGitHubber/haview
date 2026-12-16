@@ -1032,3 +1032,37 @@
   letter-spacing: 0;
   text-transform: none;
 }
+
+/* Camera pop-ups: every person-detecting camera as a pill, tap to choose
+   (same look as the FW tile's device chips) */
+.camPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.camPill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.camPillOn {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--surface-2);
+  font-weight: 650;
+}
+
+.camPillDim {
+  color: var(--text-3, var(--text-dim));
+  font-weight: 400;
+}
