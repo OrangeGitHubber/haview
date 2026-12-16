@@ -15,6 +15,7 @@ import { AsyncView } from './AsyncView';
 import { Screensaver } from './Screensaver';
 import { WaterAlarm } from './WaterAlarm';
 import { PackageAlarm } from './PackageAlarm';
+import { DoorCam, doorCamOpen } from './DoorCam';
 import { useWetSensors } from '../lib/ha/water';
 import { useWaterWake } from '../lib/useWaterWake';
 import { IdleDebugOverlay } from './IdleDebugOverlay';
@@ -122,7 +123,8 @@ export function Shell() {
   // the idle time after that
   const wet = useWetSensors().length > 0;
   const waterAwake = useWaterWake(wet, onPrimary, primaryId, s.nightDimResume * 60_000);
-  const nightIdle = inWindow && idle && !waterAwake;
+  // the door camera view (someone at the door) also lifts both
+  const nightIdle = inWindow && idle && !waterAwake && !doorCamOpen.value;
   const nightDim = s.nightDim && nightIdle;
   // the screensaver shares the night window + idle trigger but toggles on its
   // own; when active it fully covers the dashboard (its own opaque base), so
@@ -166,6 +168,7 @@ export function Shell() {
         />
       )}
       <PackageAlarm />
+      <DoorCam />
       <WaterAlarm />
       {s.idleDebug && <IdleDebugOverlay nightActive={nightDim || showSaver} />}
       <ToastHost />

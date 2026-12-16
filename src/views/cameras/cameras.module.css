@@ -287,6 +287,25 @@
   font-size: var(--fs-xs);
 }
 
+/* door camera takeover: above the night dim (100) and screensaver (101),
+   below the water alarm (200); the video fills the screen at 16:9 */
+.takeover {
+  z-index: 150;
+  padding: 8px;
+}
+
+.takeover .modalInner {
+  width: min(100%, calc((100dvh - 16px - 3.4rem) * 16 / 9));
+  border-color: var(--accent, var(--border));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent, #ff9800) 55%, transparent),
+    var(--shadow);
+}
+
+.takeover .modalHeader {
+  font-size: var(--fs-l, 1.25rem);
+}
+
 /* ---------- Tiles layout ---------- */
 
 /* a 2x1 camera tile is all picture; the feed names say what it is */

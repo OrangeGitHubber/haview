@@ -26,6 +26,44 @@ import {
   setCurrentProfileName,
 } from './profiles';
 
+export interface DoorCamOptions {
+  on: boolean;
+  /** binary_sensor.*_person_detected (UniFi Protect smart detection) */
+  trigger: string;
+  /** camera.* shown live */
+  camera: string;
+  /** seconds the view stays open after the person is no longer seen */
+  holdSec: number;
+}
+
+export const DOOR_CAM_DEFAULT: DoorCamOptions = {
+  on: false,
+  trigger: 'binary_sensor.doorbell_pro_person_detected',
+  camera: 'camera.doorbell_pro_high_resolution_channel',
+  holdSec: 30,
+};
+
+export const DOOR_CAM_HOLD_CHOICES = [10, 30, 60, 120, 300];
+
+function normalizeDoorCam(raw: unknown): DoorCamOptions {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const d = DOOR_CAM_DEFAULT;
+  return {
+    on: r.on === true,
+    trigger:
+      typeof r.trigger === 'string' && /^binary_sensor\.[a-z0-9_]+$/.test(r.trigger)
+        ? r.trigger
+        : d.trigger,
+    camera:
+      typeof r.camera === 'string' && /^camera\.[a-z0-9_]+$/.test(r.camera) ? r.camera : d.camera,
+    holdSec:
+      typeof r.holdSec === 'number' && Number.isFinite(r.holdSec)
+        ? Math.min(Math.max(Math.round(r.holdSec), 5), 600)
+        : d.holdSec,
+  };
+}
+
+
 /**
  * All dashboard configuration in one versioned, exportable object.
  * Stored per device (localStorage) so the Docker image stays generic;
@@ -378,6 +416,10 @@ export interface AppSettings {
   /** the on/off entity that means "a package is waiting" (HA automation
       "Doorbell Package Detected Announcement" turns it on) */
   packageEntity: string;
+  /** door camera takeover (src/components/DoorCam.tsx): when the trigger
+      (a UniFi Protect "person detected" sensor) turns on, a big live view of
+      the camera opens over everything until holdSec after it clears */
+  doorCam: DoorCamOptions;
   /** build a nav tab per Home Assistant floor (kind 'floor' pages) */
   floorTabs: boolean;
   floorOptions: Record<string, FloorOptions>;
@@ -480,6 +522,7 @@ function defaults(): AppSettings {
     waterSensors: {},
     packageAlarm: true,
     packageEntity: 'input_boolean.package_at_front_door',
+    doorCam: { ...DOOR_CAM_DEFAULT },
     floorTabs: false,
     floorOptions: {},
     plugins: {},
@@ -806,6 +849,7 @@ function normalize(raw: unknown): AppSettings {
       /^(input_boolean|binary_sensor|switch)\.[a-z0-9_]+$/.test(r.packageEntity)
         ? r.packageEntity
         : base.packageEntity,
+    doorCam: normalizeDoorCam(r.doorCam),
     waterSensors: Object.fromEntries(
       Object.entries(
         r.waterSensors && typeof r.waterSensors === 'object' ? (r.waterSensors as object) : {},

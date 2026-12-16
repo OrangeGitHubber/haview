@@ -3,7 +3,13 @@ import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { SettingsRowProps } from '../../plugins/types';
 import { InfoButton, InfoText, WithInfo, useInfo } from '../../components/InfoTip';
-import { settings, updateHeader, updateSettings } from '../../lib/settings';
+import {
+  DOOR_CAM_HOLD_CHOICES,
+  settings,
+  updateHeader,
+  updateSettings,
+} from '../../lib/settings';
+import type { DoorCamOptions } from '../../lib/settings';
 import { fmtTime } from '../../lib/datetime';
 import { themes } from '../../lib/themes';
 import { serverConfig, setupRequested } from '../../lib/config';
@@ -721,6 +727,7 @@ export default function SettingsView() {
               />
             </Row>
             {s.packageAlarm && <PackageEntityRow />}
+            <DoorCamRows />
           </div>
         )}
 
@@ -862,5 +869,121 @@ function WaterSensorRows() {
           pillTone={(e) => (e.state === 'on' ? 'alert' : e.state === 'off' ? undefined : 'dim')}
         />
     </Row>
+  );
+}
+
+/** UniFi Protect smart detection sensors: on while the camera sees a person */
+const PERSON_DETECTED = /^binary_sensor\.[a-z0-9_]+_person_detected$/;
+
+/** the camera that belongs to a person sensor: same name start
+    (binary_sensor.doorbell_pro_person_detected → camera.doorbell_pro_…),
+    the high resolution channel first, unavailable ones last */
+function cameraFor(trigger: string, cams: { entity_id: string; state: string }[]): string | null {
+  const stem = trigger.replace(/^binary_sensor\./, '').replace(/_person_detected$/, '');
+  const score = (c: { entity_id: string; state: string }) =>
+    (c.state === 'unavailable' ? 0 : 4) +
+    (/high_resolution/.test(c.entity_id) ? 2 : 0) +
+    (/package/.test(c.entity_id) ? 0 : 1);
+  const hits = cams
+    .filter((c) => c.entity_id.slice('camera.'.length).includes(stem))
+    .sort((a, b) => score(b) - score(a));
+  return hits[0]?.entity_id ?? null;
+}
+
+/** Door camera takeover (src/components/DoorCam.tsx). Only offered when Home
+    Assistant has UniFi Protect person detection sensors. */
+function DoorCamRows() {
+  const o = settings.value.doorCam;
+  const sensors = useEntitiesByDomain('binary_sensor').value.filter((e) =>
+    PERSON_DETECTED.test(e.entity_id),
+  );
+  const cams = useEntitiesByDomain('camera').value;
+  const set = (patch: Partial<DoorCamOptions>) =>
+    updateSettings({ doorCam: { ...settings.peek().doorCam, ...patch } });
+  const byName = <T extends { entity_id: string }>(list: T[]) =>
+    [...list].sort((a, b) =>
+      displayName(a as never, a.entity_id).localeCompare(displayName(b as never, b.entity_id)),
+    );
+  if (!sensors.length) {
+    return (
+      <Row
+        label="Door camera"
+        note="Needs UniFi Protect in Home Assistant"
+        hint="When a UniFi Protect camera sees a person, the screen can show its live view in big. This needs the UniFi Protect integration in Home Assistant (its Person detected sensors); none were found."
+      >
+        <span />
+      </Row>
+    );
+  }
+  return (
+    <>
+      <Row
+        label="Door camera"
+        hint="When the camera sees a person (Home Assistant's UniFi Protect Person detected sensor turns on), a big live view of the camera opens over any page, the night dimming and the screensaver, so you can see who is at the door. It closes by itself a while after the person is gone; ✕ closes it earlier."
+      >
+        <Toggle label="Door camera" checked={o.on} onChange={(v) => set({ on: v })} />
+      </Row>
+      {o.on && (
+        <>
+          <Row
+            label="Person sensor"
+            hint="The UniFi Protect Person detected sensor that opens the view. Picking one also picks its camera."
+          >
+            <select
+              class={styles.select}
+              value={o.trigger}
+              onChange={(e) => {
+                const trigger = (e.target as HTMLSelectElement).value;
+                set({ trigger, camera: cameraFor(trigger, cams) ?? o.camera });
+              }}
+            >
+              {!sensors.some((e) => e.entity_id === o.trigger) && (
+                <option value={o.trigger}>{o.trigger}</option>
+              )}
+              {byName(sensors).map((e) => (
+                <option key={e.entity_id} value={e.entity_id}>
+                  {displayName(e, e.entity_id)}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="Camera" hint="The camera shown live. The high resolution channel looks best.">
+            <select
+              class={styles.select}
+              value={o.camera}
+              onChange={(e) => set({ camera: (e.target as HTMLSelectElement).value })}
+            >
+              {!cams.some((e) => e.entity_id === o.camera) && (
+                <option value={o.camera}>{o.camera}</option>
+              )}
+              {byName(cams).map((e) => (
+                <option key={e.entity_id} value={e.entity_id}>
+                  {displayName(e, e.entity_id)}
+                  {e.state === 'unavailable' ? ' (unavailable)' : ''}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row
+            label="Keep open"
+            hint="How long the view stays after the camera stops seeing a person."
+          >
+            <select
+              class={styles.select}
+              value={String(o.holdSec)}
+              onChange={(e) => set({ holdSec: Number((e.target as HTMLSelectElement).value) })}
+            >
+              {[...new Set([...DOOR_CAM_HOLD_CHOICES, o.holdSec])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n < 60 ? `${n} seconds` : n === 60 ? '1 minute' : `${n / 60} minutes`}
+                  </option>
+                ))}
+            </select>
+          </Row>
+        </>
+      )}
+    </>
   );
 }

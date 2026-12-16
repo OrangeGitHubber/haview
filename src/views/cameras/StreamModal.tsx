@@ -16,7 +16,20 @@ const START_TIMEOUT_MS = 15_000;
  * the <video> element's own events, and a hard timeout guarantees the user
  * always gets feedback instead of an endless spinner.
  */
-export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: () => void }) {
+export function StreamModal({
+  entity,
+  onClose,
+  title,
+  takeover = false,
+}: {
+  entity: HassEntity;
+  onClose: () => void;
+  /** header text instead of the camera's name */
+  title?: string;
+  /** door camera takeover: as big as the screen allows, above the night dim
+      and screensaver (src/components/DoorCam.tsx) */
+  takeover?: boolean;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const pressedBackdrop = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -284,7 +297,7 @@ export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: 
   // portal: must paint above grid items regardless of where it's rendered
   return createPortal(
     <div
-      class={styles.modal}
+      class={takeover ? `${styles.modal} ${styles.takeover}` : styles.modal}
       onPointerDown={(e) => {
         pressedBackdrop.current = e.target === e.currentTarget;
       }}
@@ -294,7 +307,7 @@ export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: 
     >
       <div class={styles.modalInner} onClick={(e) => e.stopPropagation()}>
         <header class={styles.modalHeader}>
-          <span>{name}</span>
+          <span>{title ?? name}</span>
           <button class={styles.closeBtn} onClick={onClose} aria-label="Close">
             ✕
           </button>
