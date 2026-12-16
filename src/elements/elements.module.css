@@ -926,17 +926,91 @@
 
 /* the device's own entity card, big, saying its state in words like a
    large tile does (Locked, Wet, Open, On…) */
+/* ---------- DevicePopup (card style): icon + name + room, the device's
+   own card (tap works as on the pages), since/for/today tiles, the last
+   24 hours. --tone is the state colour, set on .pop. ---------- */
+.pop {
+  --pop-tone: var(--tone, var(--text-dim));
+  border-top: 4px solid color-mix(in srgb, var(--pop-tone) 70%, transparent);
+}
+
+.popHead {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem 0.75rem 0.9rem 1.15rem;
+}
+
+.popIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pop-tone) 16%, transparent);
+  color: var(--pop-tone);
+}
+
+.popIcon svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: currentColor;
+}
+
+.popTitle {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.popTitle h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.popTitle span {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.popBody {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0 1.15rem 1.15rem;
+}
+
 .popCard {
-  height: 9.5rem;
+  height: 6.25rem;
+}
+
+.popCard > * {
+  height: 100%;
+}
+
+/* the name and icon are in the header already: the card is the state,
+   big, centred in its box */
+.popCard :global(.card-title),
+.popCard .glyph,
+.popCard .state:empty {
+  display: none;
+}
+
+.popCard .card {
+  justify-content: center;
 }
 
 .popCard .stateWord {
   display: block;
   flex: 1;
   min-width: 0;
-  margin-left: 0.4em;
-  font-size: 1.9rem;
-  font-weight: 700;
+  font-size: 2.1rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
   text-align: left;
   color: var(--tone, var(--text));
   white-space: nowrap;
@@ -948,18 +1022,84 @@
   display: none !important;
 }
 
-.popCard > * {
-  height: 100%;
+.popTiles {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
 }
 
-.popMeta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin: 0;
+.popTiles > div {
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.popTiles dt {
   color: var(--text-dim);
-  font-size: var(--fs-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.popTiles dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.popStripHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.45rem;
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.popKey {
+  display: inline-flex;
+  gap: 0.9rem;
+  font-weight: 500;
+}
+
+.popKey i {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  vertical-align: -0.05rem;
+  background: color-mix(in srgb, var(--text-dim) 22%, transparent);
+}
+
+.popKey i[data-k='on'] {
+  background: var(--accent);
+}
+
+.popKey i[data-k='open'] {
+  background: var(--yellow);
+}
+
+.popKey i[data-k='alert'] {
+  background: var(--red);
+}
+
+.popKey i[data-k='ok'] {
+  background: var(--green);
+}
+
+.popLegend {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--text-dim);
 }
 
 /* ---------- the one in-tile switch (FW window, Energy Now/Today,

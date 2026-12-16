@@ -3,7 +3,12 @@ import { Modal } from '../components/Modal';
 import { useEntity } from '../lib/ha/entities';
 import { placesOf, type EntityPlace } from '../lib/ha/areaOf';
 import { displayName } from '../lib/names';
-import { fmtDateTime } from '../lib/datetime';
+import { fmtTime } from '../lib/datetime';
+import { MdiIcon } from '../components/MdiIcon';
+import { HistoryStrip } from '../components/HistoryStrip';
+import { stripFacts, stripKindOf, useStripHistory } from '../lib/ha/stripHistory';
+import { entityIcon, stateText, stateTone } from './EntityCard';
+import { relativeTime } from './roomFace';
 import EntityCard from './EntityCard';
 import { ClimateControls, LightControls, MediaControls } from './EntityDetailsModal';
 import { hasExtraControls } from './lightCaps';
@@ -12,16 +17,14 @@ import { settings } from '../lib/settings';
 import { DeviceDetails } from './DeviceDetails';
 import styles from './elements.module.css';
 
-/** "just now", "4 min ago", "2 h ago", else the date and time */
-function ago(iso: string | undefined): string {
-  if (!iso) return '';
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return '';
-  const s = Math.max(0, (Date.now() - t) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return fmtDateTime(new Date(t), { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+/** "2 h 5 min", "40 min", "3 days" */
+function span(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60_000));
+  if (min < 1) return 'under a minute';
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 48) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+  return `${Math.round(h / 24)} days`;
 }
 
 /**
@@ -34,7 +37,7 @@ function ago(iso: string | undefined): string {
 export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: () => void }) {
   const entity = useEntity(entityId).value;
   const [place, setPlace] = useState<EntityPlace | null>(null);
-  // re-render each 30 s so "changed 4 min ago" stays true
+  // re-render each 30 s so "Open for 4 min" stays true
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 30_000);
@@ -63,7 +66,8 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
   };
   // "Basement · Basement" when the room is named after its floor: say it once
   const where = [...new Set([place?.area, place?.floor].filter(Boolean))].join(' · ');
-  const changed = ago(entity?.last_changed);
+  const strip = settings.value.historyStrip !== 'off' && !!entity && stripKindOf(entity) !== null;
+  const changes = useStripHistory(strip ? entityId : null);
 
   if (settings.value.devicePopup === 'details')
     return (
@@ -72,29 +76,90 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
       </Modal>
     );
 
+  const name = displayName(entity, entityId);
+  const tone = entity ? stateTone(entity) : null;
+  const toneVar =
+    tone && tone !== 'off' ? `var(--tone-${tone})` : tone === 'off' ? 'var(--text-dim)' : undefined;
+  const icon = entity ? entityIcon(entity) : null;
+  const word = entity ? stateText(entity) : '';
+  const t = entity ? Date.parse(entity.last_changed) : NaN;
+  const has = Number.isFinite(t);
+  const facts = strip ? stripFacts(changes, entity) : null;
+  const def = entity ? stripKindOf(entity) : null;
+  const activeWord =
+    def?.kind === 'open' ? (domain === 'lock' ? 'Unlocked' : 'Open') : def?.kind === 'ok' ? 'Active' : 'On';
+  const offWord = def?.kind === 'open' ? (domain === 'lock' ? 'Locked' : 'Closed') : 'Off';
+  const tiles: [string, string][] = [];
+  if (has) {
+    const recent = Date.now() - t < 20 * 3_600_000;
+    tiles.push([
+      'Since',
+      recent ? fmtTime(new Date(t), { hour: 'numeric', minute: '2-digit' }) : relativeTime(t),
+    ]);
+    tiles.push([`${word} for`, span(Date.now() - t)]);
+  }
+  if (facts?.times) tiles.push([`${def?.kind === 'open' ? 'Opened' : 'Changed'} today`, `${facts.times}×`]);
+
   return (
-    <Modal onClose={onClose} maxWidth={460} label={displayName(entity, entityId)}>
-      <header class={styles.detailHeader}>
-        <span>{displayName(entity, entityId)}</span>
-        <button class={styles.closeBtn} onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-      </header>
-      <div class={styles.detailBody}>
-        <div class={styles.popCard}>
-          <EntityCard pageId="" element={element} editing={false} />
-        </div>
-        {(where || changed) && (
-          <p class={styles.popMeta}>
+    <Modal onClose={onClose} maxWidth={460} label={name}>
+      <div class={styles.pop} style={toneVar ? { '--tone': toneVar } : undefined}>
+        <header class={styles.popHead}>
+          {icon && (
+            <span class={styles.popIcon}>
+              <MdiIcon names={icon.names} fallbackPath={icon.fallbackPath} />
+            </span>
+          )}
+          <div class={styles.popTitle}>
+            <h2>{name}</h2>
             {where && <span>{where}</span>}
-            {changed && <span>Changed {changed}</span>}
-          </p>
-        )}
-        {entity && domain === 'light' && hasExtraControls(entity) && (
-          <LightControls entity={entity} />
-        )}
-        {entity && domain === 'climate' && <ClimateControls entity={entity} />}
-        {entity && domain === 'media_player' && <MediaControls entity={entity} />}
+          </div>
+          <button class={styles.closeBtn} onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <div class={styles.popBody}>
+          <div class={styles.popCard}>
+            <EntityCard pageId="" element={element} editing={false} />
+          </div>
+          {tiles.length > 0 && (
+            <dl class={styles.popTiles}>
+              {tiles.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {strip && (
+            <div class={styles.popStrip}>
+              <div class={styles.popStripHead}>
+                <span>Last 24 hours</span>
+                <span class={styles.popKey}>
+                  <span>
+                    <i data-k={def?.kind} />
+                    {activeWord}
+                  </span>
+                  <span>
+                    <i />
+                    {offWord}
+                  </span>
+                </span>
+              </div>
+              <HistoryStrip entityId={entityId} big />
+              <div class={styles.popLegend}>
+                <span>24 h ago</span>
+                <span>12 h</span>
+                <span>now</span>
+              </div>
+            </div>
+          )}
+          {entity && domain === 'light' && hasExtraControls(entity) && (
+            <LightControls entity={entity} />
+          )}
+          {entity && domain === 'climate' && <ClimateControls entity={entity} />}
+          {entity && domain === 'media_player' && <MediaControls entity={entity} />}
+        </div>
       </div>
     </Modal>
   );
