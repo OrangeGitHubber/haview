@@ -275,8 +275,14 @@ export async function handleStepup(req, res, path, { email, freshUntil, confirm 
       rpName: 'haview',
       rpID,
       userName: email,
+      // password managers (LastPass) refuse an empty display name
+      userDisplayName: email,
       userID: new TextEncoder().encode(email),
       attestationType: 'none',
+      // ES256 first: every passkey maker has it; RS256 for older Windows Hello.
+      // Password managers can fail on a list that starts with ES384/Ed25519.
+      supportedAlgorithmIDs: [-7, -257],
+      timeout: 120000,
       excludeCredentials: s.passkeys.map((p) => ({ id: p.id, transports: p.transports })),
       authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
     });
@@ -397,6 +403,7 @@ export async function handleStepup(req, res, path, { email, freshUntil, confirm 
       rpID,
       allowCredentials: s.passkeys.map((p) => ({ id: p.id, transports: p.transports })),
       userVerification: 'required',
+      timeout: 120000,
     });
     pending.set(email, { kind: 'confirm', challenge: options.challenge, at: Date.now() });
     return json(res, 200, { ok: true, options });
