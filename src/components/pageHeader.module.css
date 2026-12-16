@@ -379,3 +379,115 @@
 .attention {
   order: 10;
 }
+
+/* ---------- low batteries (pill + BatteryDialog) ---------- */
+
+.battery {
+  --chip-tone: var(--yellow);
+}
+
+.batList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.batRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'icon name level' 'bar bar bar';
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.batRow:hover {
+  filter: brightness(1.1);
+}
+
+.batIcon {
+  grid-area: icon;
+  width: 1.6em;
+  height: 1.6em;
+  color: var(--yellow);
+}
+
+.batName {
+  grid-area: name;
+  display: grid;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.batName small,
+.batLevel small {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.batLevel {
+  grid-area: level;
+  display: grid;
+  justify-items: end;
+}
+
+.batLevel b {
+  font-size: var(--fs-lg, 1.15rem);
+  color: var(--yellow);
+}
+
+/* level bar with a tick at the device's own alert threshold */
+.batBar {
+  grid-area: bar;
+  position: relative;
+  height: 5px;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--yellow), var(--yellow)) 0 0 / var(--lvl) 100% no-repeat,
+    color-mix(in srgb, var(--text-dim) 22%, transparent);
+}
+
+.batBar::after {
+  content: '';
+  position: absolute;
+  left: var(--thr);
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--text-dim);
+}
+
+.batBuy {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+}
+
+.batBuy svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.batFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}

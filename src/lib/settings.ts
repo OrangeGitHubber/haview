@@ -181,6 +181,9 @@ export interface HeaderOptions {
   open: boolean;
   /** one pill per person watching Plex (from HA's Plex "watching" sensor) */
   plex: boolean;
+  /** low batteries (Battery Notes); clearing hides it on that screen until
+      the battery-check automation runs again */
+  battery: boolean;
   /** per light: true = count it in "lights on", false = never; unset = count
       real lights, not device settings (status LEDs, backlights) */
   lightCount: Record<string, boolean>;
@@ -219,6 +222,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   locks: true,
   open: true,
   plex: true,
+  battery: true,
   lightCount: {},
   lightLabel: 'lights',
   lightGroups: [],
@@ -260,6 +264,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     locks: r.locks !== false,
     open: r.open !== false,
     plex: r.plex !== false,
+    battery: r.battery !== false,
     lightCount: Object.fromEntries(
       Object.entries(
         r.lightCount && typeof r.lightCount === 'object' ? (r.lightCount as object) : {},
