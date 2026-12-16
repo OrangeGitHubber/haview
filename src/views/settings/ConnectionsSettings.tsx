@@ -16,6 +16,8 @@ interface Field {
   required: boolean;
   placeholder?: string;
   help?: string;
+  /** offer "Make one": a random secret, shown once so it can be copied */
+  generate?: boolean;
 }
 
 interface Conn {
@@ -28,6 +30,8 @@ interface Conn {
   savedBy: string | null;
   complete: boolean;
   status: { ok: boolean; at: number; error?: string; until?: number } | null;
+  /** extra lines for the card, e.g. a webhook's address */
+  info?: { label: string; value: string; copy?: boolean }[];
 }
 
 interface Kind {
@@ -81,6 +85,34 @@ const clock = (ms: number) =>
     hour: 'numeric',
     minute: '2-digit',
   });
+
+/** a path the server gave ('/hook/…') as a full address on this site */
+const fullUrl = (v: string) => (v.startsWith('/') ? `${location.origin}${v}` : v);
+
+/** 32 letters and digits, from the browser's random source */
+function randomSecret(): string {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const r = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(r, (b) => abc[b % abc.length]).join('');
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      class={styles.fileBtn}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? 'Copied' : 'Copy'}
+    </button>
+  );
+}
 
 type SubheadFC = FunctionComponent<{ title: string; info?: ComponentChildren }>;
 
@@ -323,6 +355,15 @@ function ConnCard({
               <dd>{conn.values[f.key] as string}</dd>
             </Fragment>
           ))}
+        {(conn.info ?? []).map((i) => (
+          <Fragment key={i.label}>
+            <dt>{i.label}</dt>
+            <dd>
+              <code class={c.copyable}>{fullUrl(i.value)}</code>
+              {i.copy && <CopyButton text={fullUrl(i.value)} />}
+            </dd>
+          </Fragment>
+        ))}
         {secrets.map((f) => (
           <Fragment key={f.key}>
             <dt>{f.label}</dt>
@@ -407,6 +448,8 @@ function ConnForm({
     return v;
   });
   const [secrets, setSecrets] = useState<Record<string, string>>({});
+  /** secrets made with "Make one": shown in plain text so they can be copied */
+  const [made, setMade] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
@@ -493,7 +536,7 @@ function ConnForm({
           <label key={f.key} class={styles.stackField}>
             {f.label}
             <input
-              type={isSecret ? 'password' : 'text'}
+              type={isSecret && !made[f.key] ? 'password' : 'text'}
               inputMode={f.kind === 'url' ? 'url' : undefined}
               autocomplete="off"
               spellcheck={false}
@@ -505,6 +548,21 @@ function ConnForm({
                 else setValues({ ...values, [f.key]: v });
               }}
             />
+            {f.generate && (
+              <span class={styles.buttonRow}>
+                <button
+                  type="button"
+                  class={styles.fileBtn}
+                  onClick={() => {
+                    setSecrets({ ...secrets, [f.key]: randomSecret() });
+                    setMade({ ...made, [f.key]: true });
+                  }}
+                >
+                  Make one
+                </button>
+                {made[f.key] && secrets[f.key] && <CopyButton text={secrets[f.key]} />}
+              </span>
+            )}
             {f.help && <span class={c.help}>{f.help}</span>}
           </label>
         );

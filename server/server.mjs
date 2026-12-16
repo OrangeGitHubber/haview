@@ -8,6 +8,7 @@ import { handlePlex } from './plex.mjs';
 import { handleCampus } from './campus.mjs';
 import { handleUnraid } from './unraid.mjs';
 import { handlePlugins } from './plugins/index.mjs';
+import { handleAlerts, handleAlertHook } from './alerts.mjs';
 import { guardWrite } from './pin.mjs';
 import { loadConnections } from './connections.mjs';
 import { announceSetupCode } from './stepup.mjs';
@@ -35,6 +36,8 @@ function looksLikeApiOrAsset(path) {
     path.startsWith('/campus/') ||
     path.startsWith('/unraid/') ||
     path.startsWith('/plugins/') ||
+    path.startsWith('/alerts/') ||
+    path.startsWith('/hook/') ||
     path === '/version' ||
     isKnownAssetExtension(path)
   );
@@ -55,6 +58,9 @@ const server = createServer((req, res) => {
       if (path === '/auth/google/callback') return handleAuthGoogleCallback(req, res);
       if (path === '/auth/logout') return handleAuthLogout(req, res);
     }
+
+    // incoming alert webhooks: senders have no Google login; the secret in the address is the key
+    if (path.startsWith('/hook/alerts/')) return handleAlertHook(req, res, path);
 
     if (!(await isAuthed(req))) {
       if (looksLikeApiOrAsset(path)) {
@@ -85,7 +91,9 @@ const server = createServer((req, res) => {
                   ? handleUnraid(req, res)
                   : path.startsWith('/plugins/')
                     ? handlePlugins(req, res)
-                    : serveStatic(req, res);
+                    : path.startsWith('/alerts/')
+                      ? handleAlerts(req, res)
+                      : serveStatic(req, res);
   })();
 
   Promise.resolve(handled).catch((err) => {

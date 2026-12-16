@@ -220,6 +220,69 @@ export const KINDS = {
     env: { url: 'UNRAID_URL', apiKey: 'UNRAID_API_KEY' },
     usedBy: ['Unraid'],
   },
+  slack: {
+    name: 'Slack',
+    multi: true,
+    hint: 'Reads a Slack channel for the System alerts card: everything posted there shows up, whoever posted it. haview only reads; it never posts or marks anything read in Slack.',
+    fields: [
+      {
+        key: 'channel',
+        label: 'Channel',
+        kind: 'text',
+        required: true,
+        placeholder: '#homelab-alerts or C0123ABCD',
+        help: 'The name, or the ID from the channel details (bottom of the About tab). Invite the app to the channel: /invite @yourapp.',
+      },
+      {
+        key: 'token',
+        label: 'Bot token',
+        kind: 'secret',
+        required: true,
+        placeholder: 'xoxb-…',
+        help: 'api.slack.com/apps → Create New App → OAuth & Permissions → Bot Token Scopes: channels:history and channels:read (groups:history and groups:read for a private channel) → Install to Workspace → Bot User OAuth Token.',
+      },
+    ],
+    usedBy: ['System alerts'],
+  },
+  discord: {
+    name: 'Discord',
+    multi: true,
+    hint: 'Reads a Discord channel for the System alerts card: everything posted there shows up. haview only reads.',
+    fields: [
+      {
+        key: 'channel',
+        label: 'Channel ID',
+        kind: 'text',
+        required: true,
+        placeholder: '123456789012345678',
+        help: 'Discord: User Settings → Advanced → Developer Mode on, then right-click the channel → Copy Channel ID.',
+      },
+      {
+        key: 'token',
+        label: 'Bot token',
+        kind: 'secret',
+        required: true,
+        help: 'discord.com/developers → New Application → Bot: Reset Token, and turn on Message Content Intent. Invite the bot to your server with View Channel and Read Message History.',
+      },
+    ],
+    usedBy: ['System alerts'],
+  },
+  webhook: {
+    name: 'Incoming webhook',
+    multi: true,
+    hint: 'An address anything can post alerts to (Slack- or Discord-style JSON, or plain text) for the System alerts card. For when there is no Slack or Discord channel to read.',
+    fields: [
+      {
+        key: 'secret',
+        label: 'Secret',
+        kind: 'secret',
+        required: true,
+        generate: true,
+        help: 'Part of the address, so only senders that know it can post. Copy it before you save: haview never shows it again.',
+      },
+    ],
+    usedBy: ['System alerts'],
+  },
 };
 
 /* ---------- what the modules register ---------- */
@@ -233,6 +296,12 @@ const status = {};
 
 export function registerTest(kind, fn) {
   testers[kind] = fn;
+}
+
+/** kind → (connection) => [{ label, value, copy? }] extra lines on its card in Settings */
+const infos = {};
+export function registerInfo(kind, fn) {
+  infos[kind] = fn;
 }
 
 export function onConnectionChange(kind, fn) {
@@ -597,6 +666,7 @@ function publicView(kind, c) {
     savedBy: c.savedBy ?? null,
     complete: isComplete(kind, { ...c.values, ...c.secrets }),
     status: status[`${kind}/${c.id}`] ?? null,
+    info: infos[kind]?.(c) ?? [],
   };
 }
 
@@ -613,13 +683,14 @@ function overview(email, freshUntil) {
       required: !!def.required,
       multi: def.multi,
       usedBy: def.usedBy,
-      fields: def.fields.map(({ key, label, kind: k, required, placeholder, help }) => ({
+      fields: def.fields.map(({ key, label, kind: k, required, placeholder, help, generate }) => ({
         key,
         label,
         kind: k,
         required: !!required,
         placeholder,
         help,
+        generate: !!generate,
       })),
       // a container setting hides a single connection saved here
       envOverride: !def.multi && !!fromEnv(kind) && (saved[kind] ?? []).length > 0,

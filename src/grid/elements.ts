@@ -157,6 +157,16 @@ export const elementDefs: Record<string, ElementDef> = {
     tiles: ['l', 'xl', 'full'],
     defaultTile: 'full',
   },
+  systemAlerts: {
+    type: 'systemAlerts',
+    title: 'System alerts (Slack, Discord, webhook)',
+    load: () => import('../elements/SystemAlerts'),
+    optionsLoader: () => import('../elements/SystemAlertsOptionsEditor'),
+    defaultSize: { w: 10, h: 10 },
+    minSize: { w: 4, h: 4 },
+    tiles: ['m', 'l', 'w', 'xl', 'full'],
+    defaultTile: 'l',
+  },
   energy: {
     type: 'energy',
     title: 'Energy use',

@@ -200,3 +200,10 @@
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
+
+/* an address to copy (a webhook's): wraps anywhere, never pushes the card wider */
+.copyable {
+  overflow-wrap: anywhere;
+  margin-right: 6px;
+  font-size: 0.9em;
+}

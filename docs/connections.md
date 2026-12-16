@@ -12,6 +12,9 @@ connected says so and links here.
 | Infinite Campus | No                    | Assignments                                                          |
 | UniFi           | No                    | Network traffic and blocking (FW tile), device names and pictures    |
 | Unraid          | No                    | haview's own view of the server (its key is not EnvView's)           |
+| Slack           | Yes, one per channel  | System alerts (see [system-alerts.md](system-alerts.md))             |
+| Discord         | Yes, one per channel  | System alerts                                                        |
+| Incoming webhook| Yes                   | System alerts: an address senders post to                            |
 
 ## Adding or changing one
 
