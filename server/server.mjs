@@ -7,6 +7,7 @@ import { handleUnifi } from './unifi.mjs';
 import { handlePlex } from './plex.mjs';
 import { handleCampus } from './campus.mjs';
 import { handleUnraid } from './unraid.mjs';
+import { handleNews } from './news.mjs';
 import { handlePlugins } from './plugins/index.mjs';
 import { handleAlerts, handleAlertHook } from './alerts.mjs';
 import { guardWrite } from './pin.mjs';
@@ -35,6 +36,7 @@ function looksLikeApiOrAsset(path) {
     path.startsWith('/plex/') ||
     path.startsWith('/campus/') ||
     path.startsWith('/unraid/') ||
+    path.startsWith('/news/') ||
     path.startsWith('/plugins/') ||
     path.startsWith('/alerts/') ||
     path.startsWith('/hook/') ||
@@ -89,11 +91,13 @@ const server = createServer((req, res) => {
                 ? handleCampus(req, res)
                 : path.startsWith('/unraid/')
                   ? handleUnraid(req, res)
-                  : path.startsWith('/plugins/')
-                    ? handlePlugins(req, res)
-                    : path.startsWith('/alerts/')
-                      ? handleAlerts(req, res)
-                      : serveStatic(req, res);
+                  : path.startsWith('/news/')
+                    ? handleNews(req, res)
+                    : path.startsWith('/plugins/')
+                      ? handlePlugins(req, res)
+                      : path.startsWith('/alerts/')
+                        ? handleAlerts(req, res)
+                        : serveStatic(req, res);
   })();
 
   Promise.resolve(handled).catch((err) => {

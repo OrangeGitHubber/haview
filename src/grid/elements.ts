@@ -177,6 +177,16 @@ export const elementDefs: Record<string, ElementDef> = {
     tiles: ['m', 'l', 'w', 'xl', 'full'],
     defaultTile: 'l',
   },
+  news: {
+    type: 'news',
+    title: 'News ticker',
+    load: () => import('../elements/NewsTicker'),
+    optionsLoader: () => import('../elements/NewsTickerOptionsEditor'),
+    defaultSize: { w: 24, h: 2 },
+    minSize: { w: 6, h: 1 },
+    tiles: ['m', 'w', 'bar', 'xl'],
+    defaultTile: 'bar',
+  },
   popup: {
     type: 'popup',
     title: 'Collection',

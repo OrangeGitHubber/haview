@@ -1,0 +1,225 @@
+/* News ticker: one line of headlines sliding sideways, the title as a label
+   on the left. The slide is a CSS transform only, so the kitchen Pi composites
+   it without repainting. */
+
+.card.card {
+  flex-direction: row;
+  align-items: center;
+  gap: calc(var(--card-pad, 12px) * 0.9);
+  min-height: 0;
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: 0;
+  /* text follows the strip's height (a tall bar gets big headlines), and the
+     tile's Text size setting on top */
+  container-type: size;
+  --ticker-fs: calc(clamp(var(--fs-sm), 22cqh, 2.6rem) * var(--card-scale, 1));
+}
+
+.label :global(.card-title) {
+  font-size: calc(clamp(var(--fs-sm), 19cqh, 2.2rem) * var(--card-scale, 1));
+}
+
+.label svg {
+  width: calc(clamp(var(--fs-sm), 19cqh, 2.2rem) * var(--card-scale, 1) * 1.1);
+  height: calc(clamp(var(--fs-sm), 19cqh, 2.2rem) * var(--card-scale, 1) * 1.1);
+}
+
+.label {
+  flex: 0 0 auto;
+  padding-right: calc(var(--card-pad, 12px) * 0.9);
+  border-right: 1px solid var(--border);
+  align-self: stretch;
+}
+
+:global(.hide-card-title) .label {
+  display: none;
+}
+
+.note {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: calc(var(--ticker-fs) * 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  /* fade the ends so headlines slide in and out softly */
+  mask-image: linear-gradient(90deg, transparent, #000 2.5%, #000 97.5%, transparent);
+}
+
+.track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation-name: tick;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.hoverPause:hover .track {
+  animation-play-state: paused !important;
+}
+
+@keyframes tick {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    animation: none;
+  }
+  .view {
+    overflow-x: auto;
+  }
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.item {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+  padding: 0.35em 1.4em 0.35em 0;
+  margin: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--ticker-fs);
+  white-space: nowrap;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* a dot between headlines, in the next one's category colour */
+.item::before {
+  content: '';
+  align-self: center;
+  width: 0.38em;
+  height: 0.38em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--nc, var(--accent));
+  opacity: 0.85;
+}
+
+.item:hover .headline,
+.item:focus-visible .headline {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.chip {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 0.12em 0.55em;
+  border-radius: 999px;
+  font-size: 0.72em;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--nc, var(--accent));
+  background: color-mix(in srgb, var(--nc, var(--accent)) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nc, var(--accent)) 38%, transparent);
+}
+
+.headline {
+  font-weight: 550;
+}
+
+.age {
+  color: var(--text-3);
+  font-size: 0.78em;
+}
+
+.up {
+  color: var(--green);
+}
+
+.down {
+  color: var(--red);
+}
+
+.severe .headline {
+  color: var(--red);
+  font-weight: 700;
+}
+
+/* ---------- details ---------- */
+
+.detail {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 22px 24px 24px;
+}
+
+.detailMeta {
+  margin: 0;
+  padding-right: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.detailTitle {
+  margin: 0;
+  font-size: var(--fs-xl);
+  line-height: 1.25;
+}
+
+.summary {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+}
+
+.linkRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.qr {
+  width: 132px;
+  height: 132px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+}
+
+.dim {
+  margin: 0 0 6px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.open {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: var(--fs-base);
+}
