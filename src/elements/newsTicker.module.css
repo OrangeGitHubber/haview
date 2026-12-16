@@ -143,6 +143,58 @@
   border: 1px solid color-mix(in srgb, var(--nc, var(--accent)) 38%, transparent);
 }
 
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+/* the logo leads the label; the chip hugs it a little closer on the left */
+.chip:has(> .logo) {
+  padding-left: 0.2em;
+}
+
+.chipLogo {
+  padding: 0.12em !important;
+  background: transparent;
+  border-color: transparent;
+}
+
+.logo {
+  flex: none;
+  width: 1.45em;
+  height: 1.45em;
+  border-radius: 0.32em;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nc, var(--accent)) 30%, transparent);
+}
+
+.chipLogo .logo {
+  width: 1.9em;
+  height: 1.9em;
+}
+
+.monogram {
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.95em;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  background: var(--nc, var(--accent));
+}
+
+.detailSrc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.detailSrc .logo {
+  font-size: 1.15rem;
+}
+
 .headline {
   font-weight: 550;
 }

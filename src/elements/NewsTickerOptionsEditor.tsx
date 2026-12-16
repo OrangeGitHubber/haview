@@ -553,6 +553,7 @@ export default function NewsTickerOptionsEditor({ pageId, element, onClose }: Ed
             value={o.label ?? 'source'}
             options={[
               { id: 'source', label: 'Source' },
+              { id: 'logo', label: 'Logo only' },
               { id: 'category', label: 'Category' },
               { id: 'both', label: 'Both' },
               { id: 'none', label: 'None' },
@@ -560,6 +561,14 @@ export default function NewsTickerOptionsEditor({ pageId, element, onClose }: Ed
             onPick={(v) => set({ label: v })}
           />
         </Field>
+        {(o.label ?? 'source') !== 'logo' && (o.label ?? 'source') !== 'category' && (o.label ?? 'source') !== 'none' && (
+          <CheckItem
+            checked={o.logos !== false}
+            onChange={(v) => set({ logos: v })}
+            label="Show each source's logo"
+            info="The site's own icon (ESPN's red E, BBC's blocks…), fetched once a week by the haview server. A site without one shows its first letter."
+          />
+        )}
         <CheckItem
           checked={o.showTime !== false}
           onChange={(v) => set({ showTime: v })}

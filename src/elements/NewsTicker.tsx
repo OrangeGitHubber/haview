@@ -36,12 +36,16 @@ export interface FeedItem {
   time: number | null;
   summary: string;
   from: string;
+  /** the publisher's site (Google News stories), for its logo */
+  site?: string;
   quote?: boolean;
   severity?: string;
 }
 
 export interface FeedResult {
   title?: string;
+  /** the feed's own site, for its logo */
+  site?: string;
   items: FeedItem[];
   error?: string;
   stale?: boolean;
@@ -52,6 +56,8 @@ export interface TickItem extends FeedItem {
   key: string;
   source: NewsSource;
   category: NewsCategory;
+  /** whose logo shows on the chip: an https origin, or '' for none */
+  logo: string;
 }
 
 /** last answer per server address, shared by every ticker and the settings dialog */
@@ -72,6 +78,7 @@ export async function loadFeed(path: string): Promise<FeedResult> {
     else
       res = {
         title: body.title,
+        site: typeof body.site === 'string' ? body.site : undefined,
         items: Array.isArray(body.items) ? body.items : [],
         error: body.error,
         stale: !!body.stale,
@@ -159,7 +166,13 @@ export function buildLine(o: NewsTickerOptions, now: number): TickItem[] {
         return !hide.some((w) => t.includes(w));
       })
       .slice(0, s.maxItems ? clampNum(s.maxItems, 1, 30, per) : per)
-      .map((i) => ({ ...i, key: `${s.id}:${i.id}`, source: s, category: cat }));
+      .map((i) => ({
+        ...i,
+        key: `${s.id}:${i.id}`,
+        source: s,
+        category: cat,
+        logo: logoSite(i, r, s),
+      }));
     if (items.length) lists.push(items);
   }
 
@@ -213,9 +226,59 @@ function Headline({ item }: { item: TickItem }) {
   );
 }
 
+function origin(u: string | undefined): string {
+  try {
+    const x = new URL(u ?? '');
+    return x.protocol === 'https:' || x.protocol === 'http:' ? x.origin : '';
+  } catch {
+    return '';
+  }
+}
+
+/** a story's publisher (Google News), else the feed's site, else where the story lives */
+function logoSite(i: FeedItem, r: FeedResult, s: NewsSource): string {
+  if (i.site) return origin(i.site);
+  if (s.kind === 'youtube') return 'https://www.youtube.com';
+  if (s.kind === 'github') return 'https://github.com';
+  if (s.kind === 'nws') return 'https://www.weather.gov';
+  if (s.kind === 'fx') return 'https://www.ecb.europa.eu';
+  const feed = origin(r.site);
+  const own = feed && !/news\.google\.com$/.test(new URL(feed).hostname) ? feed : '';
+  return own || origin(i.link) || origin(s.url);
+}
+
+/** sites whose logo didn't load: show the letter instead, and don't ask again */
+const noLogo = new Set<string>();
+
+/** the source's own logo, or its first letter on the category colour */
+export function SourceLogo({ site, name, class: cls }: { site: string; name: string; class?: string }) {
+  const [failed, setFailed] = useState(() => !site || noLogo.has(site));
+  useEffect(() => setFailed(!site || noLogo.has(site)), [site]);
+  if (failed)
+    return (
+      <span class={`${styles.logo} ${styles.monogram}${cls ? ` ${cls}` : ''}`} aria-hidden="true">
+        {(name.match(/[A-Za-z0-9]/)?.[0] ?? '•').toUpperCase()}
+      </span>
+    );
+  return (
+    <img
+      class={`${styles.logo}${cls ? ` ${cls}` : ''}`}
+      src={`/news/icon?site=${encodeURIComponent(site)}`}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        noLogo.add(site);
+        setFailed(true);
+      }}
+    />
+  );
+}
+
 function labelOf(item: TickItem, label: NonNullable<NewsTickerOptions['label']>): string {
   const src = item.from || item.source.name;
   if (label === 'category') return item.category.name;
+  if (label === 'logo') return '';
   if (label === 'both') return `${item.category.name} · ${src}`;
   return src;
 }
@@ -240,7 +303,14 @@ function Item({
       style={{ '--nc': item.category.color } as Record<string, string>}
       onClick={() => onOpen(item)}
     >
-      {label !== 'none' && <span class={styles.chip}>{labelOf(item, label)}</span>}
+      {label !== 'none' && (
+        <span class={`${styles.chip}${label === 'logo' ? ` ${styles.chipLogo}` : ''}`}>
+          {o.logos !== false && label !== 'category' && (
+            <SourceLogo site={item.logo} name={item.from || item.source.name} />
+          )}
+          {label !== 'logo' && labelOf(item, label)}
+        </span>
+      )}
       <Headline item={item} />
       {o.showTime !== false && !item.quote && item.time != null && (
         <span class={styles.age}>{ago(item.time, now)}</span>
@@ -434,7 +504,10 @@ function Details({ item, now, onClose }: { item: TickItem; now: number; onClose:
           >
             {item.category.name}
           </span>
-          <span>{src}</span>
+          <span class={styles.detailSrc}>
+            <SourceLogo site={item.logo} name={item.from || item.source.name} />
+            {src}
+          </span>
           {item.time != null && (
             <span>
               {fmtDateTime(new Date(item.time))} · {ago(item.time, now)} ago

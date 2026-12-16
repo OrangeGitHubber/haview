@@ -50,7 +50,7 @@ export interface NewsSource {
 }
 
 export type NewsOrder = 'mix' | 'category' | 'newest';
-export type NewsLabel = 'source' | 'category' | 'both' | 'none';
+export type NewsLabel = 'source' | 'logo' | 'category' | 'both' | 'none';
 
 export interface NewsTickerOptions {
   title?: string;
@@ -60,6 +60,8 @@ export interface NewsTickerOptions {
   pauseOnHover?: boolean;
   order?: NewsOrder;
   label?: NewsLabel;
+  /** the source's logo on the label (default true) */
+  logos?: boolean;
   showTime?: boolean;
   /** minutes between fetches */
   refreshMin?: number;

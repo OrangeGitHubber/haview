@@ -10,8 +10,13 @@
  *   GET /news/youtube?channel=<UC… id | @handle | channel URL>&ttl=  → a channel's new videos
  *   GET /news/nws?point=<lat,lon>&ttl=            → active US weather alerts (api.weather.gov);
  *                                                   no point = Home Assistant's home location
+ *   GET /news/icon?site=<https://host>            → the site's own logo (apple-touch-icon,
+ *                                                   largest <link rel=icon>, else /favicon.ico),
+ *                                                   kept 7 days; 404 when it has none
  *
- * Every answer is { title?, items: [{ id, title, link, time, summary, from }] },
+ * Every answer is { title?, site?, items: [{ id, title, link, time, summary, from, site? }] },
+ * where site is the publisher's address (feed's own site; Google News: the
+ * story's publisher) for its logo,
  * cached per request for ttl minutes (5–180), and the last good answer is kept
  * when a site is down ({ stale: true, error }).
  *
@@ -270,6 +275,16 @@ function timeOf(block) {
   return Number.isFinite(t) ? t : null;
 }
 
+/** "https://www.espn.com/x/y" → "https://www.espn.com"; '' when not http(s) */
+function originOf(l) {
+  try {
+    const u = new URL(l);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin : '';
+  } catch {
+    return '';
+  }
+}
+
 function safeLink(l) {
   try {
     const u = new URL(l);
@@ -287,6 +302,9 @@ export function parseFeed(xml) {
   const items = raw.slice(0, 200).map((b, i) => {
     let t = plain(field(b, ['title']));
     const from = plain(field(b, ['source']));
+    // Google News names the publisher: <source url="https://www.reuters.com">
+    const srcTag = b.match(/<source\b[^>]*>/i)?.[0];
+    const site = originOf(srcTag ? attr(srcTag, 'url') : '');
     // Google News: "Headline - Publisher"
     if (from && t.endsWith(` - ${from}`)) t = t.slice(0, -(from.length + 3)).trim();
     const link = safeLink(linkOf(b));
@@ -294,9 +312,9 @@ export function parseFeed(xml) {
     if (summary === t || (from && summary.startsWith(t))) summary = '';
     if (summary.length > 400) summary = summary.slice(0, 397).replace(/\s+\S*$/, '') + '…';
     const id = plain(field(b, ['guid', 'id'])) || link || `${i}:${t}`;
-    return { id, title: t, link, time: timeOf(b), summary, from };
+    return { id, title: t, link, time: timeOf(b), summary, from, ...(site ? { site } : {}) };
   });
-  return { title, items: items.filter((i) => i.title) };
+  return { title, site: originOf(linkOf(head)), items: items.filter((i) => i.title) };
 }
 
 function textOf(r) {
@@ -320,7 +338,7 @@ async function loadFeed(url) {
   if (!/<(rss|feed|rdf:RDF|channel)\b/i.test(text.slice(0, 5000)))
     throw new Error('That address is a web page, not a feed');
   const f = parseFeed(text);
-  return { title: f.title, items: newestFirst(f.items).slice(0, MAX_ITEMS) };
+  return { title: f.title, site: f.site, items: newestFirst(f.items).slice(0, MAX_ITEMS) };
 }
 
 function newestFirst(items) {
@@ -485,6 +503,122 @@ async function loadNws(point) {
 const cache = new Map(); // key → { at, ttl, data, error }
 const inflight = new Map();
 
+/* ---------- site logos ---------- */
+
+const ICON_MAX = 512 * 1024;
+const ICON_TTL = 7 * 24 * 3600e3;
+const ICON_FAIL_TTL = 6 * 3600e3;
+const icons = new Map(); // origin → { at, type, body } | { at, none: true }
+const iconsInflight = new Map();
+
+/** what the bytes are, whatever the site says: png, jpeg, gif, webp, ico, svg */
+function imageType(buf, said) {
+  const b = buf.subarray(0, 16);
+  if (b[0] === 0x89 && b[1] === 0x50) return 'image/png';
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+  if (b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif';
+  if (b.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP')
+    return 'image/webp';
+  if (b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0) return 'image/x-icon';
+  const head = buf.subarray(0, 600).toString('utf8').trimStart().toLowerCase();
+  if (/svg/.test(said) || head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg')))
+    return 'image/svg+xml';
+  return '';
+}
+
+/** the icons a home page names, biggest first (apple-touch-icon counts as 180) */
+function iconLinks(html, base) {
+  const out = [];
+  for (const m of html.slice(0, 300_000).matchAll(/<link\b[^>]*>/gi)) {
+    const tag = m[0];
+    const rel = attr(tag, 'rel').toLowerCase();
+    if (!/\b(icon|apple-touch-icon(-precomposed)?)\b/.test(rel) || /mask-icon/.test(rel)) continue;
+    const href = attr(tag, 'href');
+    if (!href) continue;
+    let url;
+    try {
+      url = new URL(href, base).href;
+    } catch {
+      continue;
+    }
+    const sizes = attr(tag, 'sizes').toLowerCase();
+    const n = sizes === 'any' ? 256 : Math.max(0, ...[...sizes.matchAll(/(\d+)x\d+/g)].map((x) => +x[1]));
+    const svg = /svg/.test(attr(tag, 'type')) || /\.svg(\?|$)/i.test(url);
+    const size = n || (rel.includes('apple') ? 180 : svg ? 256 : 32);
+    out.push({ url, size });
+  }
+  return out.sort((a, b) => b.size - a.size);
+}
+
+async function fetchIcon(url) {
+  const r = await fetchPublic(url, 'image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5');
+  if (r.body.length > ICON_MAX || r.body.length < 40) return null;
+  const type = imageType(r.body, r.type);
+  return type ? { type, body: r.body } : null;
+}
+
+async function loadIcon(origin) {
+  const tries = [];
+  try {
+    const r = await fetchPublic(origin + '/', 'text/html');
+    tries.push(...iconLinks(textOf(r), origin + '/').map((x) => x.url));
+  } catch {
+    /* home page refuses readers: try the usual places */
+  }
+  tries.push(`${origin}/apple-touch-icon.png`, `${origin}/favicon.ico`);
+  for (const url of [...new Set(tries)].slice(0, 6)) {
+    try {
+      const got = await fetchIcon(url);
+      if (got) return got;
+    } catch {
+      /* next one */
+    }
+  }
+  return null;
+}
+
+async function handleIcon(res, q) {
+  let origin;
+  try {
+    origin = checkUrl(String(q.get('site') || '')).origin;
+  } catch (e) {
+    return json(res, 400, { error: e.message });
+  }
+  let hit = icons.get(origin);
+  const fresh = hit && Date.now() - hit.at < (hit.none ? ICON_FAIL_TTL : ICON_TTL);
+  if (!fresh) {
+    if (!iconsInflight.has(origin))
+      iconsInflight.set(
+        origin,
+        loadIcon(origin)
+          .catch(() => null)
+          .then((got) => {
+            // keep an old logo when the site is down for a while
+            const e = got ? { at: Date.now(), ...got } : hit?.body ? { ...hit, at: Date.now() - ICON_TTL + ICON_FAIL_TTL } : { at: Date.now(), none: true };
+            icons.delete(origin);
+            icons.set(origin, e);
+            while (icons.size > MAX_CACHE) icons.delete(icons.keys().next().value);
+            return e;
+          })
+          .finally(() => iconsInflight.delete(origin)),
+      );
+    hit = await iconsInflight.get(origin);
+  }
+  if (!hit?.body) {
+    res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'public, max-age=21600' });
+    return res.end('no logo');
+  }
+  res.writeHead(200, {
+    'Content-Type': hit.type,
+    'Content-Length': hit.body.length,
+    'Cache-Control': 'public, max-age=86400',
+    // someone else's file served from here: never let it run anything
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(hit.body);
+}
+
 function ttlOf(q) {
   const n = Number(q.get('ttl'));
   return (Number.isFinite(n) ? Math.min(Math.max(n, 5), 180) : 15) * 60e3;
@@ -534,6 +668,7 @@ export async function handleNews(req, res) {
   if (req.method !== 'GET') return json(res, 405, { error: 'GET only' });
   const u = new URL(req.url, 'http://x');
   const q = u.searchParams;
+  if (u.pathname === '/news/icon') return handleIcon(res, q);
   const ttl = ttlOf(q);
   let key;
   let load;
