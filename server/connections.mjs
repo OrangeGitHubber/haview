@@ -15,8 +15,11 @@
  *    address can't be used to collect a saved password: they must be typed again.
  *  - Settings in the container (env vars, *_FILE) win. Such a connection is
  *    shown as "set by the container" and can't be changed here.
- *  - Changing anything needs the PIN (guardWrite in server.mjs) and an admin
- *    login (HAVIEW_ADMIN_EMAILS, or TRAFFIC_BLOCK_EMAILS from before).
+ *  - Changing anything needs an admin login (HAVIEW_ADMIN_EMAILS, or
+ *    TRAFFIC_BLOCK_EMAILS from before; nobody when neither is set), the PIN
+ *    (guardWrite in server.mjs) and a Google sign-in of that login from the
+ *    last 10 minutes (auth.mjs reauthUntil). Only Home Assistant's very first
+ *    setup is exempt.
  *
  * Stored in /data/connections/<kind>.json (mode 600), one file per kind,
  * written atomically. The older files (connection.json, plugins/envview.json)
@@ -559,11 +562,15 @@ function adminEmails() {
     .filter(Boolean);
 }
 
-/** with no admin list, every signed-in login is an admin (the PIN still applies) */
+/** only the logins on the admin list; with no list, nobody */
 export function isAdmin(email) {
-  const list = adminEmails();
-  return !!email && (list.length === 0 || list.includes(String(email).toLowerCase()));
+  return !!email && adminEmails().includes(String(email).toLowerCase());
 }
+
+const NOT_ADMIN = () =>
+  adminEmails().length
+    ? 'Only the logins in HAVIEW_ADMIN_EMAILS may change connections.'
+    : 'Nobody may change connections yet: set HAVIEW_ADMIN_EMAILS on the container to your Google login.';
 
 /* ---------- what the page sees ---------- */
 
@@ -593,9 +600,12 @@ function publicView(kind, c) {
   };
 }
 
-function overview(email) {
+function overview(email, freshUntil) {
   return {
     canChange: isAdmin(email),
+    /** until when this screen's fresh Google sign-in lasts (0 = sign in again first) */
+    freshUntil,
+    adminListSet: adminEmails().length > 0,
     kinds: Object.entries(KINDS).map(([kind, def]) => ({
       kind,
       name: def.name,
@@ -652,6 +662,8 @@ async function runTest(kind, cfg) {
 }
 
 /** first-time setup: Home Assistant may be saved before anyone can unlock */
+export { NOT_ADMIN };
+
 export function isFirstSetup(path) {
   return path.startsWith('/config/connections/ha/') && connectionsOf('ha').length === 0;
 }
@@ -663,13 +675,16 @@ function sameOrigin(req) {
   return req.headers['x-haview'] === '1';
 }
 
-/** email: the signed-in login (from auth.mjs, passed in to keep imports one-way) */
-export async function handleConnections(req, res, path, email) {
+/**
+ * email: the signed-in login; freshUntil: until when its fresh Google sign-in
+ * lasts (both from auth.mjs, passed in to keep imports one-way)
+ */
+export async function handleConnections(req, res, path, email, freshUntil = 0) {
   await loadConnections();
 
   if (path === '/config/connections') {
     if (req.method !== 'GET') return json(res, 405, { ok: false, error: 'GET only' });
-    return json(res, 200, overview(email));
+    return json(res, 200, overview(email, freshUntil));
   }
 
   const m = path.match(/^\/config\/connections\/([a-z]+)\/([a-z0-9-]{1,40})(\/test)?$/);
@@ -682,10 +697,12 @@ export async function handleConnections(req, res, path, email) {
 
   if (!sameOrigin(req)) return json(res, 403, { ok: false, error: 'Cross-site request refused.' });
   const first = isFirstSetup(path);
-  if (!first && !isAdmin(email))
-    return json(res, 403, {
+  if (!first && !isAdmin(email)) return json(res, 403, { ok: false, error: NOT_ADMIN() });
+  if (!first && !(freshUntil > Date.now()))
+    return json(res, 401, {
       ok: false,
-      error: 'Only the logins in HAVIEW_ADMIN_EMAILS may change connections.',
+      reauth: true,
+      error: 'Sign in with Google again to change connections.',
     });
   if (id === 'env')
     return json(res, 409, {

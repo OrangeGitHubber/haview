@@ -34,8 +34,8 @@ services:
       - PUBLIC_URL=https://oranjehuis.example.com
       # optional: auto-generated and persisted to /data on first boot if unset
       # - SESSION_SECRET=
-      # optional: who may change connections (Settings → Connections); defaults
-      # to TRAFFIC_BLOCK_EMAILS, or every signed-in login when neither is set
+      # who may change connections (Settings → Connections), after a fresh
+      # Google sign-in; defaults to TRAFFIC_BLOCK_EMAILS, nobody when neither is set
       # - HAVIEW_ADMIN_EMAILS=you@example.com
       # optional, and better entered in Settings → Connections: the container
       # variables below still work and then win (docs/connections.md).

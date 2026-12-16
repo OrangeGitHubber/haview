@@ -9,8 +9,8 @@ import {
 } from './config-store.mjs';
 import { handleMedia } from './media.mjs';
 import { handlePin } from './pin.mjs';
-import { handleConnections, saveConnection, isAdmin, connectionsOf } from './connections.mjs';
-import { getSession } from './auth.mjs';
+import { handleConnections, saveConnection, isAdmin, connectionsOf, NOT_ADMIN } from './connections.mjs';
+import { getSession, reauthUntil } from './auth.mjs';
 
 function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -47,7 +47,7 @@ export async function handleConfig(req, res) {
   }
 
   if (url === '/config/connections' || url.startsWith('/config/connections/')) {
-    await handleConnections(req, res, url, (await getSession(req))?.email);
+    await handleConnections(req, res, url, (await getSession(req))?.email, await reauthUntil(req));
     return;
   }
 
@@ -70,10 +70,11 @@ export async function handleConfig(req, res) {
       const first = connectionsOf('ha').length === 0;
       const email = (await getSession(req))?.email;
       if (!first && !isAdmin(email)) {
-        json(res, 403, {
-          ok: false,
-          error: 'Only the logins in HAVIEW_ADMIN_EMAILS may change connections.',
-        });
+        json(res, 403, { ok: false, error: NOT_ADMIN() });
+        return;
+      }
+      if (!first && !((await reauthUntil(req)) > Date.now())) {
+        json(res, 401, { ok: false, reauth: true, error: 'Sign in with Google again to change the connection.' });
         return;
       }
       const [code, out] = await saveConnection(

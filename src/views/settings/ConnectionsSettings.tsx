@@ -43,6 +43,9 @@ interface Kind {
 
 interface Overview {
   canChange: boolean;
+  /** until when this screen's fresh Google sign-in lasts; 0 = none */
+  freshUntil: number;
+  adminListSet: boolean;
   kinds: Kind[];
 }
 
@@ -54,6 +57,8 @@ interface Feature {
 
 interface Result {
   ok: boolean;
+  /** the fresh Google sign-in ran out */
+  reauth?: boolean;
   error?: string;
   summary?: string;
   features?: Feature[];
@@ -78,6 +83,15 @@ const clock = (ms: number) =>
 
 type SubheadFC = FunctionComponent<{ title: string; info?: ComponentChildren }>;
 
+/** where Settings opens after the Google round trip (see SettingsView) */
+export const RETURN_KEY = 'haview.settingsReturn';
+
+/** off to Google to confirm it's you; back to Settings → Connections after */
+function reauth() {
+  sessionStorage.setItem(RETURN_KEY, 'connections');
+  location.href = '/auth/google?reauth=1';
+}
+
 /**
  * Settings → Connections: every outside service haview talks to, for every
  * screen at once. Home Assistant is required; the rest are optional. Saved
@@ -101,26 +115,58 @@ export function ConnectionsSettings({ Subhead }: { Subhead: SubheadFC }) {
     void reload();
   }, []);
 
+  // the fresh sign-in runs out while the page is open
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 15000);
+    return () => clearInterval(t);
+  }, []);
+
   if (failed) return <p class={styles.msgErr}>Can't reach haview.</p>;
   if (!ov) return <p class={styles.dim}>Loading…</p>;
+  const fresh = ov.freshUntil > Date.now();
+  const editable = ov.canChange && fresh;
 
   return (
     <>
       <p class={styles.dim}>
-        Only Home Assistant is required. haview checks each connection before it saves it,
-        keeps passwords and keys on its server, and never shows them again.
+        Only Home Assistant is required. haview checks each connection before it saves it, keeps
+        passwords and keys on its server, and never shows them again.
       </p>
       {!ov.canChange && (
         <p class={c.note}>
-          You can look here, but only the logins in <code>HAVIEW_ADMIN_EMAILS</code> may change
-          connections.
+          {ov.adminListSet ? (
+            <>
+              You can look here, but only the logins in <code>HAVIEW_ADMIN_EMAILS</code> may change
+              connections.
+            </>
+          ) : (
+            <>
+              Nobody may change connections yet. Set <code>HAVIEW_ADMIN_EMAILS</code> on the
+              container to your Google login.
+            </>
+          )}
         </p>
+      )}
+      {ov.canChange && !fresh && (
+        <div class={c.note}>
+          <p class={c.noteText}>
+            To change connections, confirm it's you: sign in with Google again. It counts for 10
+            minutes, on this screen only.
+          </p>
+          <button type="button" class={styles.primaryBtn} onClick={reauth}>
+            Sign in with Google again
+          </button>
+        </div>
+      )}
+      {editable && (
+        <p class={c.noteOk}>You can change connections until {clock(ov.freshUntil)}.</p>
       )}
       {ov.kinds.map((k) => (
         <KindSection
           key={k.kind}
           k={k}
-          canChange={ov.canChange}
+          canChange={editable}
           Subhead={Subhead}
           onChanged={reload}
         />
@@ -405,6 +451,7 @@ function ConnForm({
       });
       const a = (await r.json()) as Result;
       setResult(a);
+      if (a.reauth) await onDone(false);
       if (a.ok) {
         if (k.kind === 'envview') forgetBoard();
         if (k.kind === 'ha') serverConfig.value = await fetchServerConfig();

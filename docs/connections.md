@@ -34,8 +34,16 @@ or why it doesn't.
   one. haview also doesn't follow redirects: a secret only goes to the address you entered.
 - **Plain `http://` only inside the home.** A private address (192.168.x.x, 10.x, `.home`, a
   container name) may use `http://`; any other needs `https://`.
-- **Who may change connections:** the logins in `HAVIEW_ADMIN_EMAILS` (or, when that isn't set,
-  `TRAFFIC_BLOCK_EMAILS`), and only after the PIN. With neither list, every signed-in login may.
+- **Who may change connections:** only the logins in `HAVIEW_ADMIN_EMAILS` (or, when that isn't
+  set, `TRAFFIC_BLOCK_EMAILS`). With neither list, nobody may (only Home Assistant's very first
+  setup works without it).
+- **Confirm it's you, every time.** Changing, testing or removing a connection also needs the PIN
+  and a fresh Google sign-in: **Sign in with Google again** at the top of the tab. Google asks for
+  the password again, and the sign-in counts for 10 minutes, on that screen only. haview checks
+  Google's own sign-in time (`auth_time`), so a remembered Google session doesn't count.
+- **Shared screens:** sign wall screens and kiosks in with a Google account of their own that is
+  in `ALLOWED_GOOGLE_EMAILS` but not in `HAVIEW_ADMIN_EMAILS`. They can show everything and can
+  never change connections, even with the PIN.
 - **Infinite Campus can't be locked by haview.** After a refused login, haview never tries that
   login again for an hour, and after two refused logins in an hour (widget and Test together) it
   tries nothing until the hour is over.
