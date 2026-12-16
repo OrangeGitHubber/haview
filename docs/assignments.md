@@ -4,7 +4,11 @@ One column per student: **missing** work first (red, with its due date), then wh
 
 ## Setup (optional)
 
-On the haview container (Unraid → Docker → haview → Edit):
+Open **Settings → Connections → Infinite Campus**, fill it in and press **Check and save**
+([Connections](connections.md)). The page explains each field.
+
+Or, as before, on the haview container (Unraid → Docker → haview → Edit); container
+variables win over Settings:
 
 | Variable | Example | Notes |
 |---|---|---|

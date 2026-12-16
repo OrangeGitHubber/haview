@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { SettingsKit } from '../types';
 import { envviewOptions, setEnvviewOptions, type EnvViewOptions } from './options';
-import { forgetBoard } from './board';
-import { pinFetch } from '../../lib/pin';
+import { listEnvViews, type EnvViewConn } from './board';
+import { settings, setPluginConnPage, pluginPageId } from '../../lib/settings';
+import { openSettings } from '../../views/settings/openSettings';
 import styles from '../../views/settings/settings.module.css';
 
-/** Settings → Plugins → EnvView: the connection (shared by every screen, kept
-    on the haview server) and how the page behaves in this profile. */
+/** Settings → Plugins → EnvView: which EnvViews get a page in this profile,
+    and how those pages behave. The EnvViews themselves (address and key) are
+    in Settings → Connections, shared by every screen. */
 export default function EnvViewSettings({ Row, Toggle }: SettingsKit) {
   const o = envviewOptions();
   const choice = <K extends keyof EnvViewOptions>(
@@ -29,9 +31,9 @@ export default function EnvViewSettings({ Row, Toggle }: SettingsKit) {
 
   return (
     <>
-      <h2 class={styles.subhead}>EnvView connection (all screens)</h2>
-      <Connection />
-      <h2 class={styles.subhead}>EnvView page (this profile)</h2>
+      <h2 class={styles.subhead}>EnvView pages (this profile)</h2>
+      <Pages Row={Row} Toggle={Toggle} />
+      <h2 class={styles.subhead}>How the pages behave (this profile)</h2>
       <Row
         label="Tapping a service"
         hint="Open it also adds a link to EnvView itself. A full-screen browser (wall screen) always shows details, because a site opened there can't be closed"
@@ -72,111 +74,63 @@ export default function EnvViewSettings({ Row, Toggle }: SettingsKit) {
   );
 }
 
-const ENDPOINT = '/plugins/envview/connection';
-
-function Connection() {
-  /** the saved address; null = not connected, undefined = not known yet */
-  const [saved, setSaved] = useState<string | null | undefined>(undefined);
-  const [url, setUrl] = useState('');
-  const [key, setKey] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
+/** one page per EnvView: the first is the plugin's own page, the others are
+    turned on here */
+function Pages({ Row, Toggle }: SettingsKit) {
+  const [list, setList] = useState<EnvViewConn[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    fetch(ENDPOINT, { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((c: { url: string | null }) => {
-        setSaved(c.url);
-        setUrl(c.url ?? '');
-      })
-      .catch(() => setMsg({ ok: false, text: "Can't reach haview." }));
+    listEnvViews()
+      .then(setList)
+      .catch(() => setFailed(true));
   }, []);
 
-  const save = async () => {
-    setBusy(true);
-    setMsg(null);
-    try {
-      const r = await pinFetch(ENDPOINT, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, key }),
-      });
-      const a = await r.json();
-      if (a.ok) {
-        setSaved(a.url);
-        setUrl(a.url);
-        setKey('');
-        forgetBoard();
-        setMsg({ ok: true, text: `Connected to ${a.title}: ${a.count} items.` });
-      } else setMsg({ ok: false, text: a.error ?? 'That did not work.' });
-    } catch {
-      setMsg({ ok: false, text: "Can't reach haview." });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const disconnect = async () => {
-    if (!confirm('Disconnect EnvView? The EnvView page stops working on every screen.')) return;
-    const r = await pinFetch(ENDPOINT, { method: 'DELETE' }).catch(() => null);
-    if (!r?.ok) {
-      setMsg({ ok: false, text: 'Could not disconnect.' });
-      return;
-    }
-    setSaved(null);
-    setUrl('');
-    forgetBoard();
-    setMsg({ ok: true, text: 'Disconnected.' });
-  };
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
+  if (failed) return <p class={styles.msgErr}>Can't reach haview.</p>;
+  if (!list) return <p class={styles.dim}>Loading…</p>;
+  if (list.length === 0)
+    return (
       <p class={styles.dim}>
-        In EnvView 1.5.21 or newer, sign in as admin, open Settings → Other apps → Access keys and
-        create a key. It can only read the board. haview keeps it on its server and never shows it
-        again.
-      </p>
-      <label class={styles.stackField}>
-        EnvView address
-        <input
-          type="text"
-          inputMode="url"
-          autocomplete="off"
-          placeholder="http://192.168.1.10:7577"
-          value={url}
-          onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
-        />
-      </label>
-      <label class={styles.stackField}>
-        Access key
-        <input
-          type="password"
-          autocomplete="off"
-          placeholder={saved ? 'Saved. Leave empty to keep it' : 'evk_…'}
-          value={key}
-          onInput={(e) => setKey((e.target as HTMLInputElement).value)}
-        />
-      </label>
-      <div class={styles.buttonRow} style={{ padding: '6px 0 10px' }}>
-        <button type="submit" class={styles.primaryBtn} disabled={busy || saved === undefined}>
-          {busy ? 'Checking…' : saved ? 'Check and save' : 'Connect'}
+        No EnvView is connected yet.{' '}
+        <button type="button" class={styles.linkBtn} onClick={() => openSettings('connections')}>
+          Add one in Connections
         </button>
-        {saved && (
-          <button type="button" class={styles.fileBtn} onClick={() => void disconnect()}>
-            Disconnect
-          </button>
-        )}
-      </div>
-      {msg && (
-        <p class={msg.ok ? styles.msgOk : styles.msgErr} role="status">
-          {msg.text}
-        </p>
-      )}
-    </form>
+      </p>
+    );
+
+  const pages = settings.value.pages;
+  return (
+    <>
+      {list.map((c, i) => {
+        const first = i === 0;
+        const id = first ? pluginPageId('envview') : pluginPageId('envview', c.id);
+        return (
+          <Row
+            key={c.id}
+            label={c.name}
+            note={c.url}
+            hint={
+              first
+                ? 'The first EnvView in Connections always has a page while the plugin is on'
+                : undefined
+            }
+          >
+            <Toggle
+              label={`Page for ${c.name}`}
+              checked={first || pages.some((p) => p.id === id)}
+              onChange={(v) => {
+                if (!first) setPluginConnPage('envview', c.id, v, c.name, 'services');
+              }}
+            />
+          </Row>
+        );
+      })}
+      <p class={styles.dim}>
+        Add or change EnvViews in{' '}
+        <button type="button" class={styles.linkBtn} onClick={() => openSettings('connections')}>
+          Settings → Connections
+        </button>
+        .
+      </p>
+    </>
   );
 }

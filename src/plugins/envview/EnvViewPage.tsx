@@ -3,7 +3,7 @@ import { encode } from 'uqr';
 import { settings } from '../../lib/settings';
 import { fmtTime } from '../../lib/datetime';
 import { useEntitiesByDomain } from '../../lib/ha/entities';
-import { navigate } from '../../lib/router';
+import { openSettings } from '../../views/settings/openSettings';
 import { useLongPress } from '../../lib/useLongPress';
 import { EmptyState } from '../../components/EmptyState';
 import { Modal } from '../../components/Modal';
@@ -42,7 +42,9 @@ import styles from './envview.module.css';
     tiles with their uptime, version and last 24 hours. The layout flows to fit
     the screen; the order is the one in EnvView, where everything is edited. */
 export default function EnvViewPage({ pageId }: { pageId: string }) {
-  const s = useBoard();
+  // a second EnvView has a page of its own; its id names the connection
+  const conn = settings.value.pages.find((p) => p.id === pageId)?.pluginConn;
+  const s = useBoard(conn);
   const [detail, setDetail] = useState<string | null>(null);
   const [network, setNetwork] = useState<Network | null>(null);
   const o = envviewOptions();
@@ -57,8 +59,14 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
     );
   if (s.state === 'setup')
     return (
-      <EmptyState message="EnvView isn't connected yet. Enter its address and access key in Settings → Plugins.">
-        <button onClick={() => navigate('settings')}>Open settings</button>
+      <EmptyState
+        message={
+          conn
+            ? 'This EnvView was removed from Settings → Connections. Add it again there, or hide this page in Settings → Plugins.'
+            : "EnvView isn't connected yet. Add it in Settings → Connections."
+        }
+      >
+        <button onClick={() => openSettings('connections')}>Open Connections</button>
       </EmptyState>
     );
   if (s.state === 'error') return <EmptyState message={s.error} />;
@@ -145,7 +153,7 @@ export default function EnvViewPage({ pageId }: { pageId: string }) {
           onClose={() => setDetail(null)}
         />
       )}
-      {network && <NetworkDetails network={network} onClose={() => setNetwork(null)} />}
+      {network && <NetworkDetails conn={conn} network={network} onClose={() => setNetwork(null)} />}
     </div>
   );
 }
@@ -368,8 +376,16 @@ function DeviceIcon({ device: d }: { device: Device }) {
 }
 
 /** who is on one of the router's networks right now */
-function NetworkDetails({ network, onClose }: { network: Network; onClose: () => void }) {
-  const { devices, failed } = useDevices(network.id);
+function NetworkDetails({
+  network,
+  conn,
+  onClose,
+}: {
+  network: Network;
+  conn?: string;
+  onClose: () => void;
+}) {
+  const { devices, failed } = useDevices(network.id, conn);
   const [sort, setSort] = useState<'name' | 'ip'>('name');
   // an EnvView older than 1.5.25 doesn't send addresses
   const withIp = devices?.some((d) => d.ip);

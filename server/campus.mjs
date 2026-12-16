@@ -8,94 +8,124 @@
  * web page does (verify.jsp with the parent username/password) and reads the
  * same JSON the page uses (/campus/api/portal/students,
  * /campus/api/portal/assignment/listView and /campus/resources/portal/grades).
- * Optional container variables:
- *
- *   CAMPUS_URL          https://campus.example.org
- *   CAMPUS_DISTRICT     mydistrict   (the appName in the login page address: …/parents/mydistrict.jsp)
- *   CAMPUS_USERNAME     the parent username
- *   CAMPUS_PASSWORD     (or CAMPUS_PASSWORD_FILE)
+ * The login is a connection in Settings → Connections (connections.mjs), or
+ * the container variables CAMPUS_URL, CAMPUS_DISTRICT (the appName in the
+ * login page address: …/parents/mydistrict.jsp), CAMPUS_USERNAME and
+ * CAMPUS_PASSWORD[_FILE], which win.
  *
  * The password never leaves the server. Results are cached 15 minutes for all
- * screens together. A refused login stops all attempts for an hour so a wrong
- * password can't lock the parent account.
+ * screens together. A refused login is never tried again for an hour, and after
+ * two refused logins in an hour (widget and Test button together) nothing is
+ * tried, so a wrong password can't lock the parent account.
  */
-import { readFileSync } from 'node:fs';
+import {
+  registerTest,
+  onConnectionChange,
+  getConnectionConfig,
+  isComplete,
+  reportStatus,
+} from './connections.mjs';
 
 const env = process.env;
-const BASE = (env.CAMPUS_URL || '').trim().replace(/\/+$/, '').replace(/\/campus$/, '');
-const DISTRICT = (env.CAMPUS_DISTRICT || '').trim();
-const USERNAME = (env.CAMPUS_USERNAME || '').trim();
 
-function password() {
-  const direct = env.CAMPUS_PASSWORD;
-  if (direct && direct.trim()) return direct.trim();
-  if (!env.CAMPUS_PASSWORD_FILE) return '';
-  try {
-    return readFileSync(env.CAMPUS_PASSWORD_FILE, 'utf8').trim();
-  } catch {
-    return '';
-  }
-}
-
-if (BASE || USERNAME || env.CAMPUS_PASSWORD || env.CAMPUS_PASSWORD_FILE) {
-  if (!BASE || !DISTRICT || !USERNAME || !password()) {
-    console.warn(
-      'campus: assignments widget is half set up; it needs CAMPUS_URL, CAMPUS_DISTRICT, CAMPUS_USERNAME and CAMPUS_PASSWORD[_FILE].',
-    );
-  }
+/** the connection (Settings → Connections or CAMPUS_* in the container), cleaned up */
+function conf() {
+  const c = getConnectionConfig('campus');
+  if (!isComplete('campus', c)) return null;
+  return {
+    base: String(c.url)
+      .trim()
+      .replace(/\/+$/, '')
+      .replace(/\/campus$/, ''),
+    district: String(c.district).trim(),
+    username: String(c.username).trim(),
+    password: String(c.password),
+  };
 }
 
 export function isCampusConfigured() {
-  return !!(BASE && DISTRICT && USERNAME && password());
+  return !!conf();
 }
 
 /* ---------- session (cookie jar) ---------- */
 
 const UA = 'haview (home dashboard)';
-const cookies = new Map();
-let loggedIn = false;
-/** after a refused login, no attempts until this time (ms) */
+/** the widget's session; a test from Settings uses a jar of its own */
+const main = { cookies: new Map(), loggedIn: false };
+/** after a refused login, no attempts with that login until this time (ms) */
 let lockedUntil = 0;
 let lockReason = '';
+/** the username + password that was refused: never tried again */
+let refusedLogin = '';
+/** refused logins in the last hour, from the widget and from tests together */
+let refusals = [];
 const LOCK_MS = 60 * 60 * 1000;
+const MAX_REFUSALS = 2;
 
-function keepCookies(r) {
+const loginKey = (c) => `${c.base}\n${c.username}\n${c.password}`;
+
+function keepCookies(jar, r) {
   const list = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : [];
   for (const c of list) {
     const [pair] = c.split(';');
     const i = pair.indexOf('=');
-    if (i > 0) cookies.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
+    if (i > 0) jar.cookies.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
   }
 }
 
-function cookieHeader() {
-  return [...cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+function cookieHeader(jar) {
+  return [...jar.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
 }
 
-async function login() {
-  if (Date.now() < lockedUntil) throw new Error(lockReason);
-  cookies.clear();
-  loggedIn = false;
+function until(t) {
+  return new Date(t).toLocaleTimeString('en-US', {
+    timeZone: env.TZ || 'America/New_York',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+/** may this login be tried now? throws the reason when not */
+function mayTry(c) {
+  const now = Date.now();
+  refusals = refusals.filter((t) => now - t < LOCK_MS);
+  if (now < lockedUntil && refusedLogin === loginKey(c)) throw new Error(lockReason);
+  if (refusals.length >= MAX_REFUSALS)
+    throw new Error(
+      `Infinite Campus refused ${refusals.length} logins in the last hour. haview waits until ${until(refusals[0] + LOCK_MS)} before trying again, so the account can't lock.`,
+    );
+}
+
+async function login(c, jar) {
+  mayTry(c);
+  jar.cookies.clear();
+  jar.loggedIn = false;
   const body = new URLSearchParams({
-    username: USERNAME,
-    password: password(),
-    appName: DISTRICT,
-    portalUrl: `portal/parents/${DISTRICT}.jsp`,
+    username: c.username,
+    password: c.password,
+    appName: c.district,
+    portalUrl: `portal/parents/${c.district}.jsp`,
     url: 'nav-wrapper',
     lang: 'en',
     portalLoginPage: 'parents',
   });
-  const r = await fetch(`${BASE}/campus/verify.jsp?nonBrowser=true`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
-    body,
-    redirect: 'manual',
-    signal: AbortSignal.timeout(20000),
-  });
-  keepCookies(r);
+  let r;
+  try {
+    r = await fetch(`${c.base}/campus/verify.jsp?nonBrowser=true`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': UA,
+      },
+      body,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw new Error(`Can't reach Infinite Campus at ${c.base}.`);
+  }
+  keepCookies(jar, r);
   const text = await r.text().catch(() => '');
-  // a refused login answers with the login page again (its password-error box
-  // filled in) or an AUTHENTICATION failure; never retry those for an hour
   // a clearly refused login: the page comes back with its password-error box
   // filled in, or an AUTHENTICATION answer that isn't success. Anything else
   // is judged by whether the API accepts the session (see api()).
@@ -104,43 +134,87 @@ async function login() {
     /<AUTHENTICATION>\s*(?!success)[a-z]/i.test(text);
   if (refused || r.status >= 400) {
     lock(
+      c,
+      jar,
       r.status >= 400
         ? `Infinite Campus login failed (HTTP ${r.status})`
         : 'Infinite Campus refused the username or password',
     );
   }
-  loggedIn = true;
+  jar.loggedIn = true;
 }
 
-/** stop all login attempts for an hour so a bad password can't lock the account */
-function lock(why) {
+/** never try this login again for an hour, so a bad password can't lock the account */
+function lock(c, jar, why) {
   lockedUntil = Date.now() + LOCK_MS;
-  lockReason = `${why}; not retrying until ${new Date(lockedUntil).toLocaleTimeString('en-US', { timeZone: env.TZ || 'America/New_York' })} so the account can't lock. Check CAMPUS_USERNAME / CAMPUS_PASSWORD.`;
-  loggedIn = false;
+  refusedLogin = loginKey(c);
+  refusals.push(Date.now());
+  lockReason = `${why}; haview won't try this login again until ${until(lockedUntil)}, so the account can't lock. Check the username and password in Settings → Connections.`;
+  jar.loggedIn = false;
+  if (jar === main)
+    reportStatus('campus', getConnectionConfig('campus')?.id ?? 'main', {
+      ok: false,
+      error: lockReason,
+      until: lockedUntil,
+    });
   console.warn('campus:', lockReason);
   throw new Error(lockReason);
 }
 
 /** GET JSON from the portal API; logs in (again) when needed, once */
-async function api(path, retried = false) {
-  if (!loggedIn) await login();
-  const r = await fetch(`${BASE}${path}`, {
-    headers: { Accept: 'application/json', Cookie: cookieHeader(), 'User-Agent': UA },
+async function api(path, c = conf(), jar = main, retried = false) {
+  if (!c) throw new Error('Infinite Campus is not connected.');
+  if (!jar.loggedIn) await login(c, jar);
+  const r = await fetch(`${c.base}${path}`, {
+    headers: {
+      Accept: 'application/json',
+      Cookie: cookieHeader(jar),
+      'User-Agent': UA,
+    },
     redirect: 'manual',
     signal: AbortSignal.timeout(20000),
   });
-  keepCookies(r);
+  keepCookies(jar, r);
   const type = r.headers.get('content-type') || '';
   // an expired session redirects to the login page or answers 401/403 or HTML
   if (r.status === 401 || r.status === 403 || (r.status >= 300 && r.status < 400) || !type.includes('json')) {
     // right after a fresh login: the login didn't really work
-    if (retried) lock(`Infinite Campus did not accept the login (HTTP ${r.status})`);
-    loggedIn = false;
-    return api(path, true);
+    if (retried) lock(c, jar, `Infinite Campus did not accept the login (HTTP ${r.status})`);
+    jar.loggedIn = false;
+    return api(path, c, jar, true);
   }
   if (!r.ok) throw new Error(`Infinite Campus answered ${r.status}`);
   return r.json();
 }
+
+/** Settings → Connections: one login with what was typed, in a jar of its own */
+registerTest('campus', async (raw) => {
+  const c = {
+    base: String(raw.url)
+      .replace(/\/+$/, '')
+      .replace(/\/campus$/, ''),
+    district: String(raw.district).trim(),
+    username: String(raw.username).trim(),
+    password: String(raw.password),
+  };
+  const students = await api('/campus/api/portal/students', c, {
+    cookies: new Map(),
+    loggedIn: false,
+  });
+  const n = Array.isArray(students) ? students.length : 0;
+  return {
+    ok: true,
+    summary: `Signed in. ${n} ${n === 1 ? 'student' : 'students'} found.`,
+  };
+});
+
+// a new login starts a new session; a changed password may be tried again
+onConnectionChange('campus', () => {
+  main.cookies.clear();
+  main.loggedIn = false;
+  cache = { at: 0, data: null };
+  inflight = null;
+});
 
 /* ---------- data ---------- */
 
@@ -287,6 +361,9 @@ async function data() {
     inflight = loadAll()
       .then((d) => {
         cache = { at: Date.now(), data: d };
+        reportStatus('campus', getConnectionConfig('campus')?.id ?? 'main', {
+          ok: true,
+        });
         return d;
       })
       .finally(() => {
@@ -310,13 +387,14 @@ export async function handleCampus(req, res) {
   if (u.pathname === '/campus/status') {
     return json(res, 200, {
       configured: isCampusConfigured(),
-      ...(Date.now() < lockedUntil ? { lockedUntil, error: lockReason } : {}),
+      ...(Date.now() < lockedUntil && conf() && refusedLogin === loginKey(conf())
+        ? { lockedUntil, error: lockReason }
+        : {}),
     });
   }
   if (!isCampusConfigured()) {
     return json(res, 503, {
-      error:
-        'Infinite Campus is not set up: add CAMPUS_URL, CAMPUS_DISTRICT, CAMPUS_USERNAME and CAMPUS_PASSWORD to the haview container.',
+      error: 'Infinite Campus is not connected: add it in Settings → Connections.',
     });
   }
   if (u.pathname === '/campus/assignments') {

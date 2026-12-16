@@ -2,55 +2,27 @@
  * EnvView plugin: shows the board of an EnvView server (a separate app with
  * its own login) on a haview page.
  *
- *   GET    /plugins/envview/connection            → { configured, url }
- *   PUT    /plugins/envview/connection {url, key} → checks it against EnvView, then saves it
- *   DELETE /plugins/envview/connection            → forgets it
- *   GET    /plugins/envview/board                 → { title, items, statuses, checkedAt, checking, live, host, router, stale? }
- *   GET    /plugins/envview/network?id=…          → { devices } on one of the router's networks
+ *   GET /plugins/envview/connections        → [{ id, name, url }] the EnvViews connected
+ *   GET /plugins/envview/<conn>/board       → { title, items, statuses, checkedAt, checking, live, host, router, url, stale? }
+ *   GET /plugins/envview/<conn>/network?id=… → { devices } on one of that router's networks
+ *   GET /plugins/envview/board, /network    → the same for the first EnvView (older screens)
  *
- * The address and the read-only access key (made in EnvView: Settings → Other
- * apps → Access keys) are entered in haview's settings and kept in /data/plugins/envview.json.
- * The key is never sent back to a browser.
+ * There can be several EnvViews, each a connection in Settings → Connections
+ * (connections.mjs): an address and a read-only access key (made in EnvView:
+ * Settings → Other apps → Access keys). The key never reaches a browser.
  */
-import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
-import { DATA } from '../config-store.mjs';
+import {
+  registerTest,
+  onConnectionChange,
+  connectionsOf,
+  getConnectionConfig,
+  reportStatus,
+} from '../connections.mjs';
 
-const DIR = join(DATA, 'plugins');
-const FILE = join(DIR, 'envview.json');
 /** the newest /api/export format this code reads */
 const FORMAT = 1;
 /** one answer serves every screen that asks within this time */
 const CACHE_MS = 4000;
-
-/* ---------- connection ---------- */
-
-let conn; // { url, key } | null | undefined (undefined = not loaded)
-
-async function connection() {
-  if (conn !== undefined) return conn;
-  try {
-    const c = JSON.parse(await readFile(FILE, 'utf8'));
-    conn = c && c.url && c.key ? { url: c.url, key: c.key } : null;
-  } catch {
-    conn = null;
-  }
-  return conn;
-}
-
-/** "host:7577/" → "http://host:7577"; null when it isn't a web address */
-function cleanUrl(raw) {
-  let u = String(raw || '').trim();
-  if (!u) return null;
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = `http://${u}`;
-  try {
-    const p = new URL(u);
-    if (p.protocol !== 'http:' && p.protocol !== 'https:') return null;
-    return (p.origin + p.pathname).replace(/\/+$/, '');
-  } catch {
-    return null;
-  }
-}
 
 /* ---------- the board ---------- */
 
@@ -256,31 +228,48 @@ async function fetchDevices({ url, key }, id) {
   return shapeDevices(await r.json());
 }
 
-let cache = null; // { at, data }
-let inflight = null;
+/** connection id → { cache: { at, data } | null, inflight: Promise | null } */
+const boards = new Map();
+
+function slot(id) {
+  let b = boards.get(id);
+  if (!b) boards.set(id, (b = { cache: null, inflight: null }));
+  return b;
+}
 
 async function board(c) {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
-  if (!inflight) {
+  const b = slot(c.id);
+  if (b.cache && Date.now() - b.cache.at < CACHE_MS) return b.cache.data;
+  if (!b.inflight) {
     const mine = fetchBoard(c)
       .then((data) => {
         // ignore an answer from a connection that was changed meanwhile
-        if (inflight === mine) cache = { at: Date.now(), data };
+        if (boards.get(c.id) === b && b.inflight === mine) b.cache = { at: Date.now(), data };
+        reportStatus('envview', c.id, { ok: true });
         return data;
       })
+      .catch((e) => {
+        reportStatus('envview', c.id, { ok: false, error: e.message });
+        throw e;
+      })
       .finally(() => {
-        if (inflight === mine) inflight = null;
+        if (b.inflight === mine) b.inflight = null;
       });
-    inflight = mine;
+    b.inflight = mine;
   }
-  return inflight;
+  return b.inflight;
 }
 
-function reset(next) {
-  conn = next;
-  cache = null;
-  inflight = null;
-}
+// a changed or removed EnvView starts from nothing
+onConnectionChange('envview', () => boards.clear());
+
+registerTest('envview', async (c) => {
+  const data = await fetchBoard(c);
+  return {
+    ok: true,
+    summary: `Connected to ${data.title}: ${data.items.length} items.`,
+  };
+});
 
 /* ---------- HTTP ---------- */
 
@@ -289,93 +278,73 @@ function json(res, code, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req) {
-  const chunks = [];
-  let size = 0;
-  for await (const c of req) {
-    size += c.length;
-    if (size > 10_000) throw new Error('too large');
-    chunks.push(c);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-}
-
-async function saveConnection(req, res) {
-  let body;
-  try {
-    body = await readJson(req);
-  } catch {
-    return json(res, 400, { ok: false, error: 'Invalid JSON.' });
-  }
-  const url = cleanUrl(body?.url);
-  if (!url)
-    return json(res, 200, {
-      ok: false,
-      error: 'Enter the address of EnvView, for example http://192.168.1.10:7577.',
-    });
-  const old = await connection();
-  let key = String(body?.key || '').trim();
-  // an empty key keeps the saved one, but only for the address it was made for
-  if (!key && old && old.url === url) key = old.key;
-  if (!key) return json(res, 200, { ok: false, error: 'Enter the access key from EnvView.' });
-  if (!/^[\x21-\x7e]+$/.test(key))
-    return json(res, 200, { ok: false, error: "That doesn't look like an access key." });
-  try {
-    const data = await fetchBoard({ url, key });
-    await mkdir(DIR, { recursive: true });
-    await writeFile(FILE, JSON.stringify({ url, key }), { mode: 0o600 });
-    reset({ url, key });
-    return json(res, 200, { ok: true, url, title: data.title, count: data.items.length });
-  } catch (e) {
-    return json(res, 200, { ok: false, error: e.message });
-  }
+/** the EnvView a request names; the first one for the older paths */
+function pick(id) {
+  return id === undefined ? getConnectionConfig('envview') : getConnectionConfig('envview', id);
 }
 
 export async function handleEnvview(req, res) {
-  const path = (req.url || '').split('?')[0];
+  const parts = (req.url || '').split('?')[0].split('/').slice(3); // after /plugins/envview/
+  if (req.method !== 'GET') return json(res, 405, { error: 'GET only' });
 
-  if (path === '/plugins/envview/connection') {
-    if (req.method === 'GET') {
-      const c = await connection();
-      return json(res, 200, { configured: !!c, url: c?.url ?? null });
-    }
-    if (req.method === 'PUT') return saveConnection(req, res);
-    if (req.method === 'DELETE') {
-      await unlink(FILE).catch((e) => {
-        if (e.code !== 'ENOENT') throw e;
-      });
-      reset(null);
-      return json(res, 200, { ok: true });
-    }
-    return json(res, 405, { error: 'Method not allowed' });
+  if (parts.length === 1 && parts[0] === 'connections')
+    return json(
+      res,
+      200,
+      connectionsOf('envview').map((c) => ({
+        id: c.id,
+        name: c.name,
+        url: c.values.url,
+      })),
+    );
+
+  // older screens: /plugins/envview/connection, /board, /network
+  if (parts.length === 1 && parts[0] === 'connection') {
+    const c = pick();
+    return json(res, 200, { configured: !!c, url: c?.url ?? null });
   }
+  let id;
+  let what;
+  if (parts.length === 1) what = parts[0];
+  else if (parts.length === 2 && /^[a-z0-9-]{1,40}$/.test(parts[0])) [id, what] = parts;
+  else return json(res, 404, { error: 'not found' });
 
-  if (path === '/plugins/envview/board') {
-    if (req.method !== 'GET') return json(res, 405, { error: 'GET only' });
-    const c = await connection();
-    if (!c) return json(res, 503, { error: 'EnvView is not connected yet.', setup: true });
+  const c = pick(id);
+  if (what === 'board') {
+    if (!c)
+      return json(res, 503, {
+        error: id
+          ? 'This EnvView was removed from Settings → Connections.'
+          : 'EnvView is not connected yet.',
+        setup: true,
+      });
     try {
-      return json(res, 200, { ...(await board(c)), url: c.url });
+      return json(res, 200, { ...(await board(c)), url: c.url, name: c.name });
     } catch (e) {
       // keep showing the last board, marked as old, rather than nothing
-      if (cache)
-        return json(res, 200, { ...cache.data, url: c.url, checking: false, stale: e.message });
-      console.warn('envview:', e.message);
+      const old = boards.get(c.id)?.cache;
+      if (old)
+        return json(res, 200, {
+          ...old.data,
+          url: c.url,
+          name: c.name,
+          checking: false,
+          stale: e.message,
+        });
+      console.warn(`envview (${c.name}):`, e.message);
       return json(res, 502, { error: e.message });
     }
   }
 
-  if (path === '/plugins/envview/network') {
-    if (req.method !== 'GET') return json(res, 405, { error: 'GET only' });
-    const c = await connection();
+  if (what === 'network') {
     if (!c) return json(res, 503, { error: 'EnvView is not connected yet.' });
-    const id = new URL(req.url, 'http://x').searchParams.get('id') || '';
+    const nid = new URL(req.url, 'http://x').searchParams.get('id') || '';
     // an id can't lead to another address of EnvView
-    if (!/^[\w-]{1,80}$/.test(id)) return json(res, 400, { error: 'Unknown network.' });
+    if (!/^[\w-]{1,80}$/.test(nid)) return json(res, 400, { error: 'Unknown network.' });
     try {
-      return json(res, 200, { devices: await fetchDevices(c, id) });
+      return json(res, 200, { devices: await fetchDevices(c, nid) });
     } catch (e) {
-      console.warn('envview network:', e.message);
+      console.warn(`envview network (${c.name}):`, e.message);
       return json(res, 502, { error: "Couldn't load the devices." });
     }
   }

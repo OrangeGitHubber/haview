@@ -6,8 +6,10 @@ import { proxyRest, attachWsProxy } from './ha-proxy.mjs';
 import { handleUnifi } from './unifi.mjs';
 import { handlePlex } from './plex.mjs';
 import { handleCampus } from './campus.mjs';
+import { handleUnraid } from './unraid.mjs';
 import { handlePlugins } from './plugins/index.mjs';
 import { guardWrite } from './pin.mjs';
+import { loadConnections } from './connections.mjs';
 import {
   AUTH_PATHS,
   isAuthConfigured,
@@ -30,6 +32,7 @@ function looksLikeApiOrAsset(path) {
     path.startsWith('/unifi/') ||
     path.startsWith('/plex/') ||
     path.startsWith('/campus/') ||
+    path.startsWith('/unraid/') ||
     path.startsWith('/plugins/') ||
     path === '/version' ||
     isKnownAssetExtension(path)
@@ -77,9 +80,11 @@ const server = createServer((req, res) => {
               ? handlePlex(req, res)
               : path.startsWith('/campus/')
                 ? handleCampus(req, res)
-                : path.startsWith('/plugins/')
-                  ? handlePlugins(req, res)
-                  : serveStatic(req, res);
+                : path.startsWith('/unraid/')
+                  ? handleUnraid(req, res)
+                  : path.startsWith('/plugins/')
+                    ? handlePlugins(req, res)
+                    : serveStatic(req, res);
   })();
 
   Promise.resolve(handled).catch((err) => {
@@ -91,6 +96,9 @@ const server = createServer((req, res) => {
 
 // /ha/api/websocket upgrades are handled here
 attachWsProxy(server);
+
+// connections are read (and older files moved over) before the first request
+await loadConnections();
 
 server.listen(PORT, () => {
   console.log(`haview server listening on :${PORT}`);

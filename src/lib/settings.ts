@@ -89,6 +89,9 @@ export interface PageDef {
   kind: 'grid' | 'floor' | 'plugin';
   /** plugin id, for kind 'plugin' */
   pluginId?: string;
+  /** which of the plugin's connections the page shows (Settings → Connections);
+      none = the first one. Part of the page id: plugin-<pluginId>.<conn> */
+  pluginConn?: string;
   /** HA floor_id, for kind 'floor' */
   floorId?: string;
   /** the HA floor name last synced into `title`, so a rename in HA follows
@@ -648,7 +651,9 @@ function normalizeFloorOptions(raw: unknown): Record<string, FloorOptions> {
   return out;
 }
 
-const pluginPageId = (pluginId: string) => `plugin-${pluginId}`;
+/** the page of a plugin; conn = one of its connections other than the first */
+export const pluginPageId = (pluginId: string, conn?: string) =>
+  conn ? `plugin-${pluginId}.${conn}` : `plugin-${pluginId}`;
 
 function normalizePlugins(raw: unknown): Record<string, PluginState> {
   const out: Record<string, PluginState> = {};
@@ -682,13 +687,15 @@ function normalizePages(raw: unknown): PageDef[] {
       const floor = pg.kind === 'floor' && typeof pg.floorId === 'string' && pg.floorId;
       // told by its id, so the page survives a save by a screen still running
       // an older haview (which turns unknown kinds into empty grid pages)
-      const plugin = /^plugin-([a-z][a-z0-9-]*)$/.exec(id)?.[1];
+      const pm = /^plugin-([a-z][a-z0-9-]*)(?:\.([a-z0-9-]{1,40}))?$/.exec(id);
+      const plugin = pm?.[1];
       out.push({
         id,
         title: typeof pg.title === 'string' && pg.title.trim() ? pg.title : 'Page',
         icon: typeof pg.icon === 'string' && pg.icon ? pg.icon : 'home',
         kind: floor ? 'floor' : plugin ? 'plugin' : 'grid',
         ...(plugin ? { pluginId: plugin } : {}),
+        ...(plugin && pm?.[2] ? { pluginConn: pm[2] } : {}),
         ...(floor ? { floorId: pg.floorId as string } : {}),
         ...(floor && typeof pg.floorName === 'string' ? { floorName: pg.floorName } : {}),
         elements: floor || plugin ? [] : normalizeElements(pg.elements),
@@ -1125,13 +1132,42 @@ export function setPluginOn(pluginId: string, on: boolean, title: string, icon: 
   let pages = s.pages;
   if (on && !pages.some((p) => p.id === id))
     pages = [...pages, { id, title, icon, kind: 'plugin', pluginId, elements: [] }];
-  if (!on) pages = pages.filter((p) => p.id !== id);
+  // off takes every page of the plugin away
+  if (!on) pages = pages.filter((p) => !(p.kind === 'plugin' && p.pluginId === pluginId));
   // never leave a profile without a page
   if (pages.length === 0) pages = [defaultMainPage()];
   updateSettings({
     pages,
     plugins: { ...s.plugins, [pluginId]: { on, options: s.plugins[pluginId]?.options ?? {} } },
   });
+}
+
+/** Show or hide the page of one more connection of a plugin (a second EnvView). */
+export function setPluginConnPage(
+  pluginId: string,
+  conn: string,
+  on: boolean,
+  title: string,
+  icon: string,
+): void {
+  const s = settings.peek();
+  const id = pluginPageId(pluginId, conn);
+  let pages = s.pages.filter((p) => p.id !== id);
+  if (on)
+    pages = [
+      ...pages,
+      {
+        id,
+        title,
+        icon,
+        kind: 'plugin',
+        pluginId,
+        pluginConn: conn,
+        elements: [],
+      },
+    ];
+  if (pages.length === 0) pages = [defaultMainPage()];
+  updateSettings({ pages });
 }
 
 export function updatePluginOptions(pluginId: string, patch: Record<string, unknown>): void {

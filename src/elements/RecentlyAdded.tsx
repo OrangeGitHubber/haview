@@ -1,3 +1,4 @@
+import { openSettings } from '../views/settings/openSettings';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ElementProps } from '../grid/elements';
@@ -178,8 +179,11 @@ export default function RecentlyAdded({ element, editing }: ElementProps) {
   if (load.state === 'off') {
     return shell(
       <p class={styles.note}>
-        Plex is not connected. Add <code>PLEX_URL</code> and <code>PLEX_TOKEN</code> to the
-        haview container (Unraid → Docker → haview → Edit).
+        Plex is not connected.{' '}
+        <button type="button" class={styles.linkBtn} onClick={() => openSettings('connections')}>
+          Connect it in Settings → Connections
+        </button>
+        .
       </p>,
     );
   }

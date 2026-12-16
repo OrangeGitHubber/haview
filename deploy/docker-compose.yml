@@ -2,9 +2,10 @@
 # On unraid: use the Compose Manager plugin, or build the image and add a
 # container template pointing at it.
 #
-# The HA URL + token and all config profiles are stored in the /data volume
-# (map it to an appdata path). They are entered ONCE from any browser via the
-# setup screen — no per-device HA configuration.
+# The HA URL + token, the other connections (Plex, UniFi, Unraid, EnvView,
+# Infinite Campus) and all config profiles are stored in the /data volume (map
+# it to an appdata path). They are entered ONCE from any browser: the setup
+# screen, then Settings → Connections (docs/connections.md).
 #
 # The whole app is gated behind Google sign-in (see docs/google-auth-setup.md).
 # The five env vars below are REQUIRED once this is reachable from the public
@@ -33,9 +34,13 @@ services:
       - PUBLIC_URL=https://oranjehuis.example.com
       # optional: auto-generated and persisted to /data on first boot if unset
       # - SESSION_SECRET=
-      # optional: "Network traffic matrix" tile, step-by-step in
-      # docs/traffic-matrix.md. Secrets as files in the /data volume
-      # (host: <appdata>/haview/secrets/, mode 600).
+      # optional: who may change connections (Settings → Connections); defaults
+      # to TRAFFIC_BLOCK_EMAILS, or every signed-in login when neither is set
+      # - HAVIEW_ADMIN_EMAILS=you@example.com
+      # optional, and better entered in Settings → Connections: the container
+      # variables below still work and then win (docs/connections.md).
+      # "Network traffic matrix" tile, step-by-step in docs/traffic-matrix.md.
+      # Secrets as files in the /data volume (host: <appdata>/haview/secrets/, mode 600).
       # - UNIFI_HOST=https://192.168.1.1                   # your UniFi console
       # - UNIFI_USERNAME=haview_local                       # local admin, no MFA
       # - UNIFI_PASSWORD_FILE=/data/secrets/unifi_password

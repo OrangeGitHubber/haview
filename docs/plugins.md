@@ -49,12 +49,20 @@ The page only shows things. It can't start, stop or change a service; you edit t
 
 1. In EnvView, sign in as admin, open **Settings → Other apps → Access keys** and create a key. Copy
    it; a key can only read the board.
-2. In haview, open **Settings → Plugins** and turn on **EnvView**.
-3. Enter EnvView's address, for example `http://192.168.1.10:7577`, and the key. The address must
-   work from the haview server, not only from your own computer.
-4. Press **Connect**. haview checks the address and key, and saves them only when they work.
+2. In haview, open **Settings → Connections → EnvView → Connect EnvView**. Give it a name, and enter
+   EnvView's address, for example `http://192.168.1.10:7577`, and the key. The address must work
+   from the haview server, not only from your own computer.
+3. Press **Check and save**. haview checks the address and key, and saves them only when they work.
+4. Open **Settings → Plugins** and turn on **EnvView**.
 
-You enter the connection once: all screens share it. For another profile, only turn the plugin on.
+You enter a connection once: all screens share it. For another profile, only turn the plugin on.
+
+### More than one EnvView
+
+Add each one in **Settings → Connections → EnvView → Add another EnvView**, with a name of its own
+("Home", "Mom's house"). Each EnvView uses its own access key, and reads its own servers with its own
+keys: haview never mixes them. In **Settings → Plugins → EnvView**, the first EnvView always has a
+page; turn on a page for each of the others. An EnvView at another address must use `https://`.
 
 ### What you need for what
 
@@ -83,7 +91,7 @@ options say. A site opened there can't be closed. Scan the QR code with your pho
 
 | What you see                                | What to do                                                                                                        |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| "EnvView isn't connected yet"               | Enter the address and key in Settings → Plugins                                                                   |
+| "EnvView isn't connected yet"               | Add it in Settings → Connections                                                                                  |
 | "Can't reach EnvView at …"                  | Check the address, that EnvView is running, and that no firewall sits between the haview server and EnvView       |
 | "EnvView doesn't accept this access key"    | The key was deleted or mistyped. Create a new one                                                                 |
 | "No EnvView 1.5.21 or newer at …"           | The address belongs to something else, or EnvView needs an update                                                 |
@@ -93,8 +101,9 @@ options say. A site opened there can't be closed. Scan the QR code with your pho
 
 ### Privacy and security
 
-- The address and key are in `/data/plugins/envview.json` on the haview server. The key is never
-  sent to a browser and is not part of profiles or exports.
+- The addresses and keys are in `/data/connections/envview.json` on the haview server (see
+  [connections.md](connections.md)). A key is never sent to a browser and is not part of profiles
+  or exports.
 - The router's login stays in EnvView; haview never gets it.
 - QR codes are drawn in your browser, not by a website.
 - haview asks EnvView for the board about every 30 seconds while a screen shows the page, and not at

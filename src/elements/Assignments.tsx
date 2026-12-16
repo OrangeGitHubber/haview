@@ -1,3 +1,4 @@
+import { openSettings } from '../views/settings/openSettings';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ElementProps } from '../grid/elements';
@@ -272,8 +273,11 @@ export default function Assignments({ element }: ElementProps) {
   if (load.state === 'off') {
     return shell(
       <p class={styles.msg}>
-        Infinite Campus is not connected. Fill in <code>CAMPUS_USERNAME</code> and{' '}
-        <code>CAMPUS_PASSWORD</code> on the haview container (Unraid → Docker → haview → Edit).
+        Infinite Campus is not connected.{' '}
+        <button type="button" class={styles.linkBtn} onClick={() => openSettings('connections')}>
+          Connect it in Settings → Connections
+        </button>
+        .
       </p>,
     );
   }

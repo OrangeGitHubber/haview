@@ -14,7 +14,7 @@ import { placesOf } from '../../lib/ha/areaOf';
 import { PERSON_DETECTED, cameraFor, cameraName } from '../../components/DoorCam';
 import { fmtTime } from '../../lib/datetime';
 import { themes } from '../../lib/themes';
-import { serverConfig, setupRequested } from '../../lib/config';
+import { serverConfig } from '../../lib/config';
 import { PagesEditor } from './PagesEditor';
 import { ProfilesEditor } from './ProfilesEditor';
 import { ExportImport } from './ExportImport';
@@ -27,9 +27,21 @@ import { useEntitiesByDomain } from '../../lib/ha/entities';
 import { displayName } from '../../lib/names';
 import styles from './settings.module.css';
 import { PluginSettings } from './PluginSettings';
+import { ConnectionsSettings } from './ConnectionsSettings';
+import { wantedSettingsCat } from './openSettings';
 import { useKeyboardSurface } from '../../components/OnScreenKeyboard';
 
-type CatId = 'look' | 'background' | 'header' | 'pages' | 'screen' | 'alarms' | 'plugins' | 'profiles' | 'system';
+type CatId =
+  | 'look'
+  | 'background'
+  | 'header'
+  | 'pages'
+  | 'screen'
+  | 'alarms'
+  | 'connections'
+  | 'plugins'
+  | 'profiles'
+  | 'system';
 
 const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -70,6 +82,9 @@ const ICON: Record<CatId, string> = {
   // bell-alert
   alarms:
     'M21 19v1H3v-1l2-2v-6c0-3.1 2.03-5.83 5-6.71V4a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.29c2.97.88 5 3.61 5 6.71v6l2 2m-7 2a2 2 0 0 1-2 2 2 2 0 0 1-2-2',
+  // connection (plug)
+  connections:
+    'M21.4 7.5C22.2 8.3 22.2 9.6 21.4 10.3L18.6 13.1L10.8 5.3L13.6 2.5C14.4 1.7 15.7 1.7 16.4 2.5L18.2 4.3L21.2 1.3L22.6 2.7L19.6 5.7L21.4 7.5M15.6 13.3L14.2 11.9L11.4 14.7L9.3 12.6L12.1 9.8L10.7 8.4L7.9 11.2L6.4 9.8L3.6 12.6C2.8 13.4 2.8 14.7 3.6 15.4L5.4 17.2L1.4 21.2L2.8 22.6L6.8 18.6L8.6 20.4C9.4 21.2 10.7 21.2 11.4 20.4L14.2 17.6L12.8 16.2L15.6 13.3Z',
   // puzzle
   plugins:
     'M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z',
@@ -87,9 +102,10 @@ const CATEGORIES: { id: CatId; label: string; hint: string }[] = [
   { id: 'pages', label: 'Pages & navigation', hint: 'Dashboard name, sidebar or dock, the pages and their order' },
   { id: 'screen', label: 'Screen', hint: 'Size, time zone, night dimming and screensaver' },
   { id: 'alarms', label: 'Alarms', hint: 'Takes over the screen when something is wrong' },
+  { id: 'connections', label: 'Connections', hint: 'Home Assistant, Plex, UniFi, Unraid, EnvView, school: addresses and keys, for every screen at once' },
   { id: 'plugins', label: 'Plugins', hint: 'Extra pages that show another app. Off until you turn them on, per profile' },
   { id: 'profiles', label: 'Profiles', hint: 'Saved dashboards, shared by every screen. Each screen picks the one it shows; changes save by themselves' },
-  { id: 'system', label: 'System', hint: 'Home Assistant connection, PIN, backup, updates, troubleshooting' },
+  { id: 'system', label: 'System', hint: 'PIN, backup, updates, troubleshooting' },
 ];
 
 function Toggle({
@@ -147,7 +163,16 @@ function Subhead({ title, info }: { title: string; info?: ComponentChildren }) {
 }
 
 export default function SettingsView() {
-  const [cat, setCat] = useState<CatId>('look');
+  const [cat, setCat] = useState<CatId>(() => {
+    const w = wantedSettingsCat.peek();
+    return CATEGORIES.some((c) => c.id === w) ? (w as CatId) : 'look';
+  });
+  // another page asked for a section (openSettings): show it, once
+  const wanted = wantedSettingsCat.value;
+  useEffect(() => {
+    if (wanted && CATEGORIES.some((c) => c.id === wanted)) setCat(wanted as CatId);
+    wantedSettingsCat.value = null;
+  }, [wanted]);
   useKeyboardSurface();
   const s = settings.value;
   const cfg = serverConfig.value;
@@ -733,6 +758,12 @@ export default function SettingsView() {
           </div>
         )}
 
+        {cat === 'connections' && (
+          <div class={styles.rows}>
+            <ConnectionsSettings Subhead={Subhead} />
+          </div>
+        )}
+
         {cat === 'plugins' && (
           <div class={styles.rows}>
             <PluginSettings Row={Row} Toggle={Toggle} />
@@ -749,15 +780,12 @@ export default function SettingsView() {
           <div class={styles.rows}>
             <Subhead title="Home Assistant connection" />
             <p class={styles.dim}>
-              Connected to <code>{cfg?.hassUrl ?? 'not configured'}</code>
+              Connected to <code>{cfg?.hassUrl ?? 'not configured'}</code>. It is in{' '}
+              <button type="button" class={styles.linkBtn} onClick={() => setCat('connections')}>
+                Connections
+              </button>{' '}
+              now, with the other services.
             </p>
-            <button
-              class={styles.primaryBtn}
-              style={{ justifySelf: 'start' }}
-              onClick={() => (setupRequested.value = true)}
-            >
-              Change connection…
-            </button>
             <Subhead
               title="PIN for changes"
               info="With a PIN, every screen asks for it before Settings, page editing, card settings or a firewall block. One PIN unlocks that screen until 5 minutes after the last change. Looking at the dashboard never needs it."

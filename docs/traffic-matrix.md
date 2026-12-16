@@ -258,10 +258,16 @@ chmod 600 /mnt/user/appdata/haview/secrets/*
 (`read -rs` waits silently for you to paste, then Enter.) Inside the container
 these are `/data/secrets/unifi_password` and `/data/secrets/unifi_api_key`.
 
-### 6. Container settings
+### 6. Connect it
 
-**Unraid** (Docker tab → haview → Edit → *Add another Path, Port, Variable…* →
-Variable, once per row):
+**Easiest:** open **Settings → Connections → UniFi**, enter the console address, the
+local username and password, and the API key, then **Check and save**. It also tells you
+whether the account may block apps ([Connections](connections.md)). Then skip the
+`UNIFI_*` rows below; `TRAFFIC_BLOCK_EMAILS` and `TRAFFIC_PIN_FILE` still go on the
+container.
+
+**Or in the container** (variables win over Settings). **Unraid** (Docker tab → haview →
+Edit → *Add another Path, Port, Variable…* → Variable, once per row):
 
 | Key | Value |
 |---|---|
@@ -294,7 +300,7 @@ settings) and a specific message when something fails:
 | Message | Fix |
 |---|---|
 | *No answer from UniFi* / *Can't connect to UniFi* | Network access (step 4), or wrong `UNIFI_HOST` |
-| *Can't resolve the host in UNIFI_HOST* | Typo in the host name; use the IP |
+| *Can't find the host …* | Typo in the host name; use the IP |
 | *UniFi rejected the login* | Wrong username/password, or MFA is on for that account |
 | *UniFi rejected the Network API key* | Create a new key (step 3); apps show as numbers meanwhile |
 | *certificate this container doesn't trust* | Unset `UNIFI_VERIFY_TLS` (the console's certificate is self-signed) |

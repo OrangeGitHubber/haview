@@ -4,7 +4,11 @@ Shows the movies and episodes Plex added in the last 24 hours (setting: 6 h to 7
 
 ## Setup (optional)
 
-On the haview container (Unraid → Docker → haview → Edit):
+Open **Settings → Connections → Plex**, fill it in and press **Check and save**
+([Connections](connections.md)). The page explains each field.
+
+Or, as before, on the haview container (Unraid → Docker → haview → Edit); container
+variables win over Settings:
 
 | Variable | Example | Notes |
 |---|---|---|

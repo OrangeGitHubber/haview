@@ -167,14 +167,17 @@ export type BoardState =
   | { state: 'error'; error: string }
   | { state: 'ok'; board: Board };
 
-// the last board, so coming back to the page shows it at once
-let last: BoardState = { state: 'loading' };
-export const forgetBoard = () => {
-  last = { state: 'loading' };
-};
+/** the base path of one EnvView connection; '' = the first one */
+const base = (conn?: string) =>
+  conn ? `/plugins/envview/${encodeURIComponent(conn)}` : '/plugins/envview';
 
-async function load(): Promise<BoardState> {
-  const r = await fetch('/plugins/envview/board', { cache: 'no-store' });
+// the last board of each connection, so coming back to a page shows it at once
+const lastBoards = new Map<string, BoardState>();
+const LOADING: BoardState = { state: 'loading' };
+export const forgetBoard = () => lastBoards.clear();
+
+async function load(conn?: string): Promise<BoardState> {
+  const r = await fetch(`${base(conn)}/board`, { cache: 'no-store' });
   const body = await r.json();
   if (r.ok) return { state: 'ok', board: body as Board };
   if (body.setup) return { state: 'setup' };
@@ -182,7 +185,10 @@ async function load(): Promise<BoardState> {
 }
 
 /** who is on a network; null = still loading */
-export function useDevices(id: string): { devices: Device[] | null; failed: boolean } {
+export function useDevices(
+  id: string,
+  conn?: string,
+): { devices: Device[] | null; failed: boolean } {
   const [s, setS] = useState<{ devices: Device[] | null; failed: boolean }>({
     devices: null,
     failed: false,
@@ -191,7 +197,7 @@ export function useDevices(id: string): { devices: Device[] | null; failed: bool
     let alive = true;
     const tick = async () => {
       try {
-        const r = await fetch(`/plugins/envview/network?id=${encodeURIComponent(id)}`, {
+        const r = await fetch(`${base(conn)}/network?id=${encodeURIComponent(id)}`, {
           cache: 'no-store',
         });
         if (!r.ok) throw new Error(String(r.status));
@@ -208,34 +214,50 @@ export function useDevices(id: string): { devices: Device[] | null; failed: bool
       alive = false;
       clearInterval(timer);
     };
-  }, [id]);
+  }, [id, conn]);
   return s;
 }
 
-export function useBoard(): BoardState {
-  const [s, setS] = useState<BoardState>(last);
+export function useBoard(conn?: string): BoardState {
+  const key = conn ?? '';
+  const [s, setS] = useState<BoardState>(lastBoards.get(key) ?? LOADING);
   useEffect(() => {
     let alive = true;
     let timer: number | undefined;
     const tick = async () => {
       let next: BoardState;
+      const last = lastBoards.get(key) ?? LOADING;
       try {
-        next = await load();
+        next = await load(conn);
       } catch {
         // haview itself is unreachable for a moment: keep what is showing
         next = last.state === 'ok' ? last : { state: 'error', error: "Can't reach haview." };
       }
       if (!alive) return;
-      last = next;
+      lastBoards.set(key, next);
       setS(next);
       const soon = next.state === 'ok' && next.board.checking;
       timer = window.setTimeout(tick, soon ? CHECKING_MS : POLL_MS);
     };
+    setS(lastBoards.get(key) ?? LOADING);
     void tick();
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, []);
+  }, [key]);
   return s;
+}
+
+/** the EnvViews connected in Settings → Connections */
+export interface EnvViewConn {
+  id: string;
+  name: string;
+  url: string;
+}
+
+export async function listEnvViews(): Promise<EnvViewConn[]> {
+  const r = await fetch('/plugins/envview/connections', { cache: 'no-store' });
+  if (!r.ok) throw new Error(String(r.status));
+  return (await r.json()) as EnvViewConn[];
 }

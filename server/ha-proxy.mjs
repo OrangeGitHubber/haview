@@ -2,7 +2,42 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer, WebSocket } from 'ws';
 import { getConnection } from './config-store.mjs';
+import { registerTest } from './connections.mjs';
 import { isAuthed } from './auth.mjs';
+
+/** Settings → Connections: does this address answer as Home Assistant, and take the token? */
+registerTest('ha', async ({ url, token }) => {
+  let r;
+  try {
+    r = await fetch(url + '/api/', {
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    return {
+      ok: false,
+      error: `Could not reach Home Assistant at ${url}. Check the address (with http/https and port) and that Home Assistant can be reached from the haview server.`,
+    };
+  }
+  if (r.status >= 300 && r.status < 400)
+    return {
+      ok: false,
+      error: `${url} redirects somewhere else. Enter the address it ends up at.`,
+    };
+  if (r.status === 401 || r.status === 403)
+    return {
+      ok: false,
+      error:
+        'Home Assistant rejected the token. Create a fresh long-lived token (your profile → Security) and paste it exactly.',
+    };
+  if (!r.ok)
+    return {
+      ok: false,
+      error: `Home Assistant answered ${r.status} for /api/.`,
+    };
+  return { ok: true, summary: 'Home Assistant answered.' };
+});
 
 const HOP_BY_HOP = new Set([
   'connection',

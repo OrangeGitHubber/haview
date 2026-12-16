@@ -177,7 +177,11 @@ export async function guardWrite(req, res, path) {
   if (path === '/config/pin/unlock' || path === '/config/pin/lock') return true;
   if (!pinRequired()) return true;
   // first-time setup: there is no screen yet to unlock from
-  if (path === '/config/connection' && !(await getConnection())) return true;
+  if (
+    (path === '/config/connection' || path.startsWith('/config/connections/ha/')) &&
+    !(await getConnection())
+  )
+    return true;
   const s = await getSession(req);
   if (isUnlocked(req, s?.email)) return true;
   json(res, 401, { ok: false, error: 'Enter the PIN to change settings.', pin: true });

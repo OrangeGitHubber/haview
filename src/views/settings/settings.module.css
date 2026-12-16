@@ -1066,3 +1066,14 @@
   color: var(--text-3, var(--text-dim));
   font-weight: 400;
 }
+
+/* a link-looking button inside a sentence ("Add one in Connections") */
+.linkBtn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

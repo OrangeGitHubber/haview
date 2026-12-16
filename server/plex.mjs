@@ -14,55 +14,96 @@
  *   GET /plex/thumb?p=<path>    → a poster, resized by Plex (the token never reaches the browser);
  *                                 &ar=wide (16:9 backdrop) or &ar=square (album art)
  *
- * Optional: set PLEX_URL (e.g. http://192.168.1.20:32400) and PLEX_TOKEN (or
- * PLEX_TOKEN_FILE) on the container. Without them the widget says how to set
+ * Optional: connect Plex in Settings → Connections (connections.mjs), or set
+ * PLEX_URL (e.g. http://192.168.1.20:32400) and PLEX_TOKEN (or PLEX_TOKEN_FILE)
+ * on the container, which win. Without them the widget says how to set
  * it up and nothing else changes.
  */
-import { readFileSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { clientForIp, macForName } from './unifi.mjs';
 import { DATA } from './config-store.mjs';
 
-const env = process.env;
-const URL_BASE = (env.PLEX_URL || '').trim().replace(/\/+$/, '');
+import {
+  registerTest,
+  onConnectionChange,
+  getConnectionConfig,
+  isComplete,
+  reportStatus,
+} from './connections.mjs';
 
-function token() {
-  const direct = (env.PLEX_TOKEN || '').trim();
-  if (direct) return direct;
-  if (!env.PLEX_TOKEN_FILE) return '';
-  try {
-    return readFileSync(env.PLEX_TOKEN_FILE, 'utf8').trim();
-  } catch {
-    return '';
-  }
-}
-
-if (URL_BASE || env.PLEX_TOKEN || env.PLEX_TOKEN_FILE) {
-  if (!URL_BASE || !token()) {
-    console.warn('plex: recently-added widget is half set up; it needs PLEX_URL and PLEX_TOKEN (or PLEX_TOKEN_FILE).');
-  }
-  if (URL_BASE && !/^https?:\/\//i.test(URL_BASE)) {
-    console.warn(`plex: PLEX_URL should start with http:// or https:// (got ${URL_BASE}).`);
-  }
+/** the connection (Settings → Connections or PLEX_URL / PLEX_TOKEN[_FILE]) */
+function conf() {
+  const c = getConnectionConfig('plex');
+  return isComplete('plex', c)
+    ? {
+        id: c.id,
+        url: String(c.url).replace(/\/+$/, ''),
+        token: String(c.token),
+      }
+    : null;
 }
 
 export function isPlexConfigured() {
-  return !!(URL_BASE && token());
+  return !!conf();
+}
+
+function need() {
+  const c = conf();
+  if (!c) throw new Error('Plex is not connected: add it in Settings → Connections');
+  return c;
 }
 
 /** the Plex API, JSON; throws with a short reason on failure */
-async function plexGet(path, params = {}) {
-  const u = new URL(URL_BASE + path);
+async function plexGet(path, params = {}, c = need()) {
+  const u = new URL(c.url + path);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
-  const r = await fetch(u, {
-    headers: { Accept: 'application/json', 'X-Plex-Token': token() },
-    signal: AbortSignal.timeout(10000),
-  });
-  if (r.status === 401) throw new Error('Plex refused the token (401)');
-  if (!r.ok) throw new Error(`Plex answered ${r.status}`);
+  let r;
+  try {
+    r = await fetch(u, {
+      headers: { Accept: 'application/json', 'X-Plex-Token': c.token },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw new Error(`Can't reach Plex at ${c.url}`);
+  }
+  if (r.status >= 300 && r.status < 400)
+    throw new Error(`${c.url} redirects somewhere else. Enter the address it ends up at`);
+  const fail =
+    r.status === 401 ? 'Plex refused the token (401)' : !r.ok ? `Plex answered ${r.status}` : null;
+  if (c.id) reportStatus('plex', c.id, fail ? { ok: false, error: fail } : { ok: true });
+  if (fail) throw new Error(fail);
   return r.json();
 }
+
+/** Settings → Connections: the server answers and takes the token */
+registerTest('plex', async (raw) => {
+  const c = {
+    url: String(raw.url).replace(/\/+$/, ''),
+    token: String(raw.token),
+  };
+  const id = await plexGet('/identity', {}, c).catch((e) => {
+    throw new Error(`${e.message}.`);
+  });
+  // /identity answers without a token; this one doesn't
+  await plexGet('/library/sections', {}, c).catch((e) => {
+    throw new Error(`${e.message}.`);
+  });
+  const v = id?.MediaContainer?.version;
+  return {
+    ok: true,
+    summary: `Plex Media Server${v ? ` ${String(v).split('-')[0]}` : ''} answered.`,
+  };
+});
+
+onConnectionChange('plex', () => {
+  cache = { at: 0, items: null, error: null };
+  inflight = null;
+  sessCache = { at: 0, sessions: null };
+  sessInflight = null;
+  serverMac = { at: 0, mac: null };
+});
 
 /* ---------- recently added, cached so many screens cost one Plex call ---------- */
 
@@ -322,13 +363,13 @@ function startSecondsPoll() {
 }
 startSecondsPoll();
 
-/** the Plex server's own MAC, from its address in PLEX_URL */
+/** the Plex server's own MAC, from its address */
 let serverMac = { at: 0, mac: null };
 async function plexServerMac() {
   if (Date.now() - serverMac.at < 10 * 60000) return serverMac.mac;
   let mac = null;
   try {
-    mac = (await clientForIp(new URL(URL_BASE).hostname))?.mac ?? null;
+    mac = (await clientForIp(new URL(need().url).hostname))?.mac ?? null;
   } catch {
     /* no MAC: the server row just shows no Plex cell */
   }
@@ -487,11 +528,12 @@ async function stop(req, res) {
     sessCache = { at: 0, sessions: null }; // look it up fresh
     const s = (await sessions()).find((x) => x.key === key);
     if (!s || !s.sid) return json(res, 404, { error: 'That stream has already ended.' });
-    const t = new URL(URL_BASE + '/status/sessions/terminate');
+    const c = need();
+    const t = new URL(c.url + '/status/sessions/terminate');
     t.searchParams.set('sessionId', s.sid);
     t.searchParams.set('reason', 'Stopped from the haview dashboard');
     const r = await fetch(t, {
-      headers: { 'X-Plex-Token': token() },
+      headers: { 'X-Plex-Token': c.token },
       signal: AbortSignal.timeout(10000),
     });
     if (!r.ok) {
@@ -519,7 +561,7 @@ export async function handlePlex(req, res) {
 
   if (!isPlexConfigured()) {
     return json(res, 503, {
-      error: 'Plex is not set up: add PLEX_URL and PLEX_TOKEN to the haview container.',
+      error: 'Plex is not connected: add it in Settings → Connections.',
     });
   }
 
@@ -563,7 +605,8 @@ export async function handlePlex(req, res) {
     }
     const w = Math.min(Math.max(Number(u.searchParams.get('w')) || 300, 60), 1280);
     try {
-      const t = new URL(URL_BASE + '/photo/:/transcode');
+      const c = need();
+      const t = new URL(c.url + '/photo/:/transcode');
       t.searchParams.set('url', p);
       t.searchParams.set('width', String(w));
       const ar = u.searchParams.get('ar');
@@ -571,7 +614,7 @@ export async function handlePlex(req, res) {
       t.searchParams.set('height', String(Math.round(h)));
       t.searchParams.set('minSize', '1');
       const r = await fetch(t, {
-        headers: { 'X-Plex-Token': token() },
+        headers: { 'X-Plex-Token': c.token },
         signal: AbortSignal.timeout(10000),
       });
       if (!r.ok) return json(res, 502, { error: `Plex answered ${r.status}` });

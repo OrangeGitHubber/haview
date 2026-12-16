@@ -502,7 +502,7 @@ function useTick(on: boolean): number {
  * album, who is watching on which player, a live progress bar with when it
  * ends, and the summary. Only the stream of the pill that was tapped (each
  * viewer has their own pill). Falls back to the Plex sensor's card when the haview server
- * has no Plex access (PLEX_URL / PLEX_TOKEN not set).
+ * has no Plex connection (Settings → Connections).
  */
 export function PlexPopup({
   user,

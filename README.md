@@ -123,7 +123,8 @@ To build it yourself, put your values in `deploy/docker-compose.yml` and run
 
 ## Optional extras
 
-Each needs a little setup. Without it, everything else works.
+Each needs a little setup. Without it, everything else works. Every service is connected in one
+place, **Settings → Connections**, for all screens at once ([Connections](docs/connections.md)).
 
 | Extra                  | What you get                                                                 | Setup                           |
 | ---------------------- | ---------------------------------------------------------------------------- | ------------------------------- |
@@ -139,7 +140,7 @@ One container runs a small Node server that:
 - serves the dashboard (a static Preact + TypeScript app);
 - passes everything for Home Assistant through `/ha` and adds the token on the server. Browsers
   never see the token, and Home Assistant needs no CORS settings;
-- keeps the connection, profiles, shared alert rules, photos and plugin connections in `/data`.
+- keeps the connections (Settings → Connections), profiles, shared alert rules and photos in `/data`.
 
 ## Development
 

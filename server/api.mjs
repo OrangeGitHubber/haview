@@ -1,7 +1,5 @@
 import {
   getConnection,
-  setConnection,
-  normalizeHassUrl,
   listProfiles,
   readProfile,
   writeProfile,
@@ -11,6 +9,8 @@ import {
 } from './config-store.mjs';
 import { handleMedia } from './media.mjs';
 import { handlePin } from './pin.mjs';
+import { handleConnections, saveConnection, isAdmin, connectionsOf } from './connections.mjs';
+import { getSession } from './auth.mjs';
 
 function json(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -46,6 +46,11 @@ export async function handleConfig(req, res) {
     return;
   }
 
+  if (url === '/config/connections' || url.startsWith('/config/connections/')) {
+    await handleConnections(req, res, url, (await getSession(req))?.email);
+    return;
+  }
+
   if (url === '/config/connection') {
     if (req.method === 'GET') {
       const conn = await getConnection();
@@ -61,36 +66,23 @@ export async function handleConfig(req, res) {
         json(res, 400, { ok: false, error: 'Invalid JSON.' });
         return;
       }
-      const hassUrl = normalizeHassUrl(body && body.hassUrl);
-      const token = String((body && body.token) || '').trim();
-      if (!hassUrl || !token) {
-        json(res, 400, { ok: false, error: 'Both a URL and a token are required.' });
-        return;
-      }
-      // validate against HA from the container (no CORS server-side)
-      let r;
-      try {
-        r = await fetch(hassUrl + '/api/', { headers: { Authorization: `Bearer ${token}` } });
-      } catch {
-        json(res, 200, {
+      // the first-time setup screen; Settings → Connections uses /config/connections
+      const first = connectionsOf('ha').length === 0;
+      const email = (await getSession(req))?.email;
+      if (!first && !isAdmin(email)) {
+        json(res, 403, {
           ok: false,
-          error: `Could not reach Home Assistant at ${hassUrl}. Check the URL (with http/https and port) and that HA is reachable from the dashboard container.`,
+          error: 'Only the logins in HAVIEW_ADMIN_EMAILS may change connections.',
         });
         return;
       }
-      if (r.status === 401 || r.status === 403) {
-        json(res, 200, {
-          ok: false,
-          error: 'Home Assistant rejected the token. Create a fresh long-lived token (Profile → Security) and paste it exactly.',
-        });
-        return;
-      }
-      if (!r.ok) {
-        json(res, 200, { ok: false, error: `Home Assistant returned ${r.status} for /api/.` });
-        return;
-      }
-      await setConnection(hassUrl, token);
-      json(res, 200, { ok: true });
+      const [code, out] = await saveConnection(
+        'ha',
+        first ? 'new' : connectionsOf('ha')[0].id,
+        { values: { url: body?.hassUrl }, secrets: { token: body?.token } },
+        email,
+      );
+      json(res, code, out);
       return;
     }
     res.writeHead(405).end('Method not allowed');

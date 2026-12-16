@@ -1,13 +1,11 @@
 import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadConnections, getConnectionConfig } from './connections.mjs';
 
 const DATA = process.env.DATA_DIR || '/data';
-const CONN_FILE = join(DATA, 'connection.json');
 const PROFILES_DIR = join(DATA, 'profiles');
 const TEMPLATES_DIR = fileURLToPath(new URL('./templates', import.meta.url));
-
-let connCache; // { hassUrl, token } | null | undefined (undefined = not loaded)
 
 export function normalizeHassUrl(url) {
   let u = String(url || '').trim();
@@ -16,23 +14,12 @@ export function normalizeHassUrl(url) {
   return u.replace(/\/+$/, '');
 }
 
-/** The stored HA connection { hassUrl, token }, or null if unconfigured. */
+/** The Home Assistant connection { hassUrl, token }, or null if unconfigured
+    (kept in Settings → Connections, see connections.mjs). */
 export async function getConnection() {
-  if (connCache !== undefined) return connCache;
-  try {
-    const parsed = JSON.parse(await readFile(CONN_FILE, 'utf8'));
-    connCache = parsed && parsed.hassUrl && parsed.token ? parsed : null;
-  } catch {
-    connCache = null;
-  }
-  return connCache;
-}
-
-export async function setConnection(hassUrl, token) {
-  await mkdir(DATA, { recursive: true });
-  connCache = { hassUrl: normalizeHassUrl(hassUrl), token: String(token).trim() };
-  await writeFile(CONN_FILE, JSON.stringify(connCache), { mode: 0o600 });
-  return connCache;
+  await loadConnections();
+  const c = getConnectionConfig('ha');
+  return c && c.url && c.token ? { hassUrl: c.url, token: c.token } : null;
 }
 
 /* ---------- config profiles ---------- */

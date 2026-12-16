@@ -249,3 +249,13 @@
   overflow-y: auto;
   margin-bottom: 12px;
 }
+
+.linkBtn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
