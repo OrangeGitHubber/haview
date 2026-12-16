@@ -1,0 +1,74 @@
+/* ⓘ button: small visible circle, 32 px tap target */
+.btn {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin: -8px -6px -8px 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-3, var(--text-dim));
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.open {
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .btn:hover {
+    color: var(--accent);
+  }
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.text {
+  margin-top: 6px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1.5;
+}
+
+.text p {
+  margin: 0;
+}
+
+.text p + p,
+.text ul {
+  margin-top: 6px;
+}
+
+.text ul {
+  margin-bottom: 0;
+  padding-left: 18px;
+}
+
+.wrap {
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

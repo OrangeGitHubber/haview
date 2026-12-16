@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
 import { useEntitiesByDomain } from '../lib/ha/entities';
 import { isSettingEntity, labelsOf } from '../lib/ha/registryFlags';
 import { isLightEntity, isLightSwitch } from '../lib/lightish';
 import { displayName } from '../lib/names';
 import { ensureLabels, haLabels, labelName } from '../lib/ha/labels';
 import { useCountedLights } from './PageHeader';
-import { Section, Field } from './OptionsDialog';
+import { Section, Field, CheckItem } from './OptionsDialog';
+import { InfoButton, InfoText, useInfo } from './InfoTip';
 import {
   newId,
   removeElement,
@@ -32,6 +34,36 @@ import opt from './options.module.css';
  * Which lights the "lights on" pill counts. Device settings (status LEDs,
  * button backlights: HA's entity category) are left out unless ticked here.
  */
+/** a name (+ ⓘ) with a short visible note, and its button on the right */
+function Summary({
+  name,
+  note,
+  info,
+  children,
+}: {
+  name: string;
+  note?: ComponentChildren;
+  info?: ComponentChildren;
+  children?: ComponentChildren;
+}) {
+  const [open, toggle] = useInfo();
+  return (
+    <div>
+      <div class={opt.summary}>
+        <span class={opt.summaryText}>
+          <span class={opt.summaryLine}>
+            <span class={opt.summaryName}>{name}</span>
+            {info && <InfoButton open={open} onToggle={toggle} about={name} />}
+          </span>
+          {note && <span class={opt.dim}>{note}</span>}
+        </span>
+        {children}
+      </div>
+      {info && open && <InfoText>{info}</InfoText>}
+    </div>
+  );
+}
+
 function LightChooser() {
   const [open, setOpen] = useState(false);
   const h = settings.value.header;
@@ -54,18 +86,15 @@ function LightChooser() {
   };
   return (
     <>
-      <div class={opt.summary}>
-        <span class={opt.summaryText}>
-          <span class={opt.summaryName}>Lights counted</span>
-          <span class={opt.dim}>
-            {counted.size} of {all.length}: lights, plus switches with the light label or named
-            light/lamp (status LEDs and backlights are left out)
-          </span>
-        </span>
+      <Summary
+        name="Lights counted"
+        note={`${counted.size} of ${all.length}`}
+        info="Lights, plus switches with the light label or named “… light” / “… lamp”. Status LEDs and backlights are left out. Choose… to add or drop single ones."
+      >
         <button class={opt.segBtn} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Done' : 'Choose…'}
         </button>
-      </div>
+      </Summary>
       {open && (
         <ul class={opt.checklist}>
           {sorted.map((l) => (
@@ -129,25 +158,20 @@ function LightLabels() {
     });
   return (
     <>
-      <Field label="Light label">
+      <Field
+        label="Light label"
+        info="Switches with this Home Assistant label count as lights, whatever their name. Switches named “… light” or “… lamp” count anyway."
+      >
         <LabelSelect
           value={h.lightLabel}
           onChange={(v) => updateHeader({ lightLabel: v })}
           none="None (names only)"
         />
       </Field>
-      <p class={opt.dim}>
-        Switches with this Home Assistant label count as lights, whatever their name. Switches named
-        “… light” or “… lamp” count anyway.
-      </p>
-      <div class={opt.summary}>
-        <span class={opt.summaryText}>
-          <span class={opt.summaryName}>Light groups</span>
-          <span class={opt.dim}>
-            Another label, such as “Kids lights”, gets its own pill (“2 kids lights on”) while any
-            of them is on. They still count in “lights on”.
-          </span>
-        </span>
+      <Summary
+        name="Light groups"
+        info="Another label, such as “Kids lights”, gets its own pill (“2 kids lights on”) while any of them is on. They still count in “lights on”."
+      >
         <button
           class={opt.segBtn}
           onClick={() =>
@@ -158,7 +182,7 @@ function LightLabels() {
         >
           Add group
         </button>
-      </div>
+      </Summary>
       {h.lightGroups.map((g) => (
         <div key={g.id} class={opt.groupRow}>
           <LabelSelect
@@ -246,19 +270,18 @@ export function HeaderOptions() {
     setHeaderAlerts([...alerts, ...add]);
   };
 
-  const pill = (key: 'lights' | 'locks' | 'open' | 'plex', label: string) => (
-    <label class={opt.checkItem}>
-      <input
-        type="checkbox"
-        checked={h[key]}
-        onChange={(e) => updateHeader({ [key]: (e.target as HTMLInputElement).checked })}
-      />
-      <span class={opt.checkName}>{label}</span>
-    </label>
+  const pill = (key: 'lights' | 'locks' | 'open' | 'plex', label: string, info: string) => (
+    <CheckItem
+      checked={h[key]}
+      onChange={(v) => updateHeader({ [key]: v })}
+      label={label}
+      info={info}
+    />
   );
 
   return (
-    <div class={opt.form}>
+    // inline in the Settings panel, which has its own padding
+    <div class={opt.form} style={{ padding: '6px 0 0' }}>
       <Section title="Page title">
         <div class={opt.seg}>
           {(
@@ -279,7 +302,10 @@ export function HeaderOptions() {
         </div>
       </Section>
 
-      <Section title="Clock layout">
+      <Section
+        title="Clock layout"
+        info="Stacked: the time over the date and weather. One row: date and weather, then a bigger time at the right. Side block: the biggest time, with the date and weather beside it. Phones always use Stacked."
+      >
         <div class={opt.seg}>
           {(
             [
@@ -297,26 +323,14 @@ export function HeaderOptions() {
             </button>
           ))}
         </div>
-        <p class={opt.dim}>
-          Stacked: time over the date and weather. One row: date and weather, then a bigger time at
-          the right. Side block: the biggest time, with the date and weather beside it. Phones
-          always use Stacked.
-        </p>
       </Section>
 
       <Section title="Clock and weather colour">
-        <label class={opt.checkItem}>
-          <input
-            type="checkbox"
-            checked={h.clockFollowAccent}
-            onChange={(e) =>
-              updateHeader({
-                clockFollowAccent: (e.target as HTMLInputElement).checked,
-              })
-            }
-          />
-          <span class={opt.checkName}>Follow the profile colour (accent)</span>
-        </label>
+        <CheckItem
+          checked={h.clockFollowAccent}
+          onChange={(v) => updateHeader({ clockFollowAccent: v })}
+          label="Follow the accent colour"
+        />
         {!h.clockFollowAccent && (
           <Field label="Own colour">
             <input
@@ -333,10 +347,17 @@ export function HeaderOptions() {
         )}
       </Section>
 
-      <Section title="Weather popup (tap the clock)">
-        {!h.weather && (
-          <p class={opt.dim}>Using the settings of your weather card until you change them here.</p>
-        )}
+      <Section
+        title="Weather popup"
+        info={
+          <>
+            <p>Opens when you tap the clock on the header.</p>
+            {!h.weather && (
+              <p>It uses the settings of your weather card until you change them here.</p>
+            )}
+          </>
+        }
+      >
         <EntityChooser
           current={w.entityId}
           filter={(en) => en.entity_id.startsWith('weather.')}
@@ -357,28 +378,23 @@ export function HeaderOptions() {
             ))}
           </div>
         </Field>
-        <label class={opt.checkItem}>
-          <input
-            type="checkbox"
-            checked={w.liveSky}
-            onChange={(e) => setWeather({ liveSky: (e.target as HTMLInputElement).checked })}
-          />
-          <span class={opt.checkName}>
-            Live sky (rain, snow, sun or moon moving behind the temperature)
-          </span>
-        </label>
-        <label class={opt.checkItem}>
-          <input
-            type="checkbox"
-            checked={w.hourlyCurve}
-            onChange={(e) => setWeather({ hourlyCurve: (e.target as HTMLInputElement).checked })}
-          />
-          <span class={opt.checkName}>
-            Temperature curve for the next hours (off: a plain row of hours)
-          </span>
-        </label>
+        <CheckItem
+          checked={w.liveSky}
+          onChange={(v) => setWeather({ liveSky: v })}
+          label="Live sky"
+          info="Rain, snow, the sun or the moon moving behind the temperature."
+        />
+        <CheckItem
+          checked={w.hourlyCurve}
+          onChange={(v) => setWeather({ hourlyCurve: v })}
+          label="Temperature curve"
+          info="A curve of the temperature over the next hours. Off: a plain row of hours."
+        />
         <TextSizeRow scale={w.fontScale} onChange={(pct) => setWeather({ fontScale: pct })} />
-        <Field label="Closes by itself (weather and lights popups)">
+        <Field
+          label="Closes by itself"
+          info="How long the weather and lights popups stay open without a touch."
+        >
           <div class={opt.seg}>
             {CLOSE_CHOICES.map((n) => (
               <button
@@ -393,67 +409,66 @@ export function HeaderOptions() {
         </Field>
       </Section>
 
-      <Section title="House pills">
-        <p class={opt.dim}>Tap a pill on the header to see the list (lights by room).</p>
-        {pill('lights', 'Lights on (or "Lights off")')}
-        {pill('locks', 'Unlocked locks (only while a lock is unlocked)')}
-        {pill('open', 'Doors and windows open (door sensors)')}
-        {pill('plex', 'Plex: one pill per person watching, at home or away (who and what)')}
+      <Section
+        title="House pills"
+        info="Small status pills on the header. Tap one on the dashboard to see the list behind it (lights by room)."
+      >
+        {pill('lights', 'Lights on', 'How many lights are on, or “Lights off” when none are.')}
+        {pill('locks', 'Unlocked locks', 'Shows only while a lock is unlocked.')}
+        {pill('open', 'Doors and windows open', 'From the door and window sensors.')}
+        {pill('plex', 'Plex', 'One pill per person watching, at home or away: who, and what.')}
         <LightLabels />
         <LightChooser />
       </Section>
 
-      <Section title="Alert pills">
-        <label class={opt.checkItem}>
-          <input
-            type="checkbox"
-            checked={h.sharedAlerts}
-            onChange={(e) => setUseShared((e.target as HTMLInputElement).checked)}
-          />
-          <span class={opt.checkName}>Share these rules with all profiles</span>
-        </label>
-        <p class={opt.dim}>
-          {h.sharedAlerts
-            ? 'One list for every screen: a change here shows on all profiles that share (within a minute). Pill names you set travel along.'
-            : "This profile keeps its own list. Turn sharing on to use the shared list again (this profile's list is kept, unused)."}
-        </p>
+      <Section
+        title="Alert pills"
+        info="A pill appears on the header only while its rule holds (a door open, a temperature over a limit…). Tap it on the dashboard for the device."
+      >
+        <CheckItem
+          checked={h.sharedAlerts}
+          onChange={setUseShared}
+          label="Share with all profiles"
+          info={
+            h.sharedAlerts
+              ? 'One list for every screen: a change here shows on all profiles that share, within a minute. Pill names you set travel along.'
+              : "This profile keeps its own list. Turn sharing on to use the shared list again (this profile's own list is kept, unused)."
+          }
+        />
         {!h.sharedAlerts && (
-          <div class={opt.summary}>
-            <span class={opt.summaryText}>
-              <span class={opt.summaryName}>Replace the shared rules with this list</span>
-              <span class={opt.dim}>
-                {pushed
-                  ? 'Done: every sharing profile now shows these rules.'
-                  : `Shared now: ${sharedPills.value?.alerts.length ?? 0} rule(s)`}
-              </span>
-            </span>
+          <Summary
+            name="Replace the shared rules"
+            note={
+              pushed
+                ? 'Done: every sharing profile now shows these rules.'
+                : `Shared now: ${sharedPills.value?.alerts.length ?? 0} rule(s)`
+            }
+            info="Copies this profile's list over the shared list, so every profile that shares shows these rules."
+          >
             <button
               class={opt.segBtn}
               onClick={() => void pushOwnToShared().then((ok) => setPushed(ok))}
             >
               Push to all
             </button>
-          </div>
+          </Summary>
         )}
         <AlertRulesEditor
           items={alerts}
           onChange={setHeaderAlerts}
           startClosed
-          hint="A pill appears on the header only while its rule holds (door open, temperature over a limit…). Tap it for the device."
         />
         {ribbons().map((r) => {
           const fresh = r.items.filter((it) => !alerts.some((x) => sameRule(x, it)));
           return (
-            <div key={r.id} class={opt.summary}>
-              <span class={opt.summaryText}>
-                <span class={opt.summaryName}>Alert ribbon on {r.pageTitle}</span>
-                <span class={opt.dim}>
-                  {r.items.length} rule{r.items.length === 1 ? '' : 's'}
-                  {fresh.length < r.items.length
-                    ? `, ${r.items.length - fresh.length} already here`
-                    : ''}
-                </span>
-              </span>
+            <Summary
+              key={r.id}
+              name={`Alert ribbon on ${r.pageTitle}`}
+              note={`${r.items.length} rule${r.items.length === 1 ? '' : 's'}${
+                fresh.length < r.items.length ? `, ${r.items.length - fresh.length} already here` : ''
+              }`}
+              info="An older alert ribbon card on that page. Copy its rules here, then remove the ribbon so the alerts don't show twice."
+            >
               {fresh.length > 0 && (
                 <button class={opt.segBtn} onClick={() => copyFrom(r.items)}>
                   Copy rules
@@ -468,7 +483,7 @@ export function HeaderOptions() {
                   Remove ribbon
                 </button>
               )}
-            </div>
+            </Summary>
           );
         })}
       </Section>

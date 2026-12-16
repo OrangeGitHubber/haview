@@ -49,11 +49,6 @@ export function ExportImport() {
 
   return (
     <div class={styles.exportImport}>
-      <p class={styles.dim}>
-        Copies the whole dashboard setup (widgets, entities, calendars, title) between devices or
-        households. Your Home Assistant URL and token are <strong>not</strong> included — each
-        device connects with its own.
-      </p>
       <div class={styles.buttonRow}>
         <button class={styles.primaryBtn} onClick={download}>
           Export settings…

@@ -1,6 +1,8 @@
 import { PinSettings } from './PinSettings';
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
+import type { SettingsRowProps } from '../../plugins/types';
+import { InfoButton, InfoText, WithInfo, useInfo } from '../../components/InfoTip';
 import { settings, updateSettings } from '../../lib/settings';
 import { fmtTime } from '../../lib/datetime';
 import { themes } from '../../lib/themes';
@@ -77,7 +79,7 @@ const CATEGORIES: { id: CatId; label: string; hint: string }[] = [
   { id: 'screen', label: 'Screen', hint: 'Size, time zone, night dimming and screensaver' },
   { id: 'alarms', label: 'Alarms', hint: 'Takes over the screen when something is wrong' },
   { id: 'plugins', label: 'Plugins', hint: 'Extra pages that show another app. Off until you turn them on, per profile' },
-  { id: 'profiles', label: 'Profiles', hint: '' },
+  { id: 'profiles', label: 'Profiles', hint: 'Saved dashboards, shared by every screen. Each screen picks the one it shows; changes save by themselves' },
   { id: 'system', label: 'System', hint: 'Home Assistant connection, PIN, backup, updates, troubleshooting' },
 ];
 
@@ -102,24 +104,36 @@ function Toggle({
   );
 }
 
-/** one setting: label (+ optional hint) on the left, its control on the right */
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: ComponentChildren;
-}) {
+/** one setting: name (+ ⓘ for its explanation, + an optional visible note)
+    on the left, its control on the right; the explanation opens full width */
+function Row({ label, hint, note, wide, children }: SettingsRowProps) {
+  const [open, toggle] = useInfo();
+  const info = hint && open && <InfoText class={styles.rowFull}>{hint}</InfoText>;
   return (
     <div class={styles.row}>
       <div class={styles.rowLabel}>
-        <span>{label}</span>
-        {hint && <small>{hint}</small>}
+        <span class={styles.rowName}>
+          {label}
+          {hint && <InfoButton open={open} onToggle={toggle} about={label} />}
+        </span>
+        {note && <small>{note}</small>}
       </div>
-      <div class={styles.rowControl}>{children}</div>
+      {wide && info}
+      <div class={wide ? styles.rowFull : styles.rowControl}>{children}</div>
+      {!wide && info}
     </div>
+  );
+}
+
+/** a group heading inside a section, with an optional ⓘ explanation */
+function Subhead({ title, info }: { title: string; info?: ComponentChildren }) {
+  return (
+    <WithInfo
+      class={styles.subheadWrap}
+      head={<h2 class={styles.subhead}>{title}</h2>}
+      about={title}
+      info={info}
+    />
   );
 }
 
@@ -173,7 +187,7 @@ export default function SettingsView() {
           <div class={styles.rows}>
             <LookRows Row={Row} part="look" />
             {s.look === 'classic' && (
-              <Row label="Mode">
+              <Row label="Mode" hint="Auto follows the device's own light or dark setting.">
                 <div class={styles.modeRow}>
                   {(['auto', 'dark', 'light'] as const).map((m) => (
                     <button
@@ -187,7 +201,10 @@ export default function SettingsView() {
                 </div>
               </Row>
             )}
-            <Row label="Accent color">
+            <Row
+              label="Accent color"
+              hint="The highlight colour: buttons, switches that are on, card titles. With a look other than Classic, the first chip keeps the look's own colour; + picks any colour."
+            >
               <div class={styles.swatchRow}>
                 {s.look !== 'classic' && (
                   <button
@@ -248,9 +265,13 @@ export default function SettingsView() {
                 </label>
               </div>
             </Row>
-            <h2 class={styles.subhead}>Cards</h2>
+            <Subhead title="Cards" />
             <LookRows Row={Row} part="cards" />
-            <Row label="Card opacity" hint={`${s.cardOpacity}%`}>
+            <Row
+              label="Card opacity"
+              note={`${s.cardOpacity}%`}
+              hint="How solid the cards are. Lower lets the page background show through."
+            >
               <input
                 type="range"
                 class={styles.slider}
@@ -265,7 +286,9 @@ export default function SettingsView() {
             {s.cardStyle === 'glass' && (
               <Row
                 label="Glass frost"
-                hint={`${s.glassBlur}% · clear glass → milky frost (ease off on a Raspberry Pi)`}
+                note={`${s.glassBlur}%`}
+                hint="From clear glass (0 %) to milky frost (100 %). Frost costs graphics power: keep it low on a Raspberry Pi."
+
               >
                 <input
                   type="range"
@@ -280,14 +303,20 @@ export default function SettingsView() {
                 />
               </Row>
             )}
-            <Row label="Card titles" hint="Default for every page; a page (✎ → Page…) or a card can override it">
+            <Row
+              label="Card titles"
+              hint="The default for every page. One page can change it (✎ on the page, then Page…), and so can one card."
+            >
               <Toggle
                 label="Show card titles"
                 checked={s.showTitles}
                 onChange={(v) => updateSettings({ showTitles: v })}
               />
             </Row>
-            <Row label="Title color">
+            <Row
+              label="Title color"
+              hint="Colour of the card titles. The button next to the colour goes back to the accent (or the look's) colour."
+            >
               <div class={styles.inline}>
                 <input
                   type="color"
@@ -317,7 +346,7 @@ export default function SettingsView() {
           <div class={styles.rows}>
             <Row
               label="Page header"
-              hint="Greeting, page title, big clock, date, weather and house status above the page. Tap a pill for the list behind it, tap the clock for the weather."
+              hint="A bar above the page with a greeting, the page title, a big clock, the date, the weather and house status pills. On the dashboard, tap a pill for the list behind it, or the clock for the weather."
             >
               <div class={styles.modeRow}>
                 {(
@@ -343,23 +372,28 @@ export default function SettingsView() {
 
         {cat === 'pages' && (
           <div class={styles.rows}>
-            <label class={styles.stackField}>
-              Dashboard name (top of the sidebar)
+            <Row label="Dashboard name" hint="Shown at the top of the sidebar.">
               <input
                 type="text"
+                class={`${styles.select} ${styles.textInput}`}
                 value={s.title}
+                aria-label="Dashboard name"
                 onInput={(e) => updateSettings({ title: (e.target as HTMLInputElement).value })}
               />
-            </label>
-            <label class={styles.stackField}>
-              Subtitle
+            </Row>
+            <Row label="Subtitle" hint="The small line under the dashboard name in the sidebar.">
               <input
                 type="text"
+                class={`${styles.select} ${styles.textInput}`}
                 value={s.subtitle}
+                aria-label="Subtitle"
                 onInput={(e) => updateSettings({ subtitle: (e.target as HTMLInputElement).value })}
               />
-            </label>
-            <Row label="Navigation" hint="Sidebar on the left, or a floating dock at the bottom of the screen">
+            </Row>
+            <Row
+              label="Navigation"
+              hint="Sidebar: the page list down the left side. Floating dock: a bar of page buttons at the bottom of the screen."
+            >
               <div class={styles.modeRow}>
                 {(
                   [
@@ -379,11 +413,8 @@ export default function SettingsView() {
             </Row>
             <Row
               label="Return to main page"
-              hint={
-                s.returnHomeMinutes > 0
-                  ? `Minutes without a touch on any other page (or here in Settings) before the screen goes back to ${s.pages[0]?.title ?? 'the first page'}. 0 = never.`
-                  : 'Off — the screen stays on whatever page was last opened.'
-              }
+              note={s.returnHomeMinutes > 0 ? `After ${s.returnHomeMinutes} min` : 'Off'}
+              hint={`Minutes without a touch, on any other page or here in Settings, before the screen goes back to ${s.pages[0]?.title ?? 'the first page'}. 0 = stay on whatever page was last opened.`}
             >
               <input
                 type="number"
@@ -401,10 +432,25 @@ export default function SettingsView() {
                 }}
               />
             </Row>
-            <h2 class={styles.subhead}>Pages</h2>
+            <Subhead
+              title="Pages"
+              info={
+                <>
+                  <p>
+                    Add, order, rename and hide the pages in the navigation here. Everything about one
+                    page (its cards, background, card titles, icon) is on the page itself: ✎, then
+                    Page….
+                  </p>
+                  <p>
+                    Floor tabs are ordered here too but can't be deleted (tick Hidden instead); their
+                    areas and cards are set with the ⚙ button on the floor tab.
+                  </p>
+                </>
+              }
+            />
             <Row
               label="Floor tabs from Home Assistant"
-              hint="A tab per HA floor, with a panel per area and its devices. Built live: new floors, areas and devices in HA show up by themselves."
+              hint="A tab for every Home Assistant floor, with a panel per area and its devices. Built live: floors, areas and devices added in Home Assistant show up by themselves."
             >
               <Toggle
                 label="Floor tabs from Home Assistant"
@@ -412,19 +458,17 @@ export default function SettingsView() {
                 onChange={(v) => updateSettings({ floorTabs: v })}
               />
             </Row>
-            <p class={styles.dim}>
-              Add, order, rename and hide the pages in the navigation. Everything about one page (its
-              cards, background, card titles, icon) is on the page itself: ✎, then Page…. Floor tabs
-              are arranged here too but can't be deleted (tick Hidden instead); their areas and cards
-              are set with the ⚙ button on the floor tab.
-            </p>
             <PagesEditor />
           </div>
         )}
 
         {cat === 'screen' && (
           <div class={styles.rows}>
-            <Row label="Display scale" hint={`${s.uiScale}% · text size on this screen`}>
+            <Row
+              label="Display scale"
+              note={`${s.uiScale}%`}
+              hint="Makes all text and controls bigger or smaller, on this screen only."
+            >
               <input
                 type="range"
                 class={styles.slider}
@@ -439,11 +483,12 @@ export default function SettingsView() {
             </Row>
             <Row
               label="Timezone"
-              hint={
+              note={
                 s.timeZone
-                  ? `Clock, event times and "today" follow ${s.timeZone} — now ${fmtTime(new Date(), { hour: '2-digit', minute: '2-digit' })} there`
-                  : `Follows this device (${deviceZone}). Set a zone to see the house's day when you're away.`
+                  ? `Now ${fmtTime(new Date(), { hour: '2-digit', minute: '2-digit' })} there`
+                  : undefined
               }
+              hint={`The clock, event times and "today" follow this zone. Auto uses the device's own zone (${deviceZone}); pick the house's zone to see its day while you're away.`}
             >
               <select
                 class={styles.select}
@@ -458,14 +503,29 @@ export default function SettingsView() {
                 ))}
               </select>
             </Row>
-            <Row label="Refresh button" hint="Lower-left corner of the dashboard">
+            <Row label="Refresh button" hint="A reload button in the lower-left corner of the dashboard.">
               <Toggle
                 label="Show refresh button"
                 checked={s.showRefresh}
                 onChange={(v) => updateSettings({ showRefresh: v })}
               />
             </Row>
-            <h2 class={styles.subhead}>Night: dim or screensaver</h2>
+            <Subhead
+              title="Night: dim or screensaver"
+              info={
+                <>
+                  <p>
+                    <strong>Dim</strong> darkens the dashboard but keeps it readable.{' '}
+                    <strong>Screensaver</strong> covers it with a slow moving pattern, to protect an
+                    always-on screen from burn-in. One or the other, not both.
+                  </p>
+                  <p>
+                    It runs between From and Until, clears on any touch, mouse or key, and comes back
+                    after Resume after minutes without one.
+                  </p>
+                </>
+              }
+            />
             <Row label="When idle at night">
               <div class={styles.modeRow}>
                 {(
@@ -485,11 +545,6 @@ export default function SettingsView() {
                 ))}
               </div>
             </Row>
-            <p class={styles.dim}>
-              <strong>Dim</strong> darkens the dashboard but keeps it visible; the{' '}
-              <strong>screensaver</strong> fully covers it with a slow moving pattern to protect an
-              always-on screen from burn-in. One or the other — not both.
-            </p>
             {nightMode !== 'off' && (
               <>
                 <div class={styles.fieldRow}>
@@ -584,7 +639,10 @@ export default function SettingsView() {
                         />
                       </label>
                     </div>
-                    <Row label="Intensity" hint="Use Low on a Raspberry Pi / weak GPU">
+                    <Row
+                      label="Intensity"
+                      hint="How busy the pattern is. Use Low on a Raspberry Pi or other weak graphics."
+                    >
                       <div class={styles.modeRow}>
                         {(
                           [
@@ -607,10 +665,6 @@ export default function SettingsView() {
                     </Row>
                   </>
                 )}
-                <p class={styles.dim}>
-                  Runs during the window above and clears on any touch, mouse or keyboard activity,
-                  returning after the inactivity timeout.
-                </p>
               </>
             )}
           </div>
@@ -620,7 +674,7 @@ export default function SettingsView() {
           <div class={styles.rows}>
             <Row
               label="Water leak alarm"
-              hint="While a water sensor reads wet, the screen glows red with a banner (also over the night dim and screensaver) and the page header shows it, until the sensor is dry"
+              hint="While any of the water sensors reads wet, the whole screen glows red with a banner (over night dimming and the screensaver too) and the header shows a pill. It stops by itself when the sensor is dry."
             >
               <Toggle
                 label="Water leak alarm"
@@ -631,7 +685,7 @@ export default function SettingsView() {
             {s.waterAlarm && <WaterSensorRows />}
             <Row
               label="Package alarm"
-              hint="While the package entity is on, the screen glows brown with a banner (also over the night dim and screensaver). Tap Picked up twice on the banner to clear it"
+              hint="While the package entity is on, the screen glows brown with a banner (over night dimming and the screensaver too). Tap Picked up twice on the banner to clear it."
             >
               <Toggle
                 label="Package alarm"
@@ -657,7 +711,7 @@ export default function SettingsView() {
 
         {cat === 'system' && (
           <div class={styles.rows}>
-            <h2 class={styles.subhead}>Home Assistant connection</h2>
+            <Subhead title="Home Assistant connection" />
             <p class={styles.dim}>
               Connected to <code>{cfg?.hassUrl ?? 'not configured'}</code>
             </p>
@@ -668,32 +722,43 @@ export default function SettingsView() {
             >
               Change connection…
             </button>
-            <h2 class={styles.subhead}>PIN for changes</h2>
+            <Subhead
+              title="PIN for changes"
+              info="With a PIN, every screen asks for it before Settings, page editing, card settings or a firewall block. One PIN unlocks that screen until 5 minutes after the last change. Looking at the dashboard never needs it."
+            />
             <PinSettings />
-            <h2 class={styles.subhead}>Backup</h2>
+            <Subhead
+              title="Backup"
+              info={
+                <p>
+                  Copies the whole dashboard setup (pages, cards, entities, calendars, title) to
+                  another device or household. Your Home Assistant address and token are{' '}
+                  <strong>not</strong> included: each device connects with its own.
+                </p>
+              }
+            />
             <ExportImport />
-            <h2 class={styles.subhead}>Updates & troubleshooting</h2>
-            <Row label="Update banner" hint="Prompt to refresh when a new version deploys">
+            <Subhead title="Updates & troubleshooting" />
+            <Row
+              label="Update banner"
+              hint="Shows a banner asking to refresh when a new version of haview is deployed."
+            >
               <Toggle
                 label="Show update banner"
                 checked={s.checkUpdates}
                 onChange={(v) => updateSettings({ checkUpdates: v })}
               />
             </Row>
-            <Row label="Debug overlay" hint="Log input events (troubleshooting)">
+            <Row
+              label="Debug overlay"
+              hint="A small on-screen log of the touch, mouse and key events that wake the screen from night dimming. If the screen won't stay dimmed, turn it on and see which event appears the moment the dim clears. Turn it off when done."
+            >
               <Toggle
                 label="Show input-activity debug overlay"
                 checked={s.idleDebug}
                 onChange={(v) => updateSettings({ idleDebug: v })}
               />
             </Row>
-            {s.idleDebug && (
-              <p class={styles.dim}>
-                Shows a small on-screen log of the input events that lift night dimming. If the
-                display won't stay dimmed, leave this on and note which event appears the instant the
-                dim clears. Turn it off when done.
-              </p>
-            )}
           </div>
         )}
       </div>
@@ -717,7 +782,10 @@ function PackageEntityRow() {
     opts.unshift({ entity_id: s.packageEntity, state: 'unknown', attributes: {} } as (typeof opts)[0]);
   }
   return (
-    <Row label="Package entity" hint="Turned on by Home Assistant when a package is delivered">
+    <Row
+      label="Package entity"
+      hint="The on/off entity that Home Assistant turns on when a package is delivered."
+    >
       <select
         class={styles.select}
         value={s.packageEntity}
@@ -748,17 +816,13 @@ function WaterSensorRows() {
   const set = (id: string, v: boolean) =>
     updateSettings({ waterSensors: { ...settings.peek().waterSensors, [id]: v } });
   return (
-    // full width (not a Row's right-hand control) so the pills wrap across it
-    <div class={styles.row}>
-      <div class={styles.rowLabel}>
-        <span>Water sensors</span>
-        <small>
-          {watched.length
-            ? 'Type a sensor name and press Enter to add it; ✕ removes one'
-            : 'Nothing watched yet. Type a sensor name and press Enter to add it'}
-        </small>
-      </div>
-      <div class={styles.rowFull}>
+    // wide: the pills wrap across the full width, not as a right-hand control
+    <Row
+      label="Water sensors"
+      wide
+      note={watched.length ? undefined : 'Nothing watched yet'}
+      hint="Type a sensor name and press Enter to add it; ✕ on a pill stops watching it. Moisture sensors from Home Assistant are added by themselves."
+    >
         <EntityTokenInput
           selected={watched}
           candidates={candidates.filter((e) => !watched.includes(e))}
@@ -770,7 +834,6 @@ function WaterSensorRows() {
           }
           pillTone={(e) => (e.state === 'on' ? 'alert' : e.state === 'off' ? undefined : 'dim')}
         />
-      </div>
-    </div>
+    </Row>
   );
 }

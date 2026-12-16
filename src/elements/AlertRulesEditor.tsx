@@ -31,7 +31,8 @@ export function AlertRulesEditor({
 }: {
   items: AlertItem[];
   onChange: (next: AlertItem[]) => void;
-  hint: string;
+  /** a line above the list; leave out when the section's ⓘ explains it */
+  hint?: string;
   /** don't open the add-rule picker just because the list is empty */
   startClosed?: boolean;
 }) {
@@ -49,60 +50,68 @@ export function AlertRulesEditor({
   };
   return (
     <>
-      <p class={opt.dim}>{hint}</p>
+      {hint && <p class={opt.dim}>{hint}</p>}
       {items.length > 0 && (
         <ul class={opt.checklist}>
           {items.map((it, i) => (
-            <li key={it.id} class={opt.checkItem} style={{ cursor: 'default' }}>
+            <li
+              key={it.id}
+              class={`${opt.checkItem} ${opt.ruleItem}`}
+              style={{ cursor: 'default' }}
+            >
               <span class={opt.checkName} title={it.entityId}>
                 {displayName(useEntity(it.entityId).value, it.entityId)}
               </span>
-              <select
-                value={it.op}
-                aria-label={`Condition for ${it.entityId}`}
-                onChange={(e) =>
-                  patchItem(it.id, { op: (e.target as HTMLSelectElement).value as AlertOp })
-                }
-              >
-                {OPS.map((op) => (
-                  <option key={op.op} value={op.op}>
-                    {op.label}
-                  </option>
-                ))}
-              </select>
-              {needsValue(it.op) && (
-                <input
-                  type="text"
-                  style={{ width: '72px' }}
-                  value={it.value ?? ''}
-                  placeholder="value"
-                  aria-label={`Value for ${it.entityId}`}
-                  onInput={(e) => patchItem(it.id, { value: (e.target as HTMLInputElement).value })}
-                />
-              )}
-              <button
-                class={opt.close}
-                onClick={() => moveItem(it.id, -1)}
-                disabled={i === 0}
-                aria-label={`Move ${it.entityId} left`}
-              >
-                ◀
-              </button>
-              <button
-                class={opt.close}
-                onClick={() => moveItem(it.id, 1)}
-                disabled={i === items.length - 1}
-                aria-label={`Move ${it.entityId} right`}
-              >
-                ▶
-              </button>
-              <button
-                class={opt.close}
-                onClick={() => setItems(items.filter((x) => x.id !== it.id))}
-                aria-label={`Remove rule for ${it.entityId}`}
-              >
-                ✕
-              </button>
+              <span class={opt.ruleCtl}>
+                <select
+                  value={it.op}
+                  aria-label={`Condition for ${it.entityId}`}
+                  onChange={(e) =>
+                    patchItem(it.id, { op: (e.target as HTMLSelectElement).value as AlertOp })
+                  }
+                >
+                  {OPS.map((op) => (
+                    <option key={op.op} value={op.op}>
+                      {op.label}
+                    </option>
+                  ))}
+                </select>
+                {needsValue(it.op) && (
+                  <input
+                    type="text"
+                    style={{ width: '72px' }}
+                    value={it.value ?? ''}
+                    placeholder="value"
+                    aria-label={`Value for ${it.entityId}`}
+                    onInput={(e) =>
+                      patchItem(it.id, { value: (e.target as HTMLInputElement).value })
+                    }
+                  />
+                )}
+                <button
+                  class={opt.close}
+                  onClick={() => moveItem(it.id, -1)}
+                  disabled={i === 0}
+                  aria-label={`Move ${it.entityId} left`}
+                >
+                  ◀
+                </button>
+                <button
+                  class={opt.close}
+                  onClick={() => moveItem(it.id, 1)}
+                  disabled={i === items.length - 1}
+                  aria-label={`Move ${it.entityId} right`}
+                >
+                  ▶
+                </button>
+                <button
+                  class={opt.close}
+                  onClick={() => setItems(items.filter((x) => x.id !== it.id))}
+                  aria-label={`Remove rule for ${it.entityId}`}
+                >
+                  ✕
+                </button>
+              </span>
             </li>
           ))}
         </ul>

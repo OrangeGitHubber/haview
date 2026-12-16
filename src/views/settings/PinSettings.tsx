@@ -45,8 +45,8 @@ export function PinSettings() {
     <>
       <p class={styles.dim}>
         {info.required
-          ? 'Every screen asks for this PIN before Settings, page editing, card settings or a firewall block. One PIN unlocks everything on that screen for 5 minutes after the last change.'
-          : 'No PIN: anyone signed in can change settings and firewall blocks from any screen.'}
+          ? 'A PIN is set.'
+          : 'No PIN: anyone signed in can change settings and firewall blocks.'}
       </p>
       {info.source === 'env' && (
         <p class={styles.dim}>

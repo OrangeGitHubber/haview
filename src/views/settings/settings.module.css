@@ -100,8 +100,19 @@
   text-transform: uppercase;
 }
 
+.subheadWrap {
+  margin: 18px 0 2px;
+}
+
+.subheadWrap .subhead {
+  margin: 0;
+}
+
 .rows {
   display: grid;
+  /* minmax(0, …): a long control (an entity dropdown) must not widen the
+     column past the panel — it did on phones (Alarms ran off the screen) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 
@@ -134,6 +145,13 @@
   flex: 1 1 12rem;
   font-size: var(--fs-sm);
   min-width: 0;
+}
+
+.rowName {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
 }
 
 .rowLabel small {
@@ -738,4 +756,9 @@
 /* "the look's own accent": a rainbow chip */
 .swatchPreset {
   background: conic-gradient(#f28c28, #ffd24a, #58b87f, #54a6c9, #7cc4ff, #b98ad9, #e0654a, #f28c28);
+}
+
+/* a text box used as a Row's control */
+.textInput {
+  width: 16rem;
 }

@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
-import type { ComponentChildren, FunctionComponent } from 'preact';
+import type { FunctionComponent } from 'preact';
+import { WithInfo } from '../../components/InfoTip';
 import { settings, updateSettings } from '../../lib/settings';
 import { useEntitiesByDomain, useEntity } from '../../lib/ha/entities';
 import {
@@ -15,7 +16,7 @@ import {
 import { useLiveMood, weatherLookEntity } from '../../components/WeatherLook';
 import styles from './settings.module.css';
 
-type RowProps = { label: string; hint?: string; children: ComponentChildren };
+import type { SettingsRowProps as RowProps } from '../../plugins/types';
 
 const lookName = (id: LookId) => LOOKS.find((l) => l.id === id)?.name ?? id;
 const moodLabel = (m: WeatherMood | null) =>
@@ -47,15 +48,17 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
     <>
       <Row
         label="Follow the weather"
-        hint={
+        note={
           w.on
             ? `Now: ${moodLabel(previewMood.value ?? weatherMood.value ?? live)}${
                 entity ? ` (${entity.state}, ${entity.attributes.temperature}${unit})` : ''
               } → ${lookName(lookForMood(w, (previewMood.value ?? weatherMood.value ?? live) || 'partly'))}${
                 previewMood.value ? ' · preview' : ''
-              }. A change waits 5 minutes so the screen doesn't flicker.`
-            : 'The look changes with the current weather: sunny, cloudy, rain, storm, snow, fog, cold, hot and clear nights'
+              }`
+            : undefined
         }
+        hint="The look changes with the current weather: sunny, cloudy, rain, storm, snow, fog, cold, hot and clear nights. Pick which look goes with each below. A change waits 5 minutes, so the screen doesn't flicker."
+
       >
         <div class={styles.modeRow}>
           {(
@@ -76,11 +79,8 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
       </Row>
       <Row
         label="Weather effects"
-        hint={
-          w.effects
-            ? 'Rain and snow fall, the sun glows by day, the moon (in its real phase) and stars come out at night, clouds and fog drift. Glass cards skip their blur while it runs.'
-            : 'Subtle animation behind the cards that shows the current weather: rain, snow, sun, moon and stars, clouds, fog, lightning'
-        }
+        hint="A quiet animation behind the cards that shows the current weather: rain and snow fall, the sun glows by day, the moon (in its real phase) and stars come out at night, clouds and fog drift, lightning flashes. Glass cards skip their blur while it runs."
+
       >
         <div class={styles.modeRow}>
           {(
@@ -101,20 +101,34 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
       </Row>
       {w.on && (
         <>
-          {WEATHER_MOODS.map(({ id, label, hint }) => {
+          <WithInfo
+            class={styles.subheadWrap}
+            head={<h2 class={styles.subhead}>Look for each kind of weather</h2>}
+            about="Look for each kind of weather"
+            info={
+              <ul>
+                {WEATHER_MOODS.map(({ id, label, hint }) => (
+                  <li key={id}>
+                    {label}:{' '}
+                    {id === 'cold'
+                      ? `dry weather below ${w.coldBelow}${unit}`
+                      : id === 'hot'
+                        ? `sunny above ${w.hotAbove}${unit}`
+                        : hint.toLowerCase() || 'fog or mist'}
+                  </li>
+                ))}
+                <li>Preview shows a look here without waiting for the weather.</li>
+              </ul>
+            }
+          />
+          {WEATHER_MOODS.map(({ id, label }) => {
             const previewing = previewMood.value === id;
             const now = (weatherMood.value ?? live) === id;
             return (
               <Row
                 key={id}
-                label={`${label}${now ? ' · now' : ''}`}
-                hint={
-                  id === 'cold'
-                    ? `Dry weather below ${w.coldBelow}${unit}`
-                    : id === 'hot'
-                      ? `Sunny above ${w.hotAbove}${unit}`
-                      : hint
-                }
+                label={label}
+                note={now ? 'Now' : undefined}
               >
                 <div class={styles.modeRow}>
                   <select
@@ -139,7 +153,10 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
               </Row>
             );
           })}
-          <Row label="Cold below" hint={`Temperature in ${unit} from the weather entity`}>
+          <Row
+            label="Cold below"
+            hint={`Below this temperature (${unit}, from the weather entity) dry weather counts as Cold.`}
+          >
             <input
               type="number"
               class={styles.select}
@@ -148,7 +165,10 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
               onChange={(e) => set({ coldBelow: Number((e.target as HTMLInputElement).value) })}
             />
           </Row>
-          <Row label="Hot above" hint={`Temperature in ${unit} from the weather entity`}>
+          <Row
+            label="Hot above"
+            hint={`Above this temperature (${unit}, from the weather entity) sunny weather counts as Hot.`}
+          >
             <input
               type="number"
               class={styles.select}
@@ -157,7 +177,10 @@ export function WeatherLookRows({ Row }: { Row: FunctionComponent<RowProps> }) {
               onChange={(e) => set({ hotAbove: Number((e.target as HTMLInputElement).value) })}
             />
           </Row>
-          <Row label="Weather from" hint="Default: the profile's weather entity">
+          <Row
+            label="Weather from"
+            hint="The Home Assistant weather entity the look follows. The first choice uses the profile's own weather entity."
+          >
             <select
               class={styles.select}
               value={w.entityId}

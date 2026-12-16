@@ -10,6 +10,7 @@ import {
   updateElementOptions,
 } from '../lib/settings';
 import type { GridElement } from '../grid/types';
+import { InfoButton, InfoText, WithInfo, useInfo } from './InfoTip';
 import opt from './options.module.css';
 
 let seq = 0;
@@ -17,22 +18,74 @@ const nextId = () => `optdlg${++seq}`;
 
 /* ---------- layout primitives ---------- */
 
-/** A titled group of related controls. */
-export function Section({ title, children }: { title: string; children: ComponentChildren }) {
+/** A titled group of related controls; `info` hides behind an ⓘ by the title. */
+export function Section({
+  title,
+  info,
+  children,
+}: {
+  title: string;
+  info?: ComponentChildren;
+  children: ComponentChildren;
+}) {
   return (
     <section class={opt.sec}>
-      <h3 class={opt.secTitle}>{title}</h3>
+      <WithInfo head={<h3 class={opt.secTitle}>{title}</h3>} about={title} info={info} />
       <div class={opt.group}>{children}</div>
     </section>
   );
 }
 
 /** Label on the left, control on the right. Use for compact controls. */
-export function Field({ label, children }: { label: string; children: ComponentChildren }) {
+export function Field({
+  label,
+  info,
+  children,
+}: {
+  label: string;
+  info?: ComponentChildren;
+  children: ComponentChildren;
+}) {
+  const [open, toggle] = useInfo();
   return (
     <div class={opt.field}>
-      <span class={opt.fieldLabel}>{label}</span>
+      <span class={opt.fieldLabel}>
+        {label}
+        {info && <InfoButton open={open} onToggle={toggle} about={label} />}
+      </span>
       <span class={opt.fieldCtl}>{children}</span>
+      {info && open && <InfoText class={opt.fieldInfo}>{info}</InfoText>}
+    </div>
+  );
+}
+
+/** a checkbox with its name, and an optional ⓘ explanation under it */
+export function CheckItem({
+  checked,
+  onChange,
+  label,
+  info,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  info?: ComponentChildren;
+}) {
+  const [open, toggle] = useInfo();
+  return (
+    <div>
+      <label class={opt.checkItem}>
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange((e.target as HTMLInputElement).checked)}
+        />
+        <span class={opt.checkName} style={info ? { flex: '0 1 auto' } : undefined}>
+          {label}
+        </span>
+        {info && <InfoButton open={open} onToggle={toggle} about={label} />}
+      </label>
+      {info && open && <InfoText>{info}</InfoText>}
     </div>
   );
 }

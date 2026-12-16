@@ -2,8 +2,19 @@ import type { ComponentChildren, FunctionComponent } from 'preact';
 
 /** The settings screen's own building blocks, so a plugin's settings look
     like the rest of Settings without importing it. */
+export interface SettingsRowProps {
+  label: string;
+  /** the explanation: hidden behind the ⓘ next to the name until tapped */
+  hint?: ComponentChildren;
+  /** a short line that stays visible under the name: a live value or status ("100%") */
+  note?: ComponentChildren;
+  /** the control takes the full width under the name (lists, pill inputs) */
+  wide?: boolean;
+  children: ComponentChildren;
+}
+
 export interface SettingsKit {
-  Row: FunctionComponent<{ label: string; hint?: string; children: ComponentChildren }>;
+  Row: FunctionComponent<SettingsRowProps>;
   Toggle: FunctionComponent<{ checked: boolean; onChange: (v: boolean) => void; label: string }>;
 }
 

@@ -84,6 +84,14 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.fieldInfo {
+  flex: 1 1 100%;
+  margin-top: 0;
 }
 
 .fieldCtl {
@@ -344,6 +352,13 @@
 
 /* block, not inline: overflow/text-overflow do nothing on an inline box, so
    as spans these never truncated and a long entity id widened the dialog */
+.summaryLine {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
 .summaryName,
 .summaryId {
   display: block;
@@ -606,5 +621,24 @@
   background: var(--bg);
   color: var(--text);
   font: inherit;
+  min-width: 0;
+}
+
+/* an alert rule: the name, then its controls; on a narrow screen the controls
+   drop under the name instead of squeezing it to nothing */
+.ruleItem {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.ruleItem .checkName {
+  flex: 1 1 9rem;
+}
+
+.ruleCtl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
   min-width: 0;
 }

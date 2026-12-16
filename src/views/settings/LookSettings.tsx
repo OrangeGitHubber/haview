@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { ComponentChildren, FunctionComponent } from 'preact';
+import type { FunctionComponent } from 'preact';
 import { settings, updateSettings } from '../../lib/settings';
 import { LOOKS, SUN_PHASES, previewPhase, type LookId, type SunPhase } from '../../lib/looks';
 import { deleteMedia, preparePhoto, uploadMedia } from '../../lib/lookPhotos';
@@ -8,7 +8,7 @@ import { showToast } from '../../components/Toast';
 import { WeatherLookRows } from './WeatherLookSettings';
 import styles from './settings.module.css';
 
-type RowProps = { label: string; hint?: string; children: ComponentChildren };
+import type { SettingsRowProps as RowProps } from '../../plugins/types';
 
 /** Blur as one choice: the background copy (upload-time) plus live glass cards */
 type BlurLevel = 'off' | 'bg' | 'cards';
@@ -91,10 +91,11 @@ export function LookRows({
       <>
         <Row
           label="Look"
+          note={s.weatherLook.on ? 'Following the weather' : undefined}
           hint={
             s.weatherLook.on
-              ? 'Following the weather (see Background & weather); this look is used while the weather is unknown'
-              : 'Classic is the original look'
+              ? 'The colours of the whole dashboard. Follow the weather is on (Background & weather), so the look changes with the weather; the one picked here is used while the weather is unknown.'
+              : 'The colours of the whole dashboard. Classic is the original look. To change the look with the weather, see Background & weather.'
           }
         >
           <div class={styles.lookRow}>
@@ -121,11 +122,8 @@ export function LookRows({
       <>
         <Row
           label="Blur"
-          hint={
-            blur === 'cards'
-              ? 'Live frosted cards use the GPU: check it stays smooth on a Raspberry Pi'
-              : 'Background only is free: the photo is blurred once, when uploaded'
-          }
+          hint="Background only: the background photo is blurred once, when it is uploaded, so it costs nothing. Background + cards: the cards are frosted glass too, which keeps the graphics chip busy; check it stays smooth on a Raspberry Pi."
+
         >
           <div class={styles.modeRow}>
             {(
@@ -147,7 +145,7 @@ export function LookRows({
         </Row>
         <Row
           label="State colours"
-          hint="Cards tint by state: accent colour on, green locked, red open, orange heating, blue cooling, purple playing, yellow motion"
+          hint="Cards take a tint from their state: the accent colour when on, green when locked, red when open, orange heating, blue cooling, purple playing, yellow motion. Soft is a light wash, Strong a full colour."
         >
           <div class={styles.modeRow}>
             {(
@@ -171,7 +169,10 @@ export function LookRows({
     );
   return (
     <>
-      <Row label="Background" hint="Pages with their own background keep it">
+      <Row
+        label="Background"
+        hint="The background behind every page: a flat colour from the look, or your own photo for each part of the day. A page with its own background (✎ → Page…) keeps it."
+      >
         <div class={styles.modeRow}>
           {(
             [
@@ -192,7 +193,7 @@ export function LookRows({
       {s.lookBg === 'photo' && (
         <Row
           label="Photos"
-          hint="Follows Home Assistant's blue hour, the same as the outside lights. A phase without a photo shows a sky."
+          hint="One photo per part of the day, switched by Home Assistant's blue hour, the same as the outside lights. Tap a photo to preview it. A part of the day without a photo shows a painted sky."
         >
           <div class={styles.photoRow}>
             {SUN_PHASES.map(({ id, label }) => {

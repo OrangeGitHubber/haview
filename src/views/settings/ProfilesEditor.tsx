@@ -107,11 +107,6 @@ export function ProfilesEditor() {
           </button>
         </div>
       )}
-
-      <p class={styles.dim}>
-        Profiles are stored in the dashboard container and shared by every screen. Each screen
-        remembers which profile it shows; edits auto-save to the active profile.
-      </p>
     </div>
   );
 }
