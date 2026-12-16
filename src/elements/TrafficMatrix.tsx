@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Fragment } from 'preact';
 import { Modal } from '../components/Modal';
 import { showToast } from '../components/Toast';
@@ -149,18 +149,24 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   /** phone list: device whose app sheet is open */
   const [sheet, setSheet] = useState<{ mac: string; name: string; infra: boolean } | null>(null);
 
-  // Tiles layout: show only the app columns that fit the tile's width, so a
-  // tile never scrolls sideways. Widths are in em of the table text (device,
+  // Show only the app columns that fit the card's width (tiles and free
+  // layout), so the table never runs off the side; the rest count as Other. Widths are in em of the table text (device,
   // now and 24 h columns ~21em, each app ~5.8em).
   const tile = useTile();
   const { ref: cardRef, size: cardSize } = useElementSize<HTMLDivElement>();
   const cardEl = (cardRef as { current: HTMLDivElement | null }).current;
   const em = cardEl ? parseFloat(getComputedStyle(cardEl).fontSize) || 16 : 16;
   const showOther = o.showOther !== false;
+  // The em estimate is only a first guess (Seen and long names make the
+  // fixed columns wider): if the table still overflows, drop one more app
+  // column per render until it fits. Starts over when the tile resizes.
+  const [trim, setTrim] = useState(0);
+  useEffect(() => setTrim(0), [cardSize.width]);
   const appFit =
-    tile && cardSize.width > 0
-      ? Math.max(2, Math.floor((cardSize.width - 21 * em) / (5.8 * em)) - (showOther ? 1 : 0))
+    cardSize.width > 0
+      ? Math.max(1, Math.max(2, Math.floor((cardSize.width - 21 * em) / (5.8 * em)) - (showOther ? 1 : 0)) - trim)
       : 0;
+  const tableRef = useRef<HTMLTableElement>(null);
   // Narrow tiles (phones): the table can't fit, so devices become a list and
   // a tap opens that device's apps in a sheet.
   const compact = cardSize.width > 0 && cardSize.width < COMPACT_PX;
@@ -380,6 +386,13 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
     appFit,
   ]);
 
+  useLayoutEffect(() => {
+    const t = tableRef.current;
+    const box = t?.parentElement;
+    if (!t || !box || !appFit || appFit <= 1) return;
+    if (t.scrollWidth > box.clientWidth + 1) setTrim((n) => n + 1);
+  });
+
   const toggle = async (cell: Cell, block: boolean) => {
     setBusy(true);
     try {
@@ -581,7 +594,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
 
       {view && !compact && (
         <div class={styles.scroll}>
-          <table class={styles.table}>
+          <table class={styles.table} ref={tableRef}>
             <thead>
               <tr>
                 <th class={styles.corner}>Device</th>
