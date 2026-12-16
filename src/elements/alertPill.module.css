@@ -120,3 +120,16 @@
   font-weight: 600;
   color: color-mix(in srgb, var(--tone, var(--red)) 60%, var(--text));
 }
+
+/* EnvView style, flat shapes: no glow, a quiet tinted pill */
+:global(html[data-shapes='flat']) .pill {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--tone, var(--red)) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--tone, var(--red)) 47%, transparent);
+}
+
+:global(html[data-shapes='flat']) .icon {
+  background: color-mix(in srgb, var(--tone, var(--red)) 24%, transparent);
+  color: var(--tone, var(--red));
+  box-shadow: none;
+}

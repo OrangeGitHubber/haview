@@ -313,6 +313,52 @@ html:root[data-look='daylight'] {
 }
 
 
+/* ---------- EnvView looks: EnvView's own colours (navy + indigo, or light).
+   Solid cards (no photo wash), a 1 px line, the tile tone a step lighter. ---------- */
+
+html:root[data-look='envview'] {
+  color-scheme: dark;
+  --bg: #030712;
+  --surface: #111626;
+  --surface-2: #1a2136;
+  --border: #2b3450;
+  --text: #eef1fb;
+  --text-dim: #a9b3cf;
+  --text-3: #7d88a8;
+  --accent: #8e97ff;
+  --accent-dim: rgba(142, 151, 255, 0.18);
+  --on-accent: #0b0e1c;
+  --green: #3fc48d;
+  --yellow: #f0bd52;
+  --red: #ff8585;
+  --title-color: var(--text);
+  --shadow-card: none;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  --shadow-sm: none;
+}
+
+html:root[data-look='envlight'] {
+  color-scheme: light;
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f4f6fb;
+  --border: #d5dbe8;
+  --text: #131a2b;
+  --text-dim: #51607c;
+  --text-3: #7a86a0;
+  --accent: #4f46e5;
+  --accent-dim: rgba(79, 70, 229, 0.12);
+  --on-accent: #ffffff;
+  --green: #12925f;
+  --yellow: #b07a06;
+  --red: #c22f3c;
+  --title-color: var(--text);
+  --shadow-card: none;
+  --shadow: 0 4px 24px rgba(20, 30, 60, 0.14);
+  --shadow-sm: none;
+}
+
+
 /* ---------- weather looks (src/lib/looks.ts; "Follow the weather" picks one) ---------- */
 
 html:root[data-look='sunny'] {

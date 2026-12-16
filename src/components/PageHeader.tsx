@@ -15,6 +15,7 @@ import { fmtDate, fmtTime } from '../lib/datetime';
 import { conditionIcon, conditionLabel } from '../views/main/weather/weatherIcons';
 import { MdiIcon } from './MdiIcon';
 import { PlexPopup } from './PlexPopup';
+import { AttentionBar } from './AttentionBar';
 import styles from './pageHeader.module.css';
 
 /** re-render on each minute boundary (the shared minuteTick drifts up to 59 s) */
@@ -249,6 +250,11 @@ export function PageHeader({ title }: { title: string }) {
   // titles of the blue Plex pills: a TV's own pill showing the same stream hides
   const plexTitles = chips.filter((c) => c.plex).map((c) => c.plex!.title);
   const wet = useWetSensors();
+  const wetItems = wet
+    .filter((id) => !alerts.some((a) => a.entityId === id && a.op === 'on'))
+    .map((id) => ({ id: `water:${id}`, entityId: id, op: 'on' as const }));
+  // EnvView's attention bar instead of alert pills (Settings → Header)
+  const bar = h.alertStyle === 'bar';
   const [list, setList] = useState<HouseList | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const [plex, setPlex] = useState<{
@@ -267,14 +273,10 @@ export function PageHeader({ title }: { title: string }) {
         {title && <h1 class={styles.title}>{title}</h1>}
         <div class={styles.chips}>
           {/* wet water sensors first (water alarm), unless a rule already shows them */}
-          {wet
-            .filter((id) => !alerts.some((a) => a.entityId === id && a.op === 'on'))
-            .map((id) => (
-              <AlertPill key={`water:${id}`} item={{ id: `water:${id}`, entityId: id, op: 'on' }} />
-            ))}
-          {alerts.map((it) => (
-            <AlertPill key={it.id} item={it} plexTitles={plexTitles} />
-          ))}
+          {!bar &&
+            wetItems.map((it) => <AlertPill key={it.id} item={it} />)}
+          {!bar &&
+            alerts.map((it) => <AlertPill key={it.id} item={it} plexTitles={plexTitles} />)}
           {chips.map((c) => {
             const cls = `${styles.chip}${c.tone ? ` ${styles[c.tone]}` : ''}`;
             const inner = (
@@ -326,6 +328,7 @@ export function PageHeader({ title }: { title: string }) {
           <WeatherChip />
         </div>
       </button>
+      {bar && <AttentionBar items={[...wetItems, ...alerts]} class={styles.attention} />}
       {list && <HouseListDialog list={list} onClose={() => setList(null)} />}
       {details && <DevicePopup entityId={details} onClose={() => setDetails(null)} />}
       {weather && <WeatherPopup onClose={() => setWeather(false)} />}

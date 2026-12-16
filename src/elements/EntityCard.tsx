@@ -16,6 +16,9 @@ import { fontScaleOf } from '../lib/fontSizePresets';
 import type { ElementProps } from '../grid/elements';
 import { isLightSwitch } from '../lib/lightish';
 import { useArtwork } from './MediaCard';
+import { settings } from '../lib/settings';
+import { HistoryStrip } from '../components/HistoryStrip';
+import { DevicePopup } from './DevicePopup';
 import { historySpan, kindColor, momentText, namedIcon, reading, roomName } from './roomFace';
 import styles from './elements.module.css';
 import face from './roomFace.module.css';
@@ -267,6 +270,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
   const [details, setDetails] = useState(false);
   const [naming, setNaming] = useState(false);
   const [graph, setGraph] = useState(false);
+  const [devicePop, setDevicePop] = useState(false);
   // hold a card to give it a nickname (not while the page is being edited)
   const press = useLongPress(entityId && !editing ? () => setNaming(true) : null);
   const [flash, setFlash] = useState(false);
@@ -485,6 +489,121 @@ export default function EntityCard({ element, editing }: ElementProps) {
       {naming && <NameDialog entityId={entityId} onClose={() => setNaming(false)} />}
     </>
   );
+
+  // EnvView row layout (Settings → Look → EnvView style → Card layout): an
+  // icon square, the name and one status line, and the 24 h strip under it
+  const rowLayout =
+    settings.value.cardLayout === 'row' && element.options?.layout !== 'classic';
+  if (rowLayout) {
+    const big = reading(entity);
+    const icons =
+      isLightSwitch(entity) && !haIcon.length
+        ? [isOn ? 'mdi:lightbulb-on' : 'mdi:lightbulb', ...iconNames]
+        : room
+          ? [...haIcon, ...defaultIconNames(domain, entity), ...namedIcon(entity), ...iconNames]
+          : iconNames;
+    let line: string;
+    if (unavailable) line = 'Unavailable';
+    else if (domain === 'climate') line = `${mainText}${subText ? ` · ${subText}` : ''}`;
+    else if (domain === 'media_player') line = subText ? `${mainText} · ${subText}` : mainText;
+    else if (stateWord)
+      line = `${stateWord}${domain === 'light' && isOn && mainText ? ` · ${mainText}` : ''}`;
+    else if (ACTIVATE[domain]) line = 'Tap to run';
+    else if (big) line = `${big.value}${big.unit ? ` ${big.unit}` : ''}`;
+    else line = momentText(entity) ?? mainText ?? stateText(entity);
+    const lit = tone !== null && tone !== 'off';
+    return (
+      <>
+        <div
+          class={[
+            styles.card,
+            styles.rowCard,
+            lit ? styles.rowLit : '',
+            onTap ? styles.tappable : '',
+            unavailable ? styles.cardDead : '',
+            flash ? styles.flash : '',
+            armed ? styles.armed : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={toneColor ? { ...cardScale, '--tone': toneColor } : cardScale}
+          data-tone={tone ?? undefined}
+          onClick={onTap ?? undefined}
+          role={onTap ? 'button' : undefined}
+          aria-label={name}
+          {...press}
+        >
+          <div class={styles.rowMain}>
+            {/* the icon square opens the device popup (status, 24 h, facts) */}
+            <button
+              type="button"
+              class={styles.rowIcon}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDevicePop(true);
+              }}
+              aria-label={`Details: ${name}`}
+            >
+              <MdiIcon names={icons} fallbackPath={fallbackPath} />
+            </button>
+            <span class={styles.rowText}>
+              <span class={`${styles.rowName} card-title`}>
+                {shownName}
+                {renamed && (
+                  <span class={styles.renamed} title={`Home Assistant: ${haName(entity, entityId)}`}>
+                    {' '}✎
+                  </span>
+                )}
+              </span>
+              <span class={styles.rowLine}>
+                {armed ? `Tap again to ${domain === 'lock' ? 'unlock' : 'open'}` : line}
+              </span>
+            </span>
+            {hasDetails && domain !== 'climate' && domain !== 'media_player' && !unavailable && (
+              <button
+                class={styles.rowBtn}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDetails(true);
+                }}
+                aria-label={`More controls: ${name}`}
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d={CHEVRON} fill="currentColor" />
+                </svg>
+              </button>
+            )}
+            {domain === 'media_player' && !unavailable && (
+              <button
+                class={styles.rowBtn}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  callSvc('media_player', 'media_play_pause', undefined, { entity_id: entityId });
+                }}
+                aria-label={`Play/pause: ${name}`}
+              >
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d={
+                      entity.state === 'playing'
+                        ? 'M6 19h4V5H6v14zm8-14v14h4V5h-4z'
+                        : 'M8 5v14l11-7z'
+                    }
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+            )}
+          </div>
+          {settings.value.historyStrip === 'cards' && !unavailable && (
+            <HistoryStrip entityId={entityId} class={styles.rowStrip} />
+          )}
+        </div>
+        {popups}
+        {devicePop && <DevicePopup entityId={entityId} onClose={() => setDevicePop(false)} />}
+      </>
+    );
+  }
 
   if (room) {
     const big = reading(entity);

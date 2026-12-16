@@ -77,6 +77,7 @@ export function FloorOptionsDialog({
                 [
                   ['rooms', 'Room cards'],
                   ['panels', 'Panels'],
+                  ['groups', 'Groups (EnvView)'],
                 ] as const
               ).map(([v, label]) => (
                 <button
@@ -91,7 +92,9 @@ export function FloorOptionsDialog({
           </div>
           <p class={opt.dim}>
             Room cards: one card per area (add a photo from the room's page); tap to open the room.
-            Panels: each area's controls right on the floor tab.
+            Panels: each area's controls right on the floor tab. Groups: EnvView's look, each area
+            a group with what is going on at the right ("2 lights on · 1 open") and its cards as
+            tiles.
           </p>
         </section>
 
@@ -147,7 +150,7 @@ export function FloorOptionsDialog({
               </label>
             ))}
           </div>
-          {style === 'panels' && (
+          {style !== 'rooms' && (
             <div class={opt.field}>
               <span class={opt.fieldLabel}>Cards per panel</span>
               <span class={opt.seg}>

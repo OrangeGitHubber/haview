@@ -10,6 +10,8 @@ export type LookId =
   | 'midnight'
   | 'dusk'
   | 'daylight'
+  | 'envview'
+  | 'envlight'
   | 'sunny'
   | 'overcast'
   | 'rain'
@@ -36,6 +38,9 @@ export const LOOKS: LookDef[] = [
   { id: 'midnight', name: 'Midnight glass', bg: '#0c1220', card: '#1d2536', accent: '#7cc4ff', suggestBg: 'photo' },
   { id: 'dusk', name: 'Warm dusk', bg: '#1a120d', card: '#33241c', accent: '#ffb36b', suggestBg: 'photo' },
   { id: 'daylight', name: 'Daylight', bg: '#e6ebf1', card: '#ffffff', accent: '#1f7ae0', suggestBg: 'photo' },
+  // EnvView's own colours (Settings → Look → EnvView style)
+  { id: 'envview', name: 'EnvView', bg: '#030712', card: '#1a2136', accent: '#8e97ff', suggestBg: 'flat' },
+  { id: 'envlight', name: 'EnvView light', bg: '#eef1f6', card: '#ffffff', accent: '#4f46e5', suggestBg: 'flat' },
   // weather looks (also pickable by hand); "Follow the weather" switches between them
   { id: 'sunny', name: 'Sunny', bg: '#f6eddc', card: '#fffaf1', accent: '#e07b00', suggestBg: 'flat' },
   { id: 'overcast', name: 'Overcast', bg: '#1d2127', card: '#2b3038', accent: '#aebdd0', suggestBg: 'flat' },

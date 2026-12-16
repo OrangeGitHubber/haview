@@ -1025,3 +1025,161 @@
 :global(.hide-card-title) .titleIcon {
   display: none;
 }
+
+/* ---------- EnvView style: flat shapes (html[data-shapes='flat']) ---------- */
+:global(html[data-shapes='flat']) .card {
+  box-shadow: none;
+  border-color: var(--border-card, var(--border));
+}
+
+:global(html[data-shapes='flat']) .tappable:hover {
+  box-shadow: none;
+  border-color: var(--accent);
+}
+
+/* ---------- EnvView row card (settings.cardLayout 'row') ----------
+   An icon square, the name and one status line, the 24 h strip at the
+   bottom. Its own state colouring: the icon square and line take the tone,
+   an alert card goes red (like EnvView's "down" tiles). */
+.card.rowCard {
+  justify-content: space-between;
+  gap: 0.55em;
+  padding: 0.7em 0.8em 0.65em;
+  font-size: calc(var(--fs-base) * var(--card-scale, 1));
+}
+
+.rowMain {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rowIcon {
+  flex: none;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 2.4em;
+  height: 2.4em;
+  border-radius: 0.6em;
+  background: color-mix(in srgb, var(--text-dim) 14%, transparent);
+  color: var(--text-dim);
+}
+
+button.rowIcon:hover {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.rowIcon svg {
+  width: 1.3em;
+  height: 1.3em;
+  fill: currentColor;
+}
+
+.rowText {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.08em;
+}
+
+.rowName,
+.rowLine {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the name is a card title but keeps the text colour (EnvView) */
+.rowName,
+:global(.shell) .rowText .rowName {
+  color: var(--text);
+  font-size: 0.94em;
+  font-weight: 600;
+}
+
+.rowLine {
+  color: var(--text-dim);
+  font-size: 0.82em;
+}
+
+.rowBtn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.2em;
+  height: 2.2em;
+  border: 1px solid var(--border);
+  border-radius: 0.6em;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.rowBtn svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.rowBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.rowStrip {
+  flex: none;
+}
+
+.rowLit .rowIcon {
+  background: color-mix(in srgb, var(--tone, var(--accent)) 20%, transparent);
+  color: var(--tone, var(--accent));
+}
+
+.rowLit .rowLine {
+  color: color-mix(in srgb, var(--tone, var(--accent)) 70%, var(--text));
+}
+
+:global(html) .card.rowCard.rowLit {
+  border-color: color-mix(in srgb, var(--tone, var(--accent)) 40%, var(--border-card, var(--border)));
+}
+
+:global(html) .card.rowCard[data-tone='alert'] {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--red) 14%, var(--surface-card, var(--surface)));
+  border-color: color-mix(in srgb, var(--red) 47%, transparent);
+}
+
+/* the row card draws its own state: no wash or brightness bar on top */
+:global(html[data-state-cards='soft']) .card.rowCard[data-tone]:not([data-tone='alert']),
+:global(html[data-state-cards='strong']) .card.rowCard[data-tone]:not([data-tone='alert']) {
+  background: var(--surface-card, var(--surface));
+  box-shadow: var(--shadow-card, var(--shadow-sm));
+}
+
+/* a small square tile: the icon above the text */
+@container (max-width: 9.5rem) {
+  .rowMain {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.4em;
+  }
+
+  .rowText {
+    width: 100%;
+    flex: none;
+  }
+
+  .rowBtn {
+    position: absolute;
+    top: 0.5em;
+    right: 0.5em;
+  }
+}

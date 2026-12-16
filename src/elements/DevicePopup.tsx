@@ -8,6 +8,8 @@ import EntityCard from './EntityCard';
 import { ClimateControls, LightControls, MediaControls } from './EntityDetailsModal';
 import { hasExtraControls } from './lightCaps';
 import type { GridElement } from '../grid/types';
+import { settings } from '../lib/settings';
+import { DeviceDetails } from './DeviceDetails';
 import styles from './elements.module.css';
 
 /** "just now", "4 min ago", "2 h ago", else the date and time */
@@ -56,11 +58,19 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
     y: 0,
     w: 1,
     h: 1,
-    options: { entityId, fontScale: 140 },
+    // the big card stays a classic card, also with EnvView row cards on
+    options: { entityId, fontScale: 140, layout: 'classic' },
   };
   // "Basement · Basement" when the room is named after its floor: say it once
   const where = [...new Set([place?.area, place?.floor].filter(Boolean))].join(' · ');
   const changed = ago(entity?.last_changed);
+
+  if (settings.value.devicePopup === 'details')
+    return (
+      <Modal onClose={onClose} maxWidth={560} label={displayName(entity, entityId)}>
+        <DeviceDetails entityId={entityId} entity={entity} place={place} onClose={onClose} />
+      </Modal>
+    );
 
   return (
     <Modal onClose={onClose} maxWidth={460} label={displayName(entity, entityId)}>

@@ -32,9 +32,12 @@ one small Docker container, and your Home Assistant token never leaves that cont
 
 **Looks**
 
-- Twelve looks, light, dark or automatic, your own accent colour, and background photos that change
+- Fourteen looks, light, dark or automatic, your own accent colour, and background photos that change
   with the time of day.
 - Looks and animated backgrounds can follow the weather ([more](docs/weather-looks.md)).
+- An optional EnvView style: flat panels, row cards with a 24-hour strip, a details popup, an
+  attention bar with buttons that act, and floors as groups, each part its own setting
+  ([more](docs/envview-style.md)).
 
 **Made for screens that are always on**
 

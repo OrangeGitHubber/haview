@@ -727,3 +727,104 @@
 .moved .motionDot {
   opacity: 0.6;
 }
+
+/* ---------- EnvView groups (floor style 'groups') ---------- */
+.groupsWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.evGroup {
+  flex: 1 1 min(100%, 19rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius-panel, var(--radius));
+  background: var(--surface-card, var(--surface));
+  box-shadow: var(--shadow-card, none);
+  backdrop-filter: var(--card-blur, none);
+  -webkit-backdrop-filter: var(--card-blur, none);
+}
+
+.evHead {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.evHeadIcon {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  color: var(--text-dim);
+}
+
+.evName {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.evHead:hover .evName {
+  color: var(--accent);
+}
+
+.evCount {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+.evCount[data-tone='on'] {
+  color: var(--accent);
+}
+
+.evCount[data-tone='bad'] {
+  color: var(--red);
+}
+
+.evTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  grid-auto-rows: 7.5rem;
+  gap: 0.6rem;
+}
+
+/* row cards are wide and low */
+:global(html[data-card-layout='row']) .evTiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  grid-auto-rows: minmax(4.4rem, auto);
+}
+
+.evCell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  --surface-card: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+
+.evCell > *:first-child {
+  width: 100%;
+  height: 100%;
+}
+
+/* flat shapes: the floor's panels and room cards lose their glow too */
+:global(html[data-shapes='flat']) .panel,
+:global(html[data-shapes='flat']) .room {
+  box-shadow: none;
+  border-radius: var(--radius-panel, var(--radius));
+}

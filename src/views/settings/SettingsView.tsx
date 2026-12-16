@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { SettingsRowProps } from '../../plugins/types';
 import { InfoButton, InfoText, WithInfo, useInfo } from '../../components/InfoTip';
-import { settings, updateSettings } from '../../lib/settings';
+import { settings, updateHeader, updateSettings } from '../../lib/settings';
 import { fmtTime } from '../../lib/datetime';
 import { themes } from '../../lib/themes';
 import { serverConfig, setupRequested } from '../../lib/config';
@@ -11,6 +11,7 @@ import { PagesEditor } from './PagesEditor';
 import { ProfilesEditor } from './ProfilesEditor';
 import { ExportImport } from './ExportImport';
 import { LookRows } from './LookSettings';
+import { EnvViewStyleRows } from './EnvViewStyleSettings';
 import { HeaderOptions } from '../../components/HeaderOptions';
 import { useWaterCandidates, useWaterSensors, watchesWater } from '../../lib/ha/water';
 import { EntityTokenInput } from '../../components/EntityTokenInput';
@@ -333,6 +334,11 @@ export default function SettingsView() {
                 </button>
               </div>
             </Row>
+            <Subhead
+              title="EnvView style"
+              info="EnvView's look and building blocks for haview, each part its own choice. All off until you pick them; part of this profile, so the kiosk and a phone can differ."
+            />
+            <EnvViewStyleRows Row={Row} />
           </div>
         )}
 
@@ -366,6 +372,29 @@ export default function SettingsView() {
                 ))}
               </div>
             </Row>
+            {s.pageHeader !== 'off' && (
+              <Row
+                label="Alerts show as"
+                hint="Pills: each alert rule that holds is a pill beside the house pills. Attention bar (EnvView): one bar under the header, '2 need a look', with a button that puts each right (Lock, Close, Turn off). Also under Look → EnvView style."
+              >
+                <div class={styles.modeRow}>
+                  {(
+                    [
+                      ['pills', 'Pills'],
+                      ['bar', 'Attention bar'],
+                    ] as const
+                  ).map(([v, label]) => (
+                    <button
+                      key={v}
+                      class={`${styles.modeBtn}${s.header.alertStyle === v ? ` ${styles.modeActive}` : ''}`}
+                      onClick={() => updateHeader({ alertStyle: v })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+            )}
             {s.pageHeader !== 'off' && <HeaderOptions />}
           </div>
         )}

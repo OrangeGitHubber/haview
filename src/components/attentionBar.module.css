@@ -1,0 +1,93 @@
+/* EnvView's attention bar (AttentionBar.tsx) */
+
+.bar {
+  --bar-tone: var(--red);
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+  padding: 0.5rem 0.6rem 0.5rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--bar-tone) 47%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bar-tone) 14%, var(--surface));
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.bar[data-tone='info'] {
+  --bar-tone: var(--accent);
+}
+
+.count {
+  color: color-mix(in srgb, var(--bar-tone) 80%, var(--text));
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+  min-width: 0;
+}
+
+.sep {
+  color: var(--text-dim);
+}
+
+.item {
+  padding: 0.25rem 0.1rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.item:hover {
+  text-decoration: underline;
+}
+
+.why {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.fix {
+  min-height: 2.3rem;
+  padding: 0.2rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--bar-tone) 47%, transparent);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fix:hover {
+  border-color: var(--bar-tone);
+}
+
+.armed {
+  background: var(--bar-tone);
+  border-color: var(--bar-tone);
+  color: #fff;
+  font-weight: 650;
+}
+
+@media (pointer: coarse) {
+  .fix {
+    min-height: 44px;
+  }
+}

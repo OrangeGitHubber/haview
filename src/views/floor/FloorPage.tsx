@@ -91,7 +91,8 @@ export default function FloorPage({ pageId }: { pageId: string }) {
   const shown = orderedAreas(opts, areas).filter((a) => !hidden.has(a.area_id));
   const hiddenList = orderedAreas(opts, areas).filter((a) => hidden.has(a.area_id));
   const open = (a: AreaInfo) => navigate(`${pageId}/${encodeURIComponent(a.area_id)}`);
-  const rooms = opts.style !== 'panels';
+  const style = opts.style ?? 'rooms';
+  const rooms = style === 'rooms';
 
   return (
     <div class={styles.page}>
@@ -124,9 +125,11 @@ export default function FloorPage({ pageId }: { pageId: string }) {
         </div>
       ) : (
         <>
-          <div class={rooms ? styles.rooms : styles.areas}>
+          <div class={rooms ? styles.rooms : style === 'groups' ? styles.groupsWrap : styles.areas}>
             {shown.map((a) =>
-              rooms ? (
+              style === 'groups' ? (
+                <AreaGroup key={a.area_id} area={a} opts={opts} data={data} onOpen={() => open(a)} />
+              ) : rooms ? (
                 <RoomCard key={a.area_id} area={a} opts={opts} data={data} onOpen={() => open(a)} />
               ) : (
                 <AreaPanel
@@ -264,6 +267,63 @@ function RoomCard({
         )}
       </span>
     </button>
+  );
+}
+
+/**
+ * EnvView group (floor style 'groups'): the room's name with what is going
+ * on written at the right ("2 lights on · 1 open", red when something is
+ * open or unlocked), then its cards as tiles. Tap the name for the room page.
+ */
+function AreaGroup({
+  area,
+  opts,
+  data,
+  onOpen,
+}: {
+  area: AreaInfo;
+  opts: FloorOptions;
+  data: FloorContents;
+  onOpen: () => void;
+}) {
+  const isDead = (id: string) => stateOf(id)?.state === 'unavailable';
+  const { cards, more } = areaCards(area.area_id, opts, data, isDead);
+  const ids = data.areas[area.area_id] ?? [];
+  const sum = summaryOf(ids, data, opts);
+  const parts = [...sum.chips.map((c) => c.text), ...sum.climate];
+  const tone = sum.chips.some((c) => c.tone === 'warn')
+    ? 'bad'
+    : sum.lightsOn || sum.motion
+      ? 'on'
+      : undefined;
+  return (
+    <section class={styles.evGroup}>
+      <button class={styles.evHead} onClick={onOpen} aria-label={`Open ${area.name}`}>
+        <MdiIcon names={areaIconNames(area)} class={styles.evHeadIcon} />
+        <h2 class={styles.evName}>{area.name}</h2>
+        <span class={styles.evCount} data-tone={tone}>
+          {opts.chips === false ? '' : parts.length ? parts.join(' · ') : 'All quiet'}
+        </span>
+      </button>
+      {cards.length > 0 ? (
+        <div class={styles.evTiles}>
+          {cards.map((id) => (
+            <div key={id} class={styles.evCell}>
+              {card('', id, [area.name])}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <button class={styles.emptyArea} onClick={onOpen}>
+          Nothing to control here · open the room
+        </button>
+      )}
+      {more > 0 && (
+        <button class={styles.more} onClick={onOpen}>
+          + {more} more
+        </button>
+      )}
+    </section>
   );
 }
 

@@ -1,0 +1,92 @@
+/*
+ * EnvView style, "Flat" shapes (Settings → Look → EnvView style → Shapes):
+ * html[data-shapes='flat']. EnvView's building blocks: flat panels with a
+ * 1 px line and no glow, 11 px tiles inside 14 px panels, plain bordered
+ * buttons, dialogs on a dark, unblurred overlay. Colours stay the look's
+ * (pick the EnvView look for EnvView's own navy and indigo).
+ * Rules for module classes live next to them, under the same attribute.
+ */
+
+html[data-shapes='flat'] {
+  --radius: 11px;
+  --radius-sm: 10px;
+  --radius-panel: 14px;
+  --shadow-card: none;
+  --shadow-sm: none;
+}
+
+/* sidebar: a solid panel, the current page a tinted box with an edge */
+html[data-shapes='flat'] .nav {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-shapes='flat'] .nav-item {
+  border: 1px solid transparent;
+  border-radius: 11px;
+}
+
+html[data-shapes='flat'] .nav-item.active {
+  background: var(--accent-dim);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* dialogs: EnvView's details panel */
+html[data-shapes='flat'] .modal-overlay {
+  background: rgb(0 0 0 / 0.66);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-shapes='flat'] .modal-panel {
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+html[data-shapes='flat'] .hv-close {
+  border-color: var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+html[data-shapes='flat'] .hv-close:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+/* ---------- EnvView attention bar, tiles strip, details popup (shared) ---------- */
+
+/* 24 hours as blocks: on (accent), open (yellow), alert (red), active (green) */
+.hv-strip {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+}
+
+.hv-strip > span {
+  flex: 1 1 0;
+  min-width: 1px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-dim) 22%, transparent);
+}
+
+.hv-strip > span[data-k='on'] {
+  background: var(--accent);
+}
+
+.hv-strip > span[data-k='open'] {
+  background: var(--yellow);
+}
+
+.hv-strip > span[data-k='alert'] {
+  background: var(--red);
+}
+
+.hv-strip > span[data-k='ok'] {
+  background: var(--green);
+}
+
+.hv-strip.hv-strip-big {
+  height: 22px;
+}

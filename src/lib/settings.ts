@@ -89,7 +89,7 @@ export interface FloorOptions {
   chips?: boolean;
   /** 'rooms' (default): a photo card per area that opens the room's page;
       'panels': the older panel per area with its cards inline */
-  style?: 'rooms' | 'panels';
+  style?: 'rooms' | 'panels' | 'groups';
   /** room card photos per area id (uploaded, see lookPhotos.ts) */
   areaPhotos?: Record<string, LookPhoto>;
   /** seconds a room keeps showing motion after its sensors clear (default 60) */
@@ -166,6 +166,9 @@ export interface HeaderOptions {
       (date, weather, then a bigger time at the right edge) or side (the
       biggest time with date and weather in a small block beside it) */
   clockLayout: 'stacked' | 'row' | 'side';
+  /** alert pills as pills beside the house pills, or EnvView's attention
+      bar under the header ("2 need a look", with buttons that act) */
+  alertStyle: 'pills' | 'bar';
 }
 
 export const DEFAULT_HEADER: HeaderOptions = {
@@ -183,6 +186,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   clockColor: '#ffffff',
   pageTitle: 'show',
   clockLayout: 'stacked',
+  alertStyle: 'pills',
 };
 
 const ALERT_OPS = new Set(['on', 'off', 'gt', 'lt', 'eq', 'ne']);
@@ -248,6 +252,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
         : DEFAULT_HEADER.clockColor,
     pageTitle: r.pageTitle === 'hideMain' || r.pageTitle === 'hide' ? r.pageTitle : 'show',
     clockLayout: r.clockLayout === 'row' || r.clockLayout === 'side' ? r.clockLayout : 'stacked',
+    alertStyle: r.alertStyle === 'bar' ? 'bar' : 'pills',
   };
 }
 
@@ -286,6 +291,19 @@ export interface AppSettings {
   stateCards: 'off' | 'soft' | 'strong';
   /** sidebar (original) or a floating dock at the bottom of the screen */
   navStyle: 'sidebar' | 'dock';
+  /** EnvView style (Settings → Look → EnvView style). Each part is its own
+      choice; the defaults are the original haview look.
+      shapes: 'flat' = EnvView's flat panels with a 1 px line, plain bordered
+      buttons and chips, no glow */
+  shapes: 'haview' | 'flat';
+  /** entity cards: 'classic' tiles, or 'row' = EnvView tile (icon square,
+      name, one status line) */
+  cardLayout: 'classic' | 'row';
+  /** 24-hour on/open strip: nowhere, in the device popup, or on row cards too */
+  historyStrip: 'off' | 'popup' | 'cards';
+  /** device popup: the big card ('card') or EnvView's details ('details':
+      status line, controls, last 24 hours, facts) */
+  devicePopup: 'card' | 'details';
   /** greeting, big clock, date, weather and house status above grid pages */
   pageHeader: 'off' | 'main' | 'all';
   /** what the page header shows: house pills, alert pills, weather popup */
@@ -432,6 +450,10 @@ function defaults(): AppSettings {
     entityNames: {},
     stateCards: 'soft',
     navStyle: 'sidebar',
+    shapes: 'haview',
+    cardLayout: 'classic',
+    historyStrip: 'off',
+    devicePopup: 'card',
     pageHeader: 'off',
     header: DEFAULT_HEADER,
     cardStyle: 'solid',
@@ -560,7 +582,7 @@ function normalizeFloorOptions(raw: unknown): Record<string, FloorOptions> {
     if (typeof o.maxCards === 'number' && Number.isFinite(o.maxCards))
       f.maxCards = Math.min(Math.max(Math.round(o.maxCards), 0), 60);
     if (typeof o.chips === 'boolean') f.chips = o.chips;
-    if (o.style === 'rooms' || o.style === 'panels') f.style = o.style;
+    if (o.style === 'rooms' || o.style === 'panels' || o.style === 'groups') f.style = o.style;
     if (typeof o.motionHold === 'number' && Number.isFinite(o.motionHold))
       f.motionHold = Math.min(Math.max(Math.round(o.motionHold), 0), 3600);
     if (o.areaPhotos && typeof o.areaPhotos === 'object') {
@@ -722,6 +744,10 @@ function normalize(raw: unknown): AppSettings {
     entityNames: normalizeEntityNames(r.entityNames),
     stateCards: r.stateCards === 'off' || r.stateCards === 'strong' ? r.stateCards : 'soft',
     navStyle: r.navStyle === 'dock' ? 'dock' : 'sidebar',
+    shapes: r.shapes === 'flat' ? 'flat' : 'haview',
+    cardLayout: r.cardLayout === 'row' ? 'row' : 'classic',
+    historyStrip: r.historyStrip === 'popup' || r.historyStrip === 'cards' ? r.historyStrip : 'off',
+    devicePopup: r.devicePopup === 'details' ? 'details' : 'card',
     pageHeader: r.pageHeader === 'main' || r.pageHeader === 'all' ? r.pageHeader : 'off',
     header: normalizeHeader(r.header),
     cardStyle: r.cardStyle === 'glass' ? 'glass' : 'solid',
@@ -1221,6 +1247,10 @@ settings.subscribe((s) => {
   root.dataset.stateCards = s.stateCards;
   if (s.navStyle === 'dock') root.dataset.nav = 'dock';
   else delete root.dataset.nav;
+  if (s.shapes === 'flat') root.dataset.shapes = 'flat';
+  else delete root.dataset.shapes;
+  if (s.cardLayout === 'row') root.dataset.cardLayout = 'row';
+  else delete root.dataset.cardLayout;
   document.documentElement.style.setProperty('--card-alpha', `${s.cardOpacity}%`);
   document.documentElement.style.setProperty('--nav-width', `${s.navWidth}px`);
   document.documentElement.style.setProperty('--ui-scale', String(s.uiScale / 100));

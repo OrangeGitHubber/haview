@@ -353,3 +353,29 @@
     transform: scaleX(0);
   }
 }
+
+/* EnvView style, flat shapes: bordered chips on the tile colour, no glow */
+:global(html[data-shapes='flat']) .chip {
+  min-height: 2.35rem;
+  padding: 0 0.8rem;
+  border-radius: 10px;
+  border-color: var(--border);
+  background: var(--surface-2-card, var(--surface-2));
+  box-shadow: none;
+  color: var(--text);
+  gap: 0.45rem;
+}
+
+:global(html[data-shapes='flat']) .chip.warn {
+  border-color: color-mix(in srgb, var(--red) 47%, transparent);
+  background: color-mix(in srgb, var(--red) 16%, var(--surface));
+}
+
+:global(html[data-shapes='flat']) .chip.tap:hover {
+  border-color: var(--accent);
+}
+
+/* EnvView attention bar: its own row under the title and clock */
+.attention {
+  order: 10;
+}
