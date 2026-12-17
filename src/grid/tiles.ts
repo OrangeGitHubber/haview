@@ -130,9 +130,18 @@ export function packedHeight(thin: boolean[], cell: number, gap: number): number
  * How `sizes` pack on a `cols`-column grid with CSS `grid-auto-flow: row
  * dense`: one entry per row, true when only thin strips ('line') are in it.
  */
-export function packedLayout(sizes: TileSize[], cols: number): { thin: boolean[] } {
+export function packedLayout(
+  sizes: TileSize[],
+  cols: number,
+): {
+  thin: boolean[];
+  /** per tile: first row, rows spanned, and whether no other tile shares those rows */
+  place: { row: number; rows: number; alone: boolean }[];
+} {
   const used: boolean[][] = [];
   const thick: boolean[] = [];
+  const at: { row: number; rows: number }[] = [];
+  const count: number[] = [];
   const free = (r: number, c: number) => !used[r]?.[c];
   let rows = 0;
   for (const size of sizes) {
@@ -149,12 +158,21 @@ export function packedLayout(sizes: TileSize[], cols: number): { thin: boolean[]
         used[y] ??= [];
         for (let x = col; x < col + w; x++) used[y][x] = true;
         if (size !== 'line') thick[y] = true;
+        count[y] = (count[y] ?? 0) + 1;
       }
+      at.push({ row: r, rows: h });
       rows = Math.max(rows, r + h);
       break;
     }
   }
-  return { thin: Array.from({ length: rows }, (_, y) => !thick[y]) };
+  return {
+    thin: Array.from({ length: rows }, (_, y) => !thick[y]),
+    place: at.map(({ row, rows: h }) => ({
+      row,
+      rows: h,
+      alone: Array.from({ length: h }, (_, i) => count[row + i] === 1).every(Boolean),
+    })),
+  };
 }
 
 /**

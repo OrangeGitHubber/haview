@@ -43,7 +43,7 @@ import {
   tileOf,
   tileSizesOf,
 } from './tiles';
-import { TileContext } from './tileContext';
+import { TileContext, TileFitContext } from './tileContext';
 import opt from '../components/options.module.css';
 import styles from './grid.module.css';
 
@@ -146,6 +146,25 @@ export default function GridPage({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [availH, setAvailH] = useState(0);
+  // Tiles page: heights tiles asked for (TileFitContext), by element id
+  const [fitPx, setFitPx] = useState<Record<string, number>>({});
+  const fitSetters = useRef(new Map<string, (px: number | null) => void>());
+  const fitSetterFor = (id: string) => {
+    let f = fitSetters.current.get(id);
+    if (!f) {
+      f = (px: number | null) =>
+        setFitPx((m) => {
+          const v = px === null ? undefined : Math.ceil(px);
+          if (m[id] === v) return m;
+          const next = { ...m };
+          if (v === undefined) delete next[id];
+          else next[id] = v;
+          return next;
+        });
+      fitSetters.current.set(id, f);
+    }
+    return f;
+  };
 
   useEffect(() => {
     if (narrow && !tiles) return;
@@ -502,12 +521,36 @@ export default function GridPage({
     const shownSizes = shown.map((el) =>
       tdrag?.id === el.id && tdrag.size ? tdrag.size : tileOf(el),
     );
-    const { thin } = packedLayout(shownSizes, cols);
+    const { thin, place } = packedLayout(shownSizes, cols);
     const rowSize = fitTiles ? `minmax(${cell}px, 1fr)` : `${cell}px`;
     const thinPx = thinRowPx(cell);
-    const rowsCss = thin.some(Boolean)
-      ? thin.map((t) => (t ? `${thinPx}px` : rowSize)).join(' ')
-      : undefined;
+    const rowList = thin.map((t) => (t ? `${thinPx}px` : rowSize));
+    // a tile alone in its rows that asked for less height (TileFitContext):
+    // its first row gets that height (one row up to its normal size), the
+    // rest of its rows 0 px; with Fit height the other rows share what's freed
+    // the most a fitted tile may take: its normal height, which with Fit
+    // height is the stretched row (what it would get without fitting)
+    const thickRows = thin.filter((t) => !t).length;
+    const stretched =
+      fitTiles && thickRows > 0
+        ? Math.max(
+            cell,
+            (availH - (thin.length - thickRows) * thinPx - (thin.length - 1) * TILE_GAP) /
+              thickRows,
+          )
+        : cell;
+    let fitted = false;
+    shown.forEach((el, i) => {
+      const want = fitPx[el.id];
+      const p = place[i];
+      if (want === undefined || !p?.alone || tdrag?.id === el.id || thin[p.row]) return;
+      const max = p.rows * stretched + (p.rows - 1) * TILE_GAP;
+      const h = Math.min(max, Math.max(cell, want));
+      rowList[p.row] = `${Math.round(h - (p.rows - 1) * TILE_GAP)}px`;
+      for (let r = 1; r < p.rows; r++) rowList[p.row + r] = '0px';
+      fitted = true;
+    });
+    const rowsCss = thin.some(Boolean) || fitted ? rowList.join(' ') : undefined;
 
     const dropAt = (cx: number, cy: number, dragId: string): string | null | undefined => {
       const hits = document.elementsFromPoint(cx, cy);
@@ -642,11 +685,15 @@ export default function GridPage({
                   onEditInside={editInsideOf(el)}
                 >
                   <TileContext.Provider value={layoutTile(size, cols)}>
-                    {def ? (
-                      <AsyncView load={def.load} props={{ pageId, element: el, editing }} />
-                    ) : (
-                      <UnknownCard type={el.type} />
-                    )}
+                    <TileFitContext.Provider
+                      value={place[shown.indexOf(el)]?.alone ? fitSetterFor(el.id) : null}
+                    >
+                      {def ? (
+                        <AsyncView load={def.load} props={{ pageId, element: el, editing }} />
+                      ) : (
+                        <UnknownCard type={el.type} />
+                      )}
+                    </TileFitContext.Provider>
                   </TileContext.Provider>
                 </GridItem>
               );

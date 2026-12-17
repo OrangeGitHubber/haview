@@ -1,11 +1,11 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useCalendarEvents, calendarColor } from './useCalendarEvents';
 import { settings } from '../../lib/settings';
 import { addDays, fmtDate, fmtTime as fmtTimeInZone, startOfDay } from '../../lib/datetime';
 import { pageIcons } from '../../lib/icons';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useElementSize } from '../../lib/useElementSize';
-import { useTile } from '../../grid/tileContext';
+import { useTile, useTileFit } from '../../grid/tileContext';
 import { fontScaleOf } from '../../lib/fontSizePresets';
 import { ClampedList } from '../../components/ClampedList';
 import type { CalendarEvent } from '../../lib/types';
@@ -89,6 +89,9 @@ export interface CalendarOptions {
   /** text-size multiplier (percent, 50–200; 100 = default) applied to the
       auto-fitted day-column / agenda-entry sizes */
   fontScale?: number;
+  /** Tiles page, full-width tile: only as tall as the busiest day needs,
+      up to the tile's own size (the rows below get the rest) */
+  fitEntries?: boolean;
 }
 
 export type EntryMarker = 'hide' | 'dot' | 'bar';
@@ -120,6 +123,7 @@ export function calendarOptionsOf(
     // a card like every other tile, unless turned off for this calendar
     agendaCard: o.agendaCard !== false,
     agendaFill: o.agendaFill === true,
+    fitEntries: o.fitEntries === true,
   };
 }
 
@@ -214,11 +218,56 @@ export function WeekCalendar({ element }: ElementProps) {
     opt.calendars,
   );
 
+  // Fit to entries: tell the page how tall this tile needs to be
+  const fit = useTileFit();
+  const fitOn = !!fit && opt.fitEntries && !(mode === 'week' && (opt.vertical || narrow));
+  const secRef = useRef<HTMLElement>(null);
+  const ready = !loading || events.length > 0;
+  useLayoutEffect(() => {
+    if (!fit) return;
+    const sec = secRef.current;
+    if (!fitOn || !sec) {
+      fit(null);
+      return;
+    }
+    if (!ready) return;
+    const tileEl = (sec.closest('[data-tile-id]') as HTMLElement | null) ?? sec;
+    const lists = () =>
+      Array.from(sec.querySelectorAll(`.${styles.dayEvents}, .${styles.agenda}`)) as HTMLElement[];
+    const measure = () => {
+      // how much more (or less) room the fullest list needs than it has now
+      let extra = -Infinity;
+      for (const l of lists()) {
+        const items = (Array.from(l.children) as HTMLElement[]).filter(
+          (n) => n.tagName !== 'BUTTON',
+        );
+        const gap = parseFloat(getComputedStyle(l).rowGap) || 0;
+        const need = items.reduce((s, n) => s + n.offsetHeight, 0) + gap * Math.max(0, items.length - 1);
+        const cs = getComputedStyle(l);
+        const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+        extra = Math.max(extra, need + pad - l.clientHeight);
+      }
+      if (extra === -Infinity) extra = 0;
+      fit(tileEl.offsetHeight + extra);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(tileEl);
+    for (const l of lists()) {
+      ro.observe(l);
+      for (const n of Array.from(l.children)) ro.observe(n);
+    }
+    return () => ro.disconnect();
+  }, [fit, fitOn, ready, events, days, mode]);
+  // back to the normal height when this calendar goes away
+  useLayoutEffect(() => () => fit?.(null), [fit]);
+
   return (
     <section
+      ref={secRef}
       class={`${styles.week}${
         mode === 'agenda' && opt.agendaCard ? ` ${styles.weekAgendaCard}` : ''
-      }`}
+      }${fitOn ? ` ${styles.weekFit}` : ''}`}
     >
       <header class={styles.weekHeader}>
         <h2 class={`${styles.weekTitle} card-title`}>
