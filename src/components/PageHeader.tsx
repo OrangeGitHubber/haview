@@ -18,6 +18,8 @@ import { PlexPopup } from './PlexPopup';
 import { AttentionBar } from './AttentionBar';
 import { BatteryDialog } from './BatteryDialog';
 import { useBatteryPill } from '../lib/ha/batteries';
+import { UsenetDialog } from './UsenetDialog';
+import { useUsenetBlock, fmtGb, type UsenetBlock } from '../lib/ha/usenet';
 import styles from './pageHeader.module.css';
 
 /** re-render on each minute boundary (the shared minuteTick drifts up to 59 s) */
@@ -65,6 +67,8 @@ interface Chip {
   plex?: { user: string; player: string; title: string };
   /** the low-battery pill: tapping opens the battery list */
   battery?: boolean;
+  /** the Usenet-block pill: tapping opens the "new block" form */
+  usenet?: boolean;
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
@@ -240,6 +244,18 @@ function batteryChip(pill: ReturnType<typeof useBatteryPill>): Chip | null {
   };
 }
 
+function usenetChip(b: UsenetBlock | null): Chip | null {
+  if (!b?.low) return null;
+  return {
+    key: 'usenet',
+    text: b.serverOn ? `Usenet: ${fmtGb(b.left)} left` : 'Usenet block used up',
+    hint: 'The prepaid Usenet block is almost used up. Tap to add a new block.',
+    icon: 'mdi:download-network-outline',
+    tone: 'warn',
+    usenet: true,
+  };
+}
+
 function WeatherChip() {
   const all = useEntitiesByDomain('weather').value;
   const id = settings.value.weather.entityId ?? all[0]?.entity_id ?? '__none__';
@@ -265,7 +281,9 @@ export function PageHeader({ title }: { title: string }) {
   const alerts = headerAlerts.value;
   const battery = useBatteryPill();
   const batChip = h.battery ? batteryChip(battery) : null;
-  const chips = [...useHouseChips(h), ...(batChip ? [batChip] : [])];
+  const usenet = useUsenetBlock();
+  const netChip = h.usenet ? usenetChip(usenet) : null;
+  const chips = [...useHouseChips(h), ...(batChip ? [batChip] : []), ...(netChip ? [netChip] : [])];
   // titles of the blue Plex pills: a TV's own pill showing the same stream hides
   const plexTitles = chips.filter((c) => c.plex).map((c) => c.plex!.title);
   const wet = useWetSensors();
@@ -284,6 +302,7 @@ export function PageHeader({ title }: { title: string }) {
   } | null>(null);
   const [weather, setWeather] = useState(false);
   const [batOpen, setBatOpen] = useState(false);
+  const [netOpen, setNetOpen] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
   return (
@@ -307,6 +326,8 @@ export function PageHeader({ title }: { title: string }) {
             );
             const onTap = c.battery
               ? () => setBatOpen(true)
+              : c.usenet
+              ? () => setNetOpen(true)
               : c.list
               ? () => setList(c.list ?? null)
               : c.plex && c.entityId
@@ -357,6 +378,7 @@ export function PageHeader({ title }: { title: string }) {
       {batOpen && battery.low.length > 0 && (
         <BatteryDialog pill={battery} onClose={() => setBatOpen(false)} />
       )}
+      {netOpen && usenet && <UsenetDialog block={usenet} onClose={() => setNetOpen(false)} />}
       {plex && (
         <PlexPopup
           user={plex.user}

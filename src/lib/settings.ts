@@ -187,6 +187,9 @@ export interface HeaderOptions {
   /** low batteries (Battery Notes); clearing hides it on that screen until
       the battery-check automation runs again */
   battery: boolean;
+  /** prepaid Usenet block running low (HA sensor.usenet_gb_left); stays until
+      a new block is added (pill button or HA's script.usenet_new_block) */
+  usenet: boolean;
   /** per light: true = count it in "lights on", false = never; unset = count
       real lights, not device settings (status LEDs, backlights) */
   lightCount: Record<string, boolean>;
@@ -226,6 +229,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   open: true,
   plex: true,
   battery: true,
+  usenet: true,
   lightCount: {},
   lightLabel: 'lights',
   lightGroups: [],
@@ -268,6 +272,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     open: r.open !== false,
     plex: r.plex !== false,
     battery: r.battery !== false,
+    usenet: r.usenet !== false,
     lightCount: Object.fromEntries(
       Object.entries(
         r.lightCount && typeof r.lightCount === 'object' ? (r.lightCount as object) : {},

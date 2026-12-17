@@ -471,6 +471,14 @@
   background: var(--text-dim);
 }
 
+.usenetRow {
+  cursor: default;
+}
+
+.usenetRow:hover {
+  filter: none;
+}
+
 .batBuy {
   margin: 0;
   display: flex;

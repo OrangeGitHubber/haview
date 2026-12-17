@@ -270,7 +270,7 @@ export function HeaderOptions() {
     setHeaderAlerts([...alerts, ...add]);
   };
 
-  const pill = (key: 'lights' | 'locks' | 'open' | 'plex' | 'battery', label: string, info: string) => (
+  const pill = (key: 'lights' | 'locks' | 'open' | 'plex' | 'battery' | 'usenet', label: string, info: string) => (
     <CheckItem
       checked={h[key]}
       onChange={(v) => updateHeader({ [key]: v })}
@@ -421,6 +421,11 @@ export function HeaderOptions() {
           'battery',
           'Low batteries',
           'From Battery Notes: devices below their own alert level (e.g. the Yale lock at 60 %). Tap the pill for the list and what to buy. “Clear” hides it on that screen until the daily battery check runs again.',
+        )}
+        {pill(
+          'usenet',
+          'Usenet data low',
+          'From Home Assistant (sensor.usenet_gb_left): shows while less than 5 GB of the prepaid Usenet block is left, until a new block is added. Tap it to add one (50 GB, 100 GB or another size; needs the PIN). Adding it in HA instead (script “Usenet: new block”) clears it too.',
         )}
         <LightLabels />
         <LightChooser />
