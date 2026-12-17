@@ -972,7 +972,7 @@
 /* a little picture of the tile on a 4-column grid */
 .sizePic {
   display: grid;
-  grid-template-columns: repeat(4, 12px);
+  grid-template-columns: repeat(var(--pic-cols, 4), 12px);
   grid-auto-rows: 12px;
   gap: 2px;
 }
@@ -997,4 +997,69 @@
 
 [data-tile='s'] > .sizeBadge {
   padding: 0 8px;
+}
+
+/* size picker: Custom W×H row (free-size widgets) */
+.customSize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.customSize[data-active] {
+  border-color: var(--accent);
+}
+
+.customLabel {
+  font-weight: 650;
+}
+
+.customStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.customStep button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  cursor: pointer;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.customStep b {
+  min-width: 1.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.customStep small {
+  color: var(--text-dim);
+}
+
+.customUse {
+  margin-left: auto;
+  padding: 7px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customHint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.85em;
 }

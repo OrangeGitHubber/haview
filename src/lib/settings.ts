@@ -617,7 +617,8 @@ function normalizeElements(raw: unknown): GridElement[] {
       ...(el.options && typeof el.options === 'object'
         ? { options: el.options as Record<string, unknown> }
         : {}),
-      ...(typeof el.tile === 'string' && TILE_KEYS.includes(el.tile as TileSize)
+      ...(typeof el.tile === 'string' &&
+      (TILE_KEYS.includes(el.tile as TileSize) || /^\d{1,2}x\d{1,2}$/.test(el.tile))
         ? { tile: el.tile as TileSize }
         : {}),
     });

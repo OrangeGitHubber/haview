@@ -1,4 +1,4 @@
-import { GRID_COLS, type GridElement, type TileSize } from './types';
+import { GRID_COLS, type CustomTile, type GridElement, type NamedTile, type TileSize } from './types';
 import { elementDefs } from './elements';
 
 /**
@@ -9,11 +9,11 @@ import { elementDefs } from './elements';
  * same proportions at any screen size instead of each widget guessing.
  */
 
-export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'x8', 'full'];
+export const TILE_SIZES: NamedTile[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'x8', 'full'];
 
 /** [columns, rows]; 'line', 'bar' and 'full' span every column (0 = all). 'line' takes
     one grid row, but a row that holds only thin strips is THIN_ROW of a cell tall. */
-export const TILE_SPAN: Record<TileSize, [number, number]> = {
+export const TILE_SPAN: Record<NamedTile, [number, number]> = {
   s: [1, 1],
   m: [2, 1],
   l: [2, 2],
@@ -25,7 +25,7 @@ export const TILE_SPAN: Record<TileSize, [number, number]> = {
   full: [0, 3],
 };
 
-export const TILE_LABEL: Record<TileSize, string> = {
+export const TILE_LABEL: Record<NamedTile, string> = {
   s: 'Small 1×1',
   m: 'Wide 2×1',
   l: 'Large 2×2',
@@ -36,6 +36,40 @@ export const TILE_LABEL: Record<TileSize, string> = {
   x8: 'Extra wide 8×2',
   full: 'Full width',
 };
+
+/** Largest custom footprint: columns are capped by the page, rows by this. */
+export const MAX_CUSTOM_ROWS = 6;
+
+/** "3x2" → [3, 2]; null for a named size or anything malformed. */
+export function parseCustom(size: string): [number, number] | null {
+  const m = /^(\d{1,2})x(\d{1,2})$/.exec(size);
+  if (!m) return null;
+  const c = Number(m[1]);
+  const r = Number(m[2]);
+  if (c < 1 || r < 1 || c > GRID_COLS || r > MAX_CUSTOM_ROWS) return null;
+  return [c, r];
+}
+
+export function customTile(c: number, r: number): CustomTile {
+  const cc = Math.max(1, Math.min(GRID_COLS, Math.round(c)));
+  const rr = Math.max(1, Math.min(MAX_CUSTOM_ROWS, Math.round(r)));
+  return `${cc}x${rr}`;
+}
+
+/** Can this element type take any W×H footprint? */
+export function freeSizeOf(type: string): boolean {
+  return elementDefs[type]?.freeSize === true;
+}
+
+/** Short label for a size: "2×1", "strip", "3×2". */
+export function tileShort(size: TileSize): string {
+  const cr = parseCustom(size);
+  if (cr) return `${cr[0]}×${cr[1]}`;
+  const [c, r] = TILE_SPAN[size as NamedTile] ?? [1, 1];
+  if (size === 'bar' || size === 'line') return 'strip';
+  if (size === 'full') return 'full';
+  return `${c}×${r}`;
+}
 
 /** A thin strip's row (one line of text, like the News ticker), as a share of a cell. */
 export const THIN_ROW = 0.36;
@@ -57,12 +91,13 @@ export function tileSizesOf(type: string): TileSize[] {
 export function tileOf(el: GridElement): TileSize {
   const allowed = tileSizesOf(el.type);
   if (el.tile && allowed.includes(el.tile)) return el.tile;
+  if (el.tile && freeSizeOf(el.type) && parseCustom(el.tile)) return el.tile;
   return elementDefs[el.type]?.defaultTile ?? allowed[0];
 }
 
 /** Grid span of a tile size on a grid with `cols` columns. */
 export function spanOf(size: TileSize, cols: number): [number, number] {
-  const [c, r] = TILE_SPAN[size];
+  const [c, r] = parseCustom(size) ?? TILE_SPAN[size as NamedTile] ?? [1, 1];
   return [c === 0 ? cols : Math.min(c, cols), r];
 }
 
@@ -91,6 +126,12 @@ export function tileGeometry(
  * on screen in tile cells (used by Convert to tiles and the resize handle).
  */
 export function nearestTile(type: string, wCells: number, hCells: number, cols: number): TileSize {
+  // free-size widgets take exactly what was dragged out
+  if (freeSizeOf(type)) {
+    const c = Math.max(1, Math.min(cols, Math.round(wCells)));
+    const r = Math.max(1, Math.min(MAX_CUSTOM_ROWS, Math.round(hCells)));
+    return namedFor(c, r, cols) ?? customTile(c, r);
+  }
   const allowed = tileSizesOf(type);
   let best = allowed[0];
   let bestD = Infinity;
@@ -111,11 +152,29 @@ export function nearestTile(type: string, wCells: number, hCells: number, cols: 
  * strip is only 2 cells wide, so it gets the 2x1 layout. A full-width strip
  * draws the 4x1 strip layout, just wider.
  */
-export function layoutTile(size: TileSize, cols: number): TileSize {
+export function layoutTile(size: TileSize, cols: number): NamedTile {
+  // a custom footprint draws the named layout of the same shape
+  const cr = parseCustom(size);
+  if (cr) {
+    const c = Math.min(cr[0], cols);
+    const r = cr[1];
+    if (r >= 2) return c >= 4 ? 'xl' : c >= 2 ? 'l' : 's';
+    return c >= 4 ? (cols < 4 ? 'm' : 'w') : c >= 2 ? 'm' : 's';
+  }
   // an 8×2 draws the 4×2 layout, wider (a phone narrows it to the columns)
   if (size === 'x8') return 'xl';
-  const s = size === 'bar' || size === 'line' ? 'w' : size;
+  const s: NamedTile = size === 'bar' || size === 'line' ? 'w' : (size as NamedTile);
   return s === 'w' && cols < 4 ? 'm' : s;
+}
+
+/** The named size with exactly this footprint, so "2x2" is stored as 'l'. */
+function namedFor(c: number, r: number, cols: number): NamedTile | null {
+  for (const t of ['s', 'm', 'l', 'w', 'xl', 'x8'] as const) {
+    const [tc, tr] = TILE_SPAN[t];
+    if (tc === c && tr === r && c <= cols) return t;
+  }
+  if (c === cols && r === 1) return 'bar';
+  return null;
 }
 
 /** Rows used by `sizes` on a `cols`-column grid with CSS `grid-auto-flow: row dense`. */

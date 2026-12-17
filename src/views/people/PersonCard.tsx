@@ -20,12 +20,12 @@ function agoLabel(iso: string | undefined, now: number): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-const CAR_ICON =
+export const CAR_ICON =
   'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z';
-const HOME_ICON = 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z';
+export const HOME_ICON = 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z';
 
 /** Companion-app activity states that mean "in a car". */
-const DRIVING_STATES = new Set(['automotive', 'in_vehicle', 'driving', 'auto']);
+export const DRIVING_STATES = new Set(['automotive', 'in_vehicle', 'driving', 'auto']);
 
 function usePersonAvatar(entity: HassEntity): string | null {
   const picture = entity.attributes.entity_picture as string | undefined;
@@ -52,7 +52,7 @@ function usePersonAvatar(entity: HassEntity): string | null {
   return url;
 }
 
-function initials(name: string): string {
+export function initials(name: string): string {
   return name
     .split(/\s+/)
     .slice(0, 2)
@@ -65,28 +65,23 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export function PersonCard({
+/** Everything a person tile shows, from the person entity and its helpers
+    (companion-app tracker, battery, activity and geocoded sensors). */
+export function usePersonInfo({
   entity,
   activityEntityId,
   geocodedEntityId,
   showAddress,
   showLastSeen,
-  variant,
 }: {
   entity: HassEntity;
   activityEntityId?: string;
   geocodedEntityId?: string;
   showAddress?: boolean;
-  /** show when the person's device last reported in */
   showLastSeen?: boolean;
-  /** 'face': just the photo (ringed by state), first name and state, for
-      small presence tiles. 'line': everything on one row (photo, name,
-      state, address, last update, battery) for the full-width strip */
-  variant?: 'face' | 'line';
 }) {
   const name = (entity.attributes.friendly_name as string | undefined) ?? entity.entity_id;
   const avatar = usePersonAvatar(entity);
-  const [mapOpen, setMapOpen] = useState(false);
   const now = minuteTick.value;
 
   const activity = activityEntityId ? useEntity(activityEntityId).value : undefined;
@@ -129,6 +124,60 @@ export function PersonCard({
   const lastSeen = showLastSeen
     ? agoLabel(sourceEntity?.last_updated ?? entity.last_updated, now)
     : '';
+
+  const battLevel: 'ok' | 'mid' | 'low' | null =
+    batteryPct === null ? null : batteryPct <= 15 ? 'low' : batteryPct <= 30 ? 'mid' : 'ok';
+  return {
+    name,
+    avatar,
+    driving,
+    address,
+    batteryPct,
+    batteryClass,
+    battLevel,
+    isHome,
+    isAway,
+    label,
+    chipClass,
+    secondary,
+    lastSeen,
+  };
+}
+
+export function PersonCard({
+  entity,
+  activityEntityId,
+  geocodedEntityId,
+  showAddress,
+  showLastSeen,
+  variant,
+}: {
+  entity: HassEntity;
+  activityEntityId?: string;
+  geocodedEntityId?: string;
+  showAddress?: boolean;
+  /** show when the person's device last reported in */
+  showLastSeen?: boolean;
+  /** 'face': just the photo (ringed by state), first name and state, for
+      small presence tiles. 'line': everything on one row (photo, name,
+      state, address, last update, battery) for the full-width strip */
+  variant?: 'face' | 'line';
+}) {
+  const [mapOpen, setMapOpen] = useState(false);
+  const {
+    name,
+    avatar,
+    driving,
+    address,
+    batteryPct,
+    batteryClass,
+    isHome,
+    isAway,
+    label,
+    chipClass,
+    secondary,
+    lastSeen,
+  } = usePersonInfo({ entity, activityEntityId, geocodedEntityId, showAddress, showLastSeen });
 
   const map = mapOpen && (
     <PersonMapModal entity={entity} address={address} onClose={() => setMapOpen(false)} />

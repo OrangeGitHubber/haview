@@ -33,6 +33,9 @@ export interface ElementDef {
   tiles: TileSize[];
   /** tile size when added to (or moved onto) a Tiles page */
   defaultTile: TileSize;
+  /** any W×H footprint (drag the corner to any size, or Custom in the size
+      picker): only for widgets that fit their content to whatever box they get */
+  freeSize?: boolean;
 }
 
 export const elementDefs: Record<string, ElementDef> = {
@@ -114,8 +117,9 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../views/main/presence/PresenceOptionsEditor'),
     defaultSize: { w: 12, h: 6 },
     minSize: { w: 4, h: 4 },
-    tiles: ['m', 'l', 'w', 'bar', 'xl', 'x8'],
+    tiles: ['s', 'm', 'l', 'w', 'bar', 'xl', 'x8', 'full'],
     defaultTile: 'w',
+    freeSize: true,
   },
   calendar: {
     type: 'calendar',

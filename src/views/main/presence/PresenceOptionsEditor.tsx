@@ -106,22 +106,32 @@ export default function PresenceOptionsEditor({
       </Section>
 
       <Section title="Display">
-        <Field label="Layout">
+        <Field label="Look">
           <div class={opt.seg}>
-            <button
-              class={`${opt.segBtn}${!o.horizontal ? ` ${opt.segActive}` : ''}`}
-              onClick={() => set({ horizontal: false })}
-            >
-              Stacked
-            </button>
-            <button
-              class={`${opt.segBtn}${o.horizontal ? ` ${opt.segActive}` : ''}`}
-              onClick={() => set({ horizontal: true })}
-            >
-              Horizontal
-            </button>
+            {(
+              [
+                ['auto', 'Auto'],
+                ['card', 'Cards'],
+                ['line', 'Rows'],
+                ['compact', 'Compact'],
+                ['face', 'Faces'],
+                ['dot', 'Photos'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                class={`${opt.segBtn}${(o.look ?? 'auto') === k ? ` ${opt.segActive}` : ''}`}
+                onClick={() => set({ look: k })}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </Field>
+        <p class={opt.dim}>
+          Auto picks the look and text size that fit the tile: the most detail that still
+          reads well. Pick one to always use it; its text still sizes itself to fit.
+        </p>
         <Field label="Last update time">
           <div class={opt.seg}>
             <button
