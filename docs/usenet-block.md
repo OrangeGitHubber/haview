@@ -47,10 +47,10 @@ homeassistant:
   packages: !include_dir_named packages
 ```
 
-Then create `/config/packages/usenet.yaml`. Change `notify.SLACK_SERVICE`
-in the automation to the Slack action your other alerts use (open the
-"Sonarr/Radarr health alert to Slack" automation → its notify action), and the
-server name if it isn't `news.newsdemon.com`. Restart Home Assistant (a full
+Then create `/config/packages/usenet.yaml`. The Slack post uses
+`notify.oranjehuis` → `#homelab-system-alerts`, the same as the
+"Sonarr/Radarr health alert to Slack" automation. Change the server name if it
+isn't `news.newsdemon.com`. Restart Home Assistant (a full
 restart: `rest` and `rest_command` need it).
 
 ```yaml
@@ -207,8 +207,9 @@ automation:
         entity_id: sensor.usenet_gb_left
         below: 5
     actions:
-      - action: notify.SLACK_SERVICE
+      - action: notify.oranjehuis
         data:
+          target: "#homelab-system-alerts"
           message: >-
             📰 Usenet block low: {{ states('sensor.usenet_gb_left') | float(0) | round(1) }} GB
             left of {{ state_attr('sensor.usenet_gb_left', 'quota_gb') }} GB.
