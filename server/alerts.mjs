@@ -22,6 +22,7 @@
  * Kept in /data/alerts/<kind>-<id>.json, the newest KEEP per source, so a
  * restart doesn't empty the card. Read state per profile in /data/alerts/read.json.
  */
+import { readFileSync } from 'node:fs';
 import { readFile, writeFile, mkdir, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -56,6 +57,8 @@ const feeds = new Map();
 const loading = new Map();
 const saveTimers = new Map();
 
+/** 2: alerts carry md (their formatting) */
+const STORE_V = 2;
 const fileOf = (key) => join(DIR, `${key.replace('/', '-')}.json`);
 
 async function atomicWrite(file, data) {
@@ -75,6 +78,9 @@ function feed(key) {
         try {
           const raw = JSON.parse(await readFile(fileOf(key), 'utf8'));
           if (Array.isArray(raw?.items)) f = { ...f, ...raw };
+          // saved before alerts kept their formatting: read the channel's recent
+          // messages again once (add() refreshes the ones already here)
+          if (raw?.v !== STORE_V && !key.startsWith('webhook/')) f.cursor = null;
         } catch (e) {
           if (e.code !== 'ENOENT') console.warn(`alerts: can't read ${key}:`, e.message);
         }
@@ -95,20 +101,31 @@ function save(key) {
       saveTimers.delete(key);
       const f = feeds.get(key);
       if (!f) return;
-      atomicWrite(fileOf(key), { items: f.items, cursor: f.cursor, origin: f.origin }).catch((e) =>
+      atomicWrite(fileOf(key), { v: STORE_V, items: f.items, cursor: f.cursor, origin: f.origin }).catch((e) =>
         console.warn(`alerts: can't save ${key}:`, e.message),
       );
     }, 500),
   );
 }
 
-/** add new alerts (any order); returns how many were new */
+/** add new alerts (any order) and refresh ones already here (edited messages); returns how many were new */
 function add(key, f, items) {
-  const seen = new Set(f.items.map((i) => i.id));
-  const fresh = items.filter((i) => i && !seen.has(i.id));
-  if (!fresh.length) return 0;
-  f.items = [...fresh, ...f.items].sort((a, b) => b.at - a.at).slice(0, KEEP);
-  save(key);
+  const have = new Map(f.items.map((i) => [i.id, i]));
+  const fresh = [];
+  let changed = false;
+  for (const i of items) {
+    if (!i) continue;
+    const old = have.get(i.id);
+    if (!old) {
+      have.set(i.id, i);
+      fresh.push(i);
+    } else if (old.text !== i.text || old.md !== i.md || old.title !== i.title) {
+      Object.assign(old, { text: i.text, md: i.md, title: i.title, level: i.level });
+      changed = true;
+    }
+  }
+  if (fresh.length) f.items = [...fresh, ...f.items].sort((a, b) => b.at - a.at).slice(0, KEEP);
+  if (fresh.length || changed) save(key);
   return fresh.length;
 }
 
@@ -124,60 +141,71 @@ async function reset(key, origin) {
 
 /* ---------- making sense of a message ---------- */
 
-const EMOJI = {
-  rotating_light: '🚨',
-  red_circle: '🔴',
-  x: '❌',
-  no_entry: '⛔',
-  octagonal_sign: '🛑',
-  fire: '🔥',
-  bangbang: '‼️',
-  warning: '⚠️',
-  large_orange_circle: '🟠',
-  large_yellow_circle: '🟡',
-  exclamation: '❗',
-  white_check_mark: '✅',
-  heavy_check_mark: '✔️',
-  large_green_circle: '🟢',
-  information_source: 'ℹ️',
-  battery: '🔋',
-  zap: '⚡',
-  bell: '🔔',
-};
+/** Slack's emoji names (the iamcal emoji-data list Slack itself uses) → the emoji */
+const EMOJI = JSON.parse(readFileSync(new URL('./emoji-names.json', import.meta.url), 'utf8'));
+const emojify = (s) =>
+  s.replace(/:skin-tone-[2-6]:/g, '').replace(/:([a-z0-9_+'-]+):/g, (m, name) => EMOJI[name] ?? m);
 
 const BAD = ['🚨', '🔴', '❌', '⛔', '🛑', '🔥', '‼️'];
 const WARN = ['⚠️', '⚠', '🟠', '🟡', '❗'];
 const OK = ['✅', '✔️', '🟢'];
 
-/** Slack's mrkdwn → plain text */
-export function slackText(s) {
-  return String(s ?? '')
-    .replace(/<([^<>|]+)\|([^<>]+)>/g, (_, target, label) =>
-      target.startsWith('#') ? `#${label}` : target.startsWith('!subteam') ? label : label,
-    )
-    .replace(/<!(here|channel|everyone)>/g, '@$1')
-    .replace(/<@([A-Z0-9]+)>/g, '@someone')
-    .replace(/<#([A-Z0-9]+)>/g, '#channel')
-    .replace(/<(https?:[^<>]+)>/g, '$1')
-    .replace(/:([a-z0-9_+-]+):/g, (m, name) => EMOJI[name] ?? m)
-    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1$2')
-    .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2')
+/*
+ * Messages keep their formatting as light markup, Slack style: *bold* _italic_
+ * ~strike~ `code`, ```code blocks``` and "> " quotes. An alert carries md (the
+ * markup) when it has any, and text (plain) for previews and level detection.
+ */
+
+/** Slack's mrkdwn → markup: links, mentions and emoji names resolved, formatting kept */
+export function slackMd(s) {
+  return emojify(
+    String(s ?? '')
+      .replace(/<([^<>|]+)\|([^<>]+)>/g, (_, target, label) => (target.startsWith('#') ? `#${label}` : label))
+      .replace(/<!(here|channel|everyone)>/g, '@$1')
+      .replace(/<@([A-Z0-9]+)>/g, '@someone')
+      .replace(/<#([A-Z0-9]+)>/g, '#channel')
+      .replace(/<(https?:[^<>]+)>/g, '$1'),
+  )
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .trim();
 }
 
-/** Discord's markdown → plain text */
-export function discordText(s) {
+/** Discord's markdown → the same markup */
+export function discordMd(s) {
+  return emojify(
+    String(s ?? '')
+      .replace(/<@!?(\d+)>/g, '@someone')
+      .replace(/<#(\d+)>/g, '#channel')
+      .replace(/<a?:(\w+):\d+>/g, ':$1:')
+      .replace(/^#{1,3} +(.+)$/gm, '**$1**')
+      .replace(/\*\*([^*\n]+)\*\*/g, '\u0001$1\u0001')
+      .replace(/__([^_\n]+)__/g, '_$1_')
+      .replace(/(^|[^*\w])\*([^*\n]+)\*(?![*\w])/g, '$1_$2_')
+      .replace(/~~([^~\n]+)~~/g, '~$1~')
+      .replace(/\u0001/g, '*'),
+  ).trim();
+}
+
+const MARK = (c) =>
+  new RegExp(`(^|[\\s(])\\${c}(?=\\S)([^${c}\\n]*?\\S)\\${c}(?=[\\s).,!?:;'"]|$)`, 'gm');
+/** markup → plain text */
+export function stripMd(s) {
   return String(s ?? '')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/__([^_]+)__/g, '$1')
-    .replace(/<@!?(\d+)>/g, '@someone')
-    .replace(/<#(\d+)>/g, '#channel')
-    .replace(/<a?:(\w+):\d+>/g, ':$1:')
+    .replace(/```\n?([\s\S]*?)\n?```/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(MARK('*'), '$1$2')
+    .replace(MARK('_'), '$1$2')
+    .replace(MARK('~'), '$1$2')
+    .replace(/^> ?/gm, '')
     .trim();
 }
+
+/** Slack's mrkdwn → plain text */
+export const slackText = (s) => stripMd(slackMd(s));
+/** Discord's markdown → plain text */
+export const discordText = (s) => stripMd(discordMd(s));
 
 /** '#ff0000', 'danger', 0xff0000 → 'bad' | 'warn' | 'ok' | null */
 export function colorLevel(c) {
@@ -240,14 +268,16 @@ const clip = (s, n = MAX_TEXT) => {
 const plain = (s) => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
 
 /** one alert from its parts; null when there is nothing to show */
-function makeAlert({ id, at, text, title, author, level, color }) {
-  const body = clip(plain(text));
+function makeAlert({ id, at, text, md, title, author, level, color }) {
+  const mark = md ? clip(plain(md)) : '';
+  const body = clip(plain(md ? stripMd(md) : text));
   const head = clip(plain(title), 200);
   if (!body && !head) return null;
   return {
     id: String(id),
     at: Number.isFinite(at) ? at : Date.now(),
     text: body,
+    ...(mark && mark !== body ? { md: mark } : {}),
     ...(head ? { title: head } : {}),
     ...(author ? { author: clip(plain(author), 80) } : {}),
     level: wordLevel(level) ?? colorLevel(color) ?? textLevel(head || body) ?? 'info',
@@ -359,29 +389,30 @@ async function slackChannel(token, value) {
 export function slackAlert(m) {
   if (!m?.ts || (m.subtype && SKIP_SUBTYPES.has(m.subtype))) return null;
   const att = Array.isArray(m.attachments) ? m.attachments : [];
-  const parts = [slackText(m.text)];
+  const parts = [slackMd(m.text)];
   let title = '';
   let color;
   for (const a of att) {
     if (!title && a.title) title = slackText(a.title);
     color ??= a.color;
-    const t = slackText(a.pretext) || '';
-    const body = slackText(a.text) || (!m.text ? slackText(a.fallback) : '');
+    const t = slackMd(a.pretext) || '';
+    const body = slackMd(a.text) || (!m.text ? slackMd(a.fallback) : '');
     for (const f of Array.isArray(a.fields) ? a.fields : [])
-      if (f?.title || f?.value) parts.push(`${slackText(f.title)}: ${slackText(f.value)}`);
+      if (f?.title || f?.value)
+        parts.push(f.title ? `*${slackText(f.title)}*: ${slackMd(f.value)}` : slackMd(f.value));
     parts.push(t, body);
   }
   // blocks only when there is no text at all (Slack's text is then usually the fallback)
   if (!parts.some(Boolean) && Array.isArray(m.blocks))
     for (const b of m.blocks) {
-      if (b?.text?.text) parts.push(slackText(b.text.text));
-      for (const f of Array.isArray(b?.fields) ? b.fields : []) if (f?.text) parts.push(slackText(f.text));
+      if (b?.text?.text) parts.push(slackMd(b.text.text));
+      for (const f of Array.isArray(b?.fields) ? b.fields : []) if (f?.text) parts.push(slackMd(f.text));
     }
   const text = [...new Set(parts.filter(Boolean))].join('\n');
   return makeAlert({
     id: m.ts,
     at: Math.round(Number(m.ts) * 1000),
-    text,
+    md: text,
     title,
     author: m.username || m.bot_profile?.name || m.user_profile?.real_name || '',
     color: color ? (/^[0-9a-f]{6}$/i.test(color) ? `#${color}` : color) : undefined,
@@ -476,20 +507,21 @@ async function discordGet(token, path) {
 export function discordAlert(m) {
   if (!m?.id || (m.type !== 0 && m.type !== 19)) return null; // normal messages and replies
   const embeds = Array.isArray(m.embeds) ? m.embeds : [];
-  const parts = [discordText(m.content)];
+  const parts = [discordMd(m.content)];
   let title = '';
   let color;
   for (const e of embeds) {
     if (!title && e.title) title = discordText(e.title);
     color ??= e.color;
-    parts.push(discordText(e.description));
+    parts.push(discordMd(e.description));
     for (const f of Array.isArray(e.fields) ? e.fields : [])
-      if (f?.name || f?.value) parts.push(`${discordText(f.name)}: ${discordText(f.value)}`);
+      if (f?.name || f?.value)
+        parts.push(f.name ? `*${discordText(f.name)}*: ${discordMd(f.value)}` : discordMd(f.value));
   }
   return makeAlert({
     id: m.id,
     at: snowflakeTime(m.id),
-    text: parts.filter(Boolean).join('\n'),
+    md: parts.filter(Boolean).join('\n'),
     title,
     author: m.author?.global_name || m.author?.username || '',
     color,
@@ -595,24 +627,24 @@ export function hookAlert(body) {
   const parts = [];
   let title = body.title ?? body.subject ?? body.event ?? '';
   let color = body.color;
-  const fmt = body.content !== undefined || body.embeds ? discordText : slackText;
+  const fmt = body.content !== undefined || body.embeds ? discordMd : slackMd;
   parts.push(fmt(body.text ?? body.content ?? body.message ?? body.body ?? body.description ?? ''));
   for (const a of Array.isArray(body.attachments) ? body.attachments : []) {
     if (!title && a?.title) title = slackText(a.title);
     color ??= a?.color;
-    parts.push(slackText(a?.pretext), slackText(a?.text) || slackText(a?.fallback));
+    parts.push(slackMd(a?.pretext), slackMd(a?.text) || slackMd(a?.fallback));
   }
   for (const e of Array.isArray(body.embeds) ? body.embeds : []) {
     if (!title && e?.title) title = discordText(e.title);
     color ??= e?.color;
-    parts.push(discordText(e?.description));
+    parts.push(discordMd(e?.description));
   }
   if (!parts.some(Boolean) && Array.isArray(body.blocks))
-    for (const b of body.blocks) if (b?.text?.text) parts.push(slackText(b.text.text));
+    for (const b of body.blocks) if (b?.text?.text) parts.push(slackMd(b.text.text));
   return makeAlert({
     id,
     at: Date.now(),
-    text: [...new Set(parts.filter(Boolean))].join('\n'),
+    md: [...new Set(parts.filter(Boolean))].join('\n'),
     title: typeof title === 'string' ? slackText(title) : '',
     author: body.username ?? body.source ?? body.sender ?? '',
     level: body.level ?? body.severity ?? body.priority ?? body.importance,

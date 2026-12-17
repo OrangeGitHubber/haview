@@ -127,7 +127,14 @@ export default function PopupCard({ element }: ElementProps) {
       const sizes: TileSize[] = els.map((el) =>
         el.type === 'popup' ? 's' : ref ? tileFromFree(el, ref.cols, ref.cell) : tileOf(el),
       );
-      const { cols, cell, gap, fits } = fitTiles(sizes, box.w, box.h, rem * 8, rem * 4.5);
+      // a panel keeps even rows: a thin strip there takes a normal row
+      const { cols, cell, gap, fits } = fitTiles(
+        sizes.map((s) => (s === 'line' ? 'bar' : s)),
+        box.w,
+        box.h,
+        rem * 8,
+        rem * 4.5,
+      );
       return (
         <div
           class={`${styles.panelTiles}${fits ? '' : ` ${styles.panelScroll}`}`}

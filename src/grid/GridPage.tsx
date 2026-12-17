@@ -34,6 +34,8 @@ import {
   TILE_SPAN,
   nearestTile,
   spanOf,
+  packedLayout,
+  thinRowPx,
   layoutTile,
   tileFromFree,
   packedGeometry,
@@ -405,7 +407,10 @@ export default function GridPage({
                           setSizeFor(null);
                         }}
                       >
-                        <span class={styles.sizePic} aria-hidden="true">
+                        <span
+                          class={`${styles.sizePic}${t === 'line' ? ` ${styles.sizePicThin}` : ''}`}
+                          aria-hidden="true"
+                        >
                           {Array.from({ length: 4 * Math.max(r, 1) }, (_, i) => (
                             <i key={i} data-on={i % 4 < cc ? '' : undefined} />
                           ))}
@@ -492,6 +497,17 @@ export default function GridPage({
     );
     const { cols, cell, type } = geo;
     const pitch = cell + TILE_GAP;
+    // rows that hold only thin strips (the News ticker as one line) are short;
+    // every other row is a cell (stretched with Fit height)
+    const shownSizes = shown.map((el) =>
+      tdrag?.id === el.id && tdrag.size ? tdrag.size : tileOf(el),
+    );
+    const { thin } = packedLayout(shownSizes, cols);
+    const rowSize = fitTiles ? `minmax(${cell}px, 1fr)` : `${cell}px`;
+    const thinPx = thinRowPx(cell);
+    const rowsCss = thin.some(Boolean)
+      ? thin.map((t) => (t ? `${thinPx}px` : rowSize)).join(' ')
+      : undefined;
 
     const dropAt = (cx: number, cy: number, dragId: string): string | null | undefined => {
       const hits = document.elementsFromPoint(cx, cy);
@@ -568,7 +584,8 @@ export default function GridPage({
           class={`${styles.tiles}${editing ? ` ${styles.tilesEditing}` : ''}`}
           style={{
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-            gridAutoRows: fitTiles ? `minmax(${cell}px, 1fr)` : `${cell}px`,
+            gridAutoRows: rowSize,
+            ...(rowsCss ? { gridTemplateRows: rowsCss } : {}),
             ...(fitTiles ? { minHeight: `${availH}px` } : {}),
             gap: `${TILE_GAP}px`,
             '--tile-u': `${type}px`,

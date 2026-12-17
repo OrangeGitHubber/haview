@@ -3,6 +3,7 @@ import { encode } from 'uqr';
 import type { ElementProps } from '../grid/elements';
 import { useTile } from '../grid/tileContext';
 import { Modal } from '../components/Modal';
+import { Spinner } from '../components/Spinner';
 import { fmtDateTime } from '../lib/datetime';
 import { fontScaleOf } from '../lib/fontSizePresets';
 import { TitleIcon } from './TitleIcon';
@@ -265,7 +266,6 @@ export function SourceLogo({ site, name, class: cls }: { site: string; name: str
       class={`${styles.logo}${cls ? ` ${cls}` : ''}`}
       src={`/news/icon?site=${encodeURIComponent(site)}`}
       alt=""
-      loading="lazy"
       decoding="async"
       onError={() => {
         noLogo.add(site);
@@ -486,13 +486,53 @@ function Qr({ text }: { text: string }) {
   );
 }
 
+interface Article {
+  title?: string;
+  site?: string;
+  image?: string;
+  paragraphs: { text?: string; head?: string }[];
+}
+
+/** a kiosk screen (Chromium --kiosk, cage): a new tab there can't be closed again */
+const onKiosk = () => window.matchMedia('(display-mode: fullscreen)').matches;
+
+/** the story's text, read by the haview server (null while loading) */
+function useArticle(link: string | undefined): Article | { error: string } | null | undefined {
+  const [a, setA] = useState<Article | { error: string } | null | undefined>(link ? null : undefined);
+  useEffect(() => {
+    if (!link) return setA(undefined);
+    let alive = true;
+    setA(null);
+    fetch(`/news/article?url=${encodeURIComponent(link)}`, { cache: 'no-store' })
+      .then(async (r) => {
+        const body = await r.json().catch(() => ({}));
+        if (!alive) return;
+        if (r.ok && Array.isArray(body.paragraphs)) setA(body as Article);
+        else setA({ error: body.error || `HTTP ${r.status}` });
+      })
+      .catch((e) => alive && setA({ error: (e as Error).message }));
+    return () => {
+      alive = false;
+    };
+  }, [link]);
+  return a;
+}
+
+/**
+ * A story, opened from the ticker: as big as the weather popup, with the
+ * story's own text read into it (the kiosk has no way back from a new tab).
+ * The QR code takes it to a phone; the new-tab link shows only off the kiosk.
+ */
 function Details({ item, now, onClose }: { item: TickItem; now: number; onClose: () => void }) {
   const src =
     item.from && item.from !== item.source.name
       ? `${item.from} (${item.source.name})`
       : item.source.name;
+  const readable = !!item.link && !item.quote && !['fx', 'crypto', 'nws'].includes(item.source.kind);
+  const art = useArticle(readable ? item.link : undefined);
+  const kiosk = onKiosk();
   return (
-    <Modal onClose={onClose} maxWidth={640} label={item.title}>
+    <Modal onClose={onClose} maxWidth={980} label={item.title} panelClass={styles.storyPanel}>
       <div class={styles.detail}>
         <button class="hv-close hv-close-corner" onClick={onClose} aria-label="Close">
           ✕
@@ -515,15 +555,46 @@ function Details({ item, now, onClose }: { item: TickItem; now: number; onClose:
           )}
         </p>
         <h2 class={styles.detailTitle}>{item.title}</h2>
-        {item.summary && <p class={styles.summary}>{item.summary}</p>}
+
+        <div class={styles.read}>
+          {art === null && (
+            <div class={styles.readWait}>
+              <Spinner />
+              <span>Getting the story…</span>
+            </div>
+          )}
+          {art && 'paragraphs' in art ? (
+            <>
+              {art.image && <img class={styles.readImg} src={art.image} alt="" decoding="async" />}
+              {art.paragraphs.map((p, i) =>
+                p.head ? <h3 key={i}>{p.head}</h3> : <p key={i}>{p.text}</p>,
+              )}
+            </>
+          ) : (
+            art !== null && (
+              <>
+                {item.summary && <p>{item.summary}</p>}
+                {art && 'error' in art && (
+                  <p class={styles.readNote}>
+                    {art.error}, so only the headline{item.summary ? ' and summary' : ''} can show
+                    here. Scan the code to read the whole story on your phone.
+                  </p>
+                )}
+              </>
+            )
+          )}
+        </div>
+
         {item.link && (
           <div class={styles.linkRow}>
             <Qr text={item.link} />
             <div>
-              <p class={styles.dim}>Scan to read it on your phone, or</p>
-              <a class={styles.open} href={item.link} target="_blank" rel="noopener noreferrer">
-                Open the story ↗
-              </a>
+              <p class={styles.dim}>Scan to read it on your phone{kiosk ? '.' : ', or'}</p>
+              {!kiosk && (
+                <a class={styles.open} href={item.link} target="_blank" rel="noopener noreferrer">
+                  Open the story ↗
+                </a>
+              )}
             </div>
           </div>
         )}

@@ -10,6 +10,9 @@
  *   GET /news/youtube?channel=<UC… id | @handle | channel URL>&ttl=  → a channel's new videos
  *   GET /news/nws?point=<lat,lon>&ttl=            → active US weather alerts (api.weather.gov);
  *                                                   no point = Home Assistant's home location
+ *   GET /news/article?url=<story>                 → the story as plain text to read in haview
+ *                                                   (the kiosk can't use a new tab):
+ *                                                   { title, site, image, time, paragraphs[] }
  *   GET /news/icon?site=<https://host>            → the site's own logo (apple-touch-icon,
  *                                                   largest <link rel=icon>, else /favicon.ico),
  *                                                   kept 7 days; 404 when it has none
@@ -503,6 +506,117 @@ async function loadNws(point) {
 const cache = new Map(); // key → { at, ttl, data, error }
 const inflight = new Map();
 
+/* ---------- reading a story in haview ---------- */
+
+const ARTICLE_MAX_PARAS = 80;
+const ARTICLE_MAX_CHARS = 40_000;
+
+function metaOf(html, names) {
+  for (const n of names) {
+    const re = new RegExp(
+      `<meta\\b[^>]*(?:property|name)\\s*=\\s*["']${n.replace(':', '\\:')}["'][^>]*>`,
+      'i',
+    );
+    const tag = html.match(re)?.[0];
+    const v = tag ? attr(tag, 'content') : '';
+    if (v) return v;
+  }
+  return '';
+}
+
+/** articleBody from schema.org JSON-LD, when the site puts the whole text there */
+function jsonLdBody(html) {
+  for (const m of html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data;
+    try {
+      data = JSON.parse(m[1].trim());
+    } catch {
+      continue;
+    }
+    const stack = [data];
+    while (stack.length) {
+      const d = stack.pop();
+      if (!d || typeof d !== 'object') continue;
+      if (Array.isArray(d)) {
+        stack.push(...d);
+        continue;
+      }
+      if (typeof d.articleBody === 'string' && d.articleBody.length > 400) return d.articleBody;
+      if (d['@graph']) stack.push(d['@graph']);
+    }
+  }
+  return '';
+}
+
+/** the text of a page's paragraphs, without menus, footers, scripts and the like */
+function paragraphsOf(html) {
+  let body = html.match(/<article\b[\s\S]*<\/article>/i)?.[0] ?? html.match(/<body\b[\s\S]*<\/body>/i)?.[0] ?? html;
+  body = body
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(
+      /<(script|style|noscript|svg|nav|header|footer|aside|form|button|figure|iframe|template)\b[\s\S]*?<\/\1>/gi,
+      ' ',
+    );
+  const out = [];
+  for (const m of body.matchAll(/<(p|h2|h3|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const text = plain(m[2]);
+    const head = m[1].toLowerCase() !== 'p';
+    if (head ? text.length < 8 || text.length > 160 : text.length < 50) continue;
+    out.push(head ? { head: text } : { text });
+  }
+  return out;
+}
+
+async function loadArticle(url) {
+  const u = new URL(url);
+  if (/(^|\.)news\.google\.com$/.test(u.hostname))
+    throw new Error("Google News doesn't give the story's own address");
+  const r = await fetchPublic(url, 'text/html,application/xhtml+xml');
+  if (!/html/i.test(r.type)) throw new Error("That link isn't a web page");
+  const html = textOf(r);
+  const title = plain(metaOf(html, ['og:title', 'twitter:title'])) || plain(field(html, ['title']));
+  const site = plain(metaOf(html, ['og:site_name'])) || new URL(url).hostname.replace(/^www\./, '');
+  const img = safeLink(metaOf(html, ['og:image', 'twitter:image']));
+  const t = Date.parse(metaOf(html, ['article:published_time', 'og:updated_time']));
+  const ld = jsonLdBody(html);
+  let paras = ld
+    ? ld
+        .split(/\n\s*\n|\n/)
+        .map((x) => plain(x))
+        .filter((x) => x.length > 1)
+        .map((text) => ({ text }))
+    : paragraphsOf(html);
+  // the same sentence twice (teaser and body): keep the first
+  const seen = new Set();
+  paras = paras.filter((p) => {
+    const k = (p.text ?? p.head).slice(0, 120);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  // headings before the story starts (byline, date) and headings with no text
+  // after them (related links) go
+  const first = paras.findIndex((p) => p.text);
+  paras = paras.filter((p, i) => !p.head || (i > first && paras[i + 1] && paras[i + 1].text));
+  let chars = 0;
+  const kept = [];
+  for (const p of paras.slice(0, ARTICLE_MAX_PARAS)) {
+    chars += (p.text ?? p.head).length;
+    if (chars > ARTICLE_MAX_CHARS) break;
+    kept.push(p);
+  }
+  if (kept.filter((p) => p.text).length < 2)
+    throw new Error("This site doesn't share the story's text with readers");
+  return {
+    title,
+    site,
+    image: img,
+    time: Number.isFinite(t) ? t : null,
+    paragraphs: kept,
+    link: url,
+  };
+}
+
 /* ---------- site logos ---------- */
 
 const ICON_MAX = 512 * 1024;
@@ -673,7 +787,16 @@ export async function handleNews(req, res) {
   let key;
   let load;
 
-  if (u.pathname === '/news/feed') {
+  if (u.pathname === '/news/article') {
+    const url = q.get('url') || '';
+    try {
+      checkUrl(url);
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+    key = `article:${url}`;
+    load = () => loadArticle(url);
+  } else if (u.pathname === '/news/feed') {
     const url = q.get('url') || '';
     try {
       checkUrl(url);

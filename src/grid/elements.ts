@@ -182,10 +182,10 @@ export const elementDefs: Record<string, ElementDef> = {
     title: 'News ticker',
     load: () => import('../elements/NewsTicker'),
     optionsLoader: () => import('../elements/NewsTickerOptionsEditor'),
-    defaultSize: { w: 24, h: 2 },
+    defaultSize: { w: 24, h: 1 },
     minSize: { w: 6, h: 1 },
-    tiles: ['m', 'w', 'bar', 'xl'],
-    defaultTile: 'bar',
+    tiles: ['m', 'w', 'line', 'bar', 'xl'],
+    defaultTile: 'line',
   },
   popup: {
     type: 'popup',

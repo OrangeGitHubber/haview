@@ -7,6 +7,7 @@ import { fmtDateTime } from '../lib/datetime';
 import { currentProfileName } from '../lib/profiles';
 import { openSettings } from '../views/settings/openSettings';
 import { ago } from './RecentlyAdded';
+import { Markup } from './Markup';
 import { TitleIcon } from './TitleIcon';
 import el from './elements.module.css';
 import styles from './systemAlerts.module.css';
@@ -39,6 +40,8 @@ export interface AlertItem {
   id: string;
   at: number;
   text: string;
+  /** the text with its chat formatting (*bold* _italic_ …), when it has any */
+  md?: string;
   title?: string;
   author?: string;
   level: 'bad' | 'warn' | 'ok' | 'info';
@@ -244,7 +247,7 @@ export default function SystemAlerts({ element, editing }: ElementProps) {
                   <span class={styles.text}>
                     {a.unread && <span class={styles.dot} aria-label="Unread" />}
                     {a.title && <strong class={styles.title}>{a.title} </strong>}
-                    {a.text}
+                    <Markup md={o.compact ? undefined : a.md} text={a.text} />
                   </span>
                   <span class={styles.meta}>
                     {[showSource ? a.sourceName : '', a.author, ago(a.at, now)]
@@ -271,7 +274,9 @@ function Details({ a, now, onClose }: { a: AlertItem; now: number; onClose: () =
         </button>
         <p class={styles.detailLevel}>{LEVEL_LABEL[a.level]}</p>
         {a.title && <h2 class={styles.detailTitle}>{a.title}</h2>}
-        <p class={styles.detailText}>{a.text}</p>
+        <div class={styles.detailText}>
+          <Markup md={a.md} text={a.text} block />
+        </div>
         <p class={styles.meta}>
           {[a.sourceName, a.author].filter(Boolean).join(' · ')}
           {' · '}
