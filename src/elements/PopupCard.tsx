@@ -9,7 +9,7 @@ import { elementDefs, type ElementProps } from '../grid/elements';
 import { stackOrder } from '../grid/layout';
 import { GridItem } from '../grid/GridItem';
 import { TileContext } from '../grid/tileContext';
-import { fitTiles, layoutTile, spanOf, tileFromFree, tileGeometry, tileOf } from '../grid/tiles';
+import { fitRangeOf, fitTiles, layoutTile, spanOf, tileFromFree, tileGeometry, tileOf } from '../grid/tiles';
 import type { TileSize } from '../grid/types';
 import elementStyles from './elements.module.css';
 import styles from './popup.module.css';
@@ -199,6 +199,7 @@ export default function PopupCard({ element }: ElementProps) {
                 key={el.id}
                 style={itemStyle}
                 tile={size}
+                fit={fitRangeOf(el.type)}
                 editing={false}
                 dragged={false}
                 hideTitle={!showTitle}

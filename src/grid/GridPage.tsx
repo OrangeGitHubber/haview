@@ -26,7 +26,7 @@ import { AddElementModal } from './AddElementModal';
 import { editOnArrive, openPageForEditing } from './editMode';
 import { withPin } from '../lib/pin';
 import { useMediaQuery } from '../lib/useMediaQuery';
-import { GRID_COLS, type GridElement, type GridRect, type TileSize } from './types';
+import { GRID_COLS, type GridElement, type GridRect, type TileSize, type NamedTile } from './types';
 import { collides, stackOrder } from './layout';
 import {
   TILE_GAP,
@@ -42,6 +42,12 @@ import {
   tileGeometry,
   tileOf,
   tileSizesOf,
+  freeSizeOf,
+  fitRangeOf,
+  minSpanOf,
+  parseCustom,
+  customTile,
+  MAX_CUSTOM_ROWS,
 } from './tiles';
 import { TileContext, TileFitContext, type TileFit } from './tileContext';
 import opt from '../components/options.module.css';
@@ -415,7 +421,7 @@ export default function GridPage({
               <div class={opt.form}>
                 <div class={styles.sizeList}>
                   {tileSizesOf(el.type).map((t) => {
-                    const [c, r] = TILE_SPAN[t];
+                    const [c, r] = TILE_SPAN[t as NamedTile];
                     const cc = c === 0 ? 4 : c;
                     return (
                       <button
@@ -435,11 +441,22 @@ export default function GridPage({
                             <i key={i} data-on={i % 4 < cc ? '' : undefined} />
                           ))}
                         </span>
-                        {TILE_LABEL[t]}
+                        {TILE_LABEL[t as NamedTile]}
                       </button>
                     );
                   })}
                 </div>
+                {freeSizeOf(el.type) && (
+                  <CustomSizeRow
+                    min={minSpanOf(el.type)}
+                    current={spanOf(cur, GRID_COLS)}
+                    custom={!!parseCustom(cur)}
+                    onPick={(c, r) => {
+                      setElementTile(pageId, el.id, customTile(c, r));
+                      setSizeFor(null);
+                    }}
+                  />
+                )}
               </div>
             </Modal>
           );
@@ -660,6 +677,7 @@ export default function GridPage({
                   style={style}
                   tile={size}
                   tileId={el.id}
+                  fit={fitRangeOf(el.type)}
                   editing={editing}
                   hideTitle={!showTitle}
                   dragged={isDragged}
@@ -1027,6 +1045,60 @@ export default function GridPage({
       )}
 
       {dialogs}
+    </div>
+  );
+}
+
+/** Size picker's "Custom" row: any width × height (for free-size widgets). */
+function CustomSizeRow({
+  min,
+  current,
+  custom,
+  onPick,
+}: {
+  min: [number, number];
+  current: [number, number];
+  custom: boolean;
+  onPick: (c: number, r: number) => void;
+}) {
+  const [c, setC] = useState(Math.min(current[0], 12));
+  const [r, setR] = useState(current[1]);
+  const step = (v: number, d: number, max: number, lo: number) =>
+    Math.max(lo, Math.min(max, v + d));
+  return (
+    <div class={styles.customSize} data-active={custom ? '' : undefined}>
+      <span class={styles.customLabel}>Custom</span>
+      <span class={styles.customStep}>
+        <button onClick={() => setC(step(c, -1, 12, min[0]))} aria-label="Narrower">
+          −
+        </button>
+        <b>{c}</b>
+        <button onClick={() => setC(step(c, 1, 12, min[0]))} aria-label="Wider">
+          +
+        </button>
+        <small>wide</small>
+      </span>
+      <span class={styles.customStep}>
+        <button onClick={() => setR(step(r, -1, MAX_CUSTOM_ROWS, min[1]))} aria-label="Shorter">
+          −
+        </button>
+        <b>{r}</b>
+        <button onClick={() => setR(step(r, 1, MAX_CUSTOM_ROWS, min[1]))} aria-label="Taller">
+          +
+        </button>
+        <small>tall</small>
+      </span>
+      <span class={styles.sizePic} aria-hidden="true" style={{ '--pic-cols': String(c) }}>
+        {Array.from({ length: c * r }, (_, i) => (
+          <i key={i} data-on="" />
+        ))}
+      </span>
+      <button class={styles.customUse} onClick={() => onPick(c, r)}>
+        Use {c}×{r}
+      </button>
+      <p class={styles.customHint}>
+        Or drag the tile's corner to any size while editing.
+      </p>
     </div>
   );
 }

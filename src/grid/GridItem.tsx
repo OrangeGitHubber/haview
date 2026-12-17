@@ -1,22 +1,15 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { GEAR_ICON } from '../lib/icons';
+import { useRef } from 'preact/hooks';
+import { parseCustom, tileShort } from './tiles';
+import { useTextFit, type FitRange } from './useTextFit';
+import type { TileSize } from './types';
 import styles from './grid.module.css';
 
 /** mdi:resize */
 const SIZE_ICON =
   'M10.59,12L14.59,8H11V6H18V13H16V9.41L12,13.41V16H20V4H8V12H10.59M22,2V18H12V22H2V12H6V2H22M10,14H4V20H10V14Z';
 
-/** short size names for the badge */
-const TILE_SHORT: Record<string, string> = {
-  s: '1×1',
-  m: '2×1',
-  l: '2×2',
-  w: '4×1',
-  bar: 'strip',
-  xl: '4×2',
-  x8: '8×2',
-  full: 'full',
-};
 
 const X_ICON =
   'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z';
@@ -50,6 +43,7 @@ export function GridItem({
   onEditInside,
   tile,
   tileId,
+  fit,
   dropTarget,
   children,
 }: {
@@ -75,10 +69,14 @@ export function GridItem({
       tokens) and the element id (for drop hit-testing while reordering) */
   tile?: string;
   tileId?: string;
+  /** Tiles layout: text-fit range for the tile's type ramp (useTextFit) */
+  fit?: FitRange | null;
   /** Tiles layout: highlighted as the drop spot while another tile is dragged */
   dropTarget?: boolean;
   children: ComponentChildren;
 }) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  useTextFit(contentRef, tile ? (fit ?? null) : null);
   const press =
     (mode: 'move' | 'resize') => (e: JSX.TargetedPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
@@ -104,8 +102,19 @@ export function GridItem({
     .join(' ');
 
   return (
-    <div class={cls} style={style} data-tile={tile} data-tile-id={tileId}>
-      <div class={`${styles.itemContent}${hideTitle ? ' hide-card-title' : ''}`}>{children}</div>
+    <div
+      class={cls}
+      style={style}
+      data-tile={tileShape(tile)}
+      data-span={tile && parseCustom(tile) ? tile : undefined}
+      data-tile-id={tileId}
+    >
+      <div
+        ref={contentRef}
+        class={`${styles.itemContent}${hideTitle ? ' hide-card-title' : ''}`}
+      >
+        {children}
+      </div>
       {editing && (
         <>
           <div
@@ -144,7 +153,7 @@ export function GridItem({
               <svg viewBox="0 0 24 24">
                 <path d={SIZE_ICON} fill="currentColor" />
               </svg>
-              <span>{TILE_SHORT[tile] ?? tile}</span>
+              <span>{tileShort(tile as TileSize)}</span>
             </button>
           )}
           {onRelocate && (
@@ -188,4 +197,13 @@ export function GridItem({
       )}
     </div>
   );
+}
+
+/** A custom "3x2" footprint takes the type step (--tk) of the named size of
+    the same shape, so its text matches the tiles around it. */
+function tileShape(tile: string | undefined): string | undefined {
+  const cr = tile ? parseCustom(tile) : null;
+  if (!cr) return tile;
+  const [c, r] = cr;
+  return r >= 2 && c >= 2 ? 'l' : c >= 2 ? 'm' : 's';
 }

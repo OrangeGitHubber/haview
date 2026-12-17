@@ -5,6 +5,7 @@ import { addDays, fmtDate, fmtTime as fmtTimeInZone, startOfDay } from '../../li
 import { pageIcons } from '../../lib/icons';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useElementSize } from '../../lib/useElementSize';
+import { fitOf } from '../../grid/useTextFit';
 import { useTile, useTileFit } from '../../grid/tileContext';
 import { fontScaleOf } from '../../lib/fontSizePresets';
 import { ClampedList } from '../../components/ClampedList';
@@ -235,6 +236,7 @@ export function WeekCalendar({ element }: ElementProps) {
     const lists = () =>
       Array.from(sec.querySelectorAll(`.${styles.dayEvents}, .${styles.agenda}`)) as HTMLElement[];
     const measure = () => {
+      const f = fitOf(sec);
       // how much more (or less) room the fullest list needs than it has now
       let extra = -Infinity;
       for (const l of lists()) {
@@ -245,7 +247,9 @@ export function WeekCalendar({ element }: ElementProps) {
         const need = items.reduce((s, n) => s + n.offsetHeight, 0) + gap * Math.max(0, items.length - 1);
         const cs = getComputedStyle(l);
         const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-        extra = Math.max(extra, need + pad - l.clientHeight);
+        // heights at the tile's normal text size: the text fit may have shrunk
+        // it, and the tile should grow first (up to its max), text second
+        extra = Math.max(extra, need / f + pad - l.clientHeight);
       }
       if (extra === -Infinity) extra = 0;
       fit(tileEl.offsetHeight + extra);
@@ -405,7 +409,7 @@ function WeekBoard({
       { gridTemplateColumns: `repeat(${days}, minmax(${tileFont ? '0' : '158px'}, 1fr))` };
 
   return (
-    <div class={stacked ? styles.weekStack : styles.weekScroll}>
+    <div class={stacked ? styles.weekStack : styles.weekScroll} data-fit-ignore>
       <div
         ref={gridRef}
         class={stacked ? styles.weekGridV : styles.weekGrid}

@@ -851,20 +851,22 @@
  * The type ramp, bound to the tile unit. Every widget's text uses the --fs-*
  * tokens (times its own Text size knob), so re-binding them here makes all of
  * them scale with the tile instead of the screen. --tk lifts big tiles a step.
+ * --fit (useTextFit.ts) shrinks or grows the whole ramp so the tile's content
+ * fits its box without clipping.
  */
 .tileItem .itemContent {
   --tk: 1;
-  --fs-2xs: calc(var(--tile-u) * 0.086 * var(--tk));
-  --fs-xs: calc(var(--tile-u) * 0.099 * var(--tk));
-  --fs-sm: calc(var(--tile-u) * 0.111 * var(--tk));
-  --fs-base: calc(var(--tile-u) * 0.125 * var(--tk));
-  --fs-title: calc(var(--tile-u) * 0.125 * var(--tk));
-  --fs-lg: calc(var(--tile-u) * 0.16 * var(--tk));
-  --fs-xl: calc(var(--tile-u) * 0.2 * var(--tk));
-  --fs-2xl: calc(var(--tile-u) * 0.3 * var(--tk));
+  --fs-2xs: calc(var(--tile-u) * 0.086 * var(--tk) * var(--fit, 1));
+  --fs-xs: calc(var(--tile-u) * 0.099 * var(--tk) * var(--fit, 1));
+  --fs-sm: calc(var(--tile-u) * 0.111 * var(--tk) * var(--fit, 1));
+  --fs-base: calc(var(--tile-u) * 0.125 * var(--tk) * var(--fit, 1));
+  --fs-title: calc(var(--tile-u) * 0.125 * var(--tk) * var(--fit, 1));
+  --fs-lg: calc(var(--tile-u) * 0.16 * var(--tk) * var(--fit, 1));
+  --fs-xl: calc(var(--tile-u) * 0.2 * var(--tk) * var(--fit, 1));
+  --fs-2xl: calc(var(--tile-u) * 0.3 * var(--tk) * var(--fit, 1));
   --card-pad: calc(var(--tile-u) * 0.1);
   /* the tile unit for widget CSS (elements.module.css sizes icons from it) */
-  --tu: calc(var(--tile-u) * var(--tk));
+  --tu: calc(var(--tile-u) * var(--tk) * var(--fit, 1));
 }
 
 .tileItem[data-tile='m'] .itemContent,
@@ -972,7 +974,7 @@
 /* a little picture of the tile on a 4-column grid */
 .sizePic {
   display: grid;
-  grid-template-columns: repeat(4, 12px);
+  grid-template-columns: repeat(var(--pic-cols, 4), 12px);
   grid-auto-rows: 12px;
   gap: 2px;
 }
@@ -997,4 +999,69 @@
 
 [data-tile='s'] > .sizeBadge {
   padding: 0 8px;
+}
+
+/* size picker: Custom W×H row (free-size widgets) */
+.customSize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.customSize[data-active] {
+  border-color: var(--accent);
+}
+
+.customLabel {
+  font-weight: 650;
+}
+
+.customStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.customStep button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  cursor: pointer;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.customStep b {
+  min-width: 1.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.customStep small {
+  color: var(--text-dim);
+}
+
+.customUse {
+  margin-left: auto;
+  padding: 7px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.customHint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.85em;
 }

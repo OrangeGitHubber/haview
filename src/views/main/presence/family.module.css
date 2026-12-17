@@ -1,0 +1,259 @@
+/* Family widget people. Everything is in em: the widget sets one font size
+   on the grid (fitFamily) and each person scales with it. */
+
+.person {
+  --ring: var(--text-dim);
+  all: unset;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  cursor: pointer;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.person[data-state='home'] {
+  --ring: var(--green);
+}
+.person[data-state='zone'] {
+  --ring: var(--accent);
+}
+.person[data-state='driving'] {
+  --ring: var(--yellow);
+}
+
+.person:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- photo ---- */
+.av {
+  flex: 0 0 auto;
+  width: var(--av, 2.6em);
+  height: var(--av, 2.6em);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 0.09em var(--surface-card, var(--surface)),
+    0 0 0 0.2em var(--ring);
+}
+
+.avInitials {
+  display: grid;
+  place-items: center;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-weight: 700;
+  /* letters at 40 % of the photo; 2.5 of these em are the photo size again */
+  font-size: calc(var(--av, 2.6em) * 0.4);
+  width: 2.5em;
+  height: 2.5em;
+}
+
+/* ---- text ---- */
+.text {
+  display: grid;
+  gap: 0.22em;
+  min-width: 0;
+  justify-items: start;
+}
+
+.name {
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.1em 0.55em;
+  border-radius: 999px;
+  font-size: 0.8em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ring);
+  background: color-mix(in srgb, var(--ring) 18%, transparent);
+}
+
+.person[data-state='away'] .chip {
+  color: var(--text-dim);
+  background: var(--surface-2);
+}
+
+.chip svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.seen,
+.stateText {
+  font-size: 0.78em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.stateText {
+  color: var(--ring);
+  font-weight: 600;
+}
+
+.person[data-state='away'] .stateText {
+  color: var(--text-dim);
+}
+
+.addr {
+  font-size: 0.78em;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.batt {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  width: 100%;
+  min-width: 5em;
+}
+
+.battTrack {
+  display: block;
+  flex: 1 1 auto;
+  height: 0.38em;
+  min-width: 2.5em;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.battFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--green);
+  transition: width 0.4s ease;
+}
+
+.batt[data-level='mid'] .battFill {
+  background: var(--yellow);
+}
+.batt[data-level='low'] .battFill {
+  background: var(--red);
+}
+
+.battPct {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+  font-weight: 600;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.spacer {
+  flex: 1 1 0;
+}
+
+/* ---- looks ---- */
+
+/* card: photo left, four short lines right, on a soft panel */
+.person[data-look='card'] {
+  --av: 2.9em;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.6em 0.8em;
+  border-radius: calc(var(--radius) * 0.8);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.person[data-look='card'] .name {
+  font-size: 1.12em;
+}
+
+/* line: one row, address takes the slack */
+.person[data-look='line'] {
+  --av: 1.7em;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.35em 0.7em 0.35em 0.4em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.person[data-look='line'] .addr {
+  flex: 1 1 0;
+}
+
+.person[data-look='line'] .batt {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+/* compact: photo + name and state */
+.person[data-look='compact'] {
+  --av: 2.3em;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.4em 0.6em;
+  border-radius: calc(var(--radius) * 0.8);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+/* face: photo over first name and state */
+.person[data-look='face'] {
+  --av: 2.6em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
+  padding: 0.3em 0.2em;
+  text-align: center;
+}
+
+.person[data-look='face'] .av {
+  margin-bottom: 0.2em;
+}
+
+/* dot: photo only */
+.person[data-look='dot'] {
+  --av: 2.2em;
+  display: grid;
+  place-items: center;
+  padding: 0.25em;
+}
+
+/* the grid cell is the person's box: center what's inside it */
+.person[data-look='card'],
+.person[data-look='compact'],
+.person[data-look='line'] {
+  align-self: stretch;
+}
+
+/* measuring copies: natural size, never squeezed by a cell */
+.measure .person {
+  width: max-content;
+  height: max-content;
+}
+
+.measure .addr {
+  max-width: 11em;
+}
