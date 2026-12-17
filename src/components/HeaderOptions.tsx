@@ -271,7 +271,7 @@ export function HeaderOptions() {
   };
 
   const pill = (
-    key: 'lights' | 'locks' | 'open' | 'plex' | 'battery' | 'usenet' | 'batteryNew',
+    key: 'lights' | 'locks' | 'open' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'systemAlerts',
     label: string,
     info: string,
   ) => (
@@ -435,6 +435,11 @@ export function HeaderOptions() {
           'batteryNew',
           'New batteries?',
           'When Battery Notes sees a battery jump up (e.g. 59 % → 97 %), a green pill asks whether you replaced it. “Yes” (PIN) presses that device’s Battery replaced button, so its replaced date becomes today; “No” drops the question. Needs Home Assistant’s battery_replaced package (sensor.battery_replaced_questions).',
+        )}
+        {pill(
+          'systemAlerts',
+          'System alerts',
+          'A bell pill while a message from Slack, Discord or a webhook (Settings → Connections) is unread on this profile: red for a problem, yellow for a warning. The bell rings when a new one comes in. Tap it to read them; each stays until you mark it read (here or in a System alerts card). Marking read stays in haview: Slack is not changed.',
         )}
         <LightLabels />
         <LightChooser />

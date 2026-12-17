@@ -5,6 +5,7 @@ import type { ElementProps } from '../grid/elements';
 import { useTile } from '../grid/tileContext';
 import { Modal } from '../components/Modal';
 import { fmtDateTime } from '../lib/datetime';
+import { ago } from '../lib/alertsFeed';
 import styles from './recentlyAdded.module.css';
 import el from './elements.module.css';
 import { TitleIcon } from './TitleIcon';
@@ -110,14 +111,7 @@ function useMinuteTick(): number {
   return now;
 }
 
-export function ago(ms: number, now: number): string {
-  const m = Math.max(0, Math.round((now - ms) / 60000));
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 48) return `${h} h ago`;
-  return `${Math.round(h / 24)} days ago`;
-}
+export { ago };
 
 export function epLabel(i: PlexItem): string {
   if (i.type !== 'episode') return i.year ? String(i.year) : 'Movie';
