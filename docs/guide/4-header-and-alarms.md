@@ -44,7 +44,8 @@ These count things in your whole house. They need nothing but the entities.
 | **6 lights on** | Lights that are on, and switches that run a light | `light.*`. For a wall switch or a lamp plug: the label **Lights** on the entity or its device, or "light" or "lamp" in its name |
 | **1 kids lights on** | A group of lights of your own, for example the kids' rooms | A Home Assistant label on those lights; add the group under **Light groups** with a pill name |
 | **1 unlocked** | Locks that are unlocked | `lock.*` |
-| **1 door open** | Doors, windows and garage doors that are open | `binary_sensor` with device class door, window, opening or garage door, or a `cover` for a garage, door or gate |
+| **1 door open** | Doors and windows that are open | `binary_sensor` with device class door, window or opening, or a `cover` for a door or gate |
+| **Garage door open** | Garage doors that are open (*2 garage doors open* for more), in their own pill so they are never mistaken for house doors | `binary_sensor` with device class garage door (in HA: the sensor's **Show as → Garage door**), or a `cover` for a garage |
 
 Tap a pill for the list, grouped by room and floor, with the same cards as a room page: turn lights
 off one by one or with **Turn all off**, lock with **Lock all**. Unlocking or opening a garage asks

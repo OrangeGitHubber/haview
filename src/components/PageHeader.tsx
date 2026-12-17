@@ -160,6 +160,15 @@ function useHouseChips(h: HeaderOptions): Chip[] {
       return (dc === 'garage' || dc === 'door' || dc === 'gate') && c.state === 'open';
     }),
   ];
+  // garage doors get their own pill ("Garage door open"), so the doors pill
+  // is only ordinary doors and windows. A garage door is HA's device class
+  // garage_door (binary sensor, "Show as: Garage door") or garage (cover).
+  const isGarage = (e: HassEntity) => {
+    const dc = String(e.attributes.device_class);
+    return dc === 'garage_door' || dc === 'garage';
+  };
+  const garage = open.filter(isGarage);
+  const doors = open.filter((e) => !isGarage(e));
   const ids = (es: HassEntity[]) => es.map((e) => e.entity_id);
   const chips: Chip[] = [];
   if (h.lights)
@@ -199,29 +208,33 @@ function useHouseChips(h: HeaderOptions): Chip[] {
       tone: 'warn',
       list: { kind: 'locks', title: 'Unlocked', ids: ids(unlocked) },
     });
-  if (h.open && open.length) {
-    const what = (e: HassEntity) => {
-      const dc = String(e.attributes.device_class);
-      return dc === 'window'
-        ? 'window'
-        : dc === 'garage_door' || dc === 'garage'
-          ? 'garage'
-          : 'door';
-    };
-    const kinds = new Set(open.map(what));
+  if (h.open && doors.length) {
+    const kinds = new Set(
+      doors.map((e) => (String(e.attributes.device_class) === 'window' ? 'window' : 'door')),
+    );
     const noun = kinds.size === 1 ? [...kinds][0] : 'door';
     const text =
       kinds.size === 1
-        ? `${open.length} ${noun}${open.length > 1 ? 's' : ''} open`
-        : `${open.length} doors/windows open`;
+        ? `${doors.length} ${noun}${doors.length > 1 ? 's' : ''} open`
+        : `${doors.length} doors/windows open`;
     chips.push({
       key: 'open',
       text,
       icon: 'mdi:door-open',
       tone: 'warn',
-      list: { kind: 'open', title: 'Open', ids: ids(open) },
+      list: { kind: 'open', title: 'Open', ids: ids(doors) },
     });
   }
+  if (h.garage && garage.length)
+    chips.push({
+      key: 'garage',
+      text:
+        garage.length === 1 ? 'Garage door open' : `${garage.length} garage doors open`,
+      hint: garage.map((e) => e.attributes.friendly_name ?? e.entity_id).join(', '),
+      icon: 'mdi:garage-open-variant',
+      tone: 'warn',
+      list: { kind: 'open', title: 'Garage doors open', ids: ids(garage) },
+    });
   if (h.plex)
     for (const p of plexSessions(sensors))
       chips.push({

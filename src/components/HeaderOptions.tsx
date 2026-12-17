@@ -271,7 +271,7 @@ export function HeaderOptions() {
   };
 
   const pill = (
-    key: 'lights' | 'locks' | 'open' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'systemAlerts',
+    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'systemAlerts',
     label: string,
     info: string,
   ) => (
@@ -419,7 +419,12 @@ export function HeaderOptions() {
       >
         {pill('lights', 'Lights on', 'How many lights are on, or “Lights off” when none are.')}
         {pill('locks', 'Unlocked locks', 'Shows only while a lock is unlocked.')}
-        {pill('open', 'Doors and windows open', 'From the door and window sensors.')}
+        {pill('open', 'Doors and windows open', 'From the door and window sensors. Garage doors have their own pill.')}
+        {pill(
+          'garage',
+          'Garage door open',
+          'Its own pill, so a garage door is never mistaken for a house door. From sensors set to “Show as: Garage door” in Home Assistant (and garage door covers).',
+        )}
         {pill('plex', 'Plex', 'One pill per person watching, at home or away: who, and what.')}
         {pill(
           'battery',

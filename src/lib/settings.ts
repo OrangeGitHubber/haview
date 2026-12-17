@@ -182,6 +182,9 @@ export interface HeaderOptions {
   lights: boolean;
   locks: boolean;
   open: boolean;
+  /** garage doors open (device class garage_door / garage): their own pill,
+      left out of the doors pill */
+  garage: boolean;
   /** one pill per person watching Plex (from HA's Plex "watching" sensor) */
   plex: boolean;
   /** low batteries (Battery Notes); clearing hides it on that screen until
@@ -233,6 +236,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   lights: true,
   locks: true,
   open: true,
+  garage: true,
   plex: true,
   battery: true,
   usenet: true,
@@ -278,6 +282,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     lights: r.lights !== false,
     locks: r.locks !== false,
     open: r.open !== false,
+    garage: r.garage !== false,
     plex: r.plex !== false,
     battery: r.battery !== false,
     usenet: r.usenet !== false,
