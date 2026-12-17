@@ -39,12 +39,14 @@ sabnzbd_api_key_param: "apikey=PASTE_THE_SABNZBD_API_KEY"
 
 ## 2. packages/usenet.yaml
 
-If `configuration.yaml` has no packages line yet, add it under
-`homeassistant:`:
+Load just this file as a package in `configuration.yaml`. (Here
+`/config/packages/` also holds `hemma_helpers.yaml`, which is deliberately not
+loaded, so `!include_dir_named packages` would switch it on too.)
 
 ```yaml
 homeassistant:
-  packages: !include_dir_named packages
+  packages:
+    usenet: !include packages/usenet.yaml
 ```
 
 Then create `/config/packages/usenet.yaml`. The Slack post uses
@@ -218,6 +220,8 @@ automation:
             {% if not state_attr('sensor.usenet_gb_left', 'server_enabled') %}SABnzbd has stopped downloading from NewsDemon.{% endif %}
 ```
 
+Installed on HA 2026-12-16 ~10:15 PM ET (by Claude over SSH, `ssh ha`).
+
 ## 3. Check it
 
 - Developer tools → States: `sensor.usenet_gb_left` shows the GB left
@@ -230,6 +234,7 @@ automation:
 
 ## Undo
 
-Delete `packages/usenet.yaml` and the four `sabnzbd_*` lines in
-`secrets.yaml`, restart HA. Turn the pill off in Settings → Header. SABnzbd
+Delete `packages/usenet.yaml`, the `usenet:` package line in
+`configuration.yaml` and the four `sabnzbd_*` lines in `secrets.yaml`, restart
+HA. (Backups from before the install: `/config/backups-claude/*.bak-2026-12-16-usenet`.) Turn the pill off in Settings → Header. SABnzbd
 keeps its last quota; change it in SABnzbd → Config → Servers.
