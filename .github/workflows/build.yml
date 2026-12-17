@@ -2,8 +2,7 @@ name: Build
 
 on:
   push:
-    # connections: test images (:dev) for the Connections work, see docs/connections.md
-    branches: [main, connections]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -24,7 +23,7 @@ jobs:
 
   publish-image:
     needs: verify
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,8 +37,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/connections' }}
+            type=raw,value=latest
             type=sha
       - uses: docker/build-push-action@v6
         with:
