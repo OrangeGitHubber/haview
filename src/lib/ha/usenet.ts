@@ -54,5 +54,5 @@ export function useUsenetBlock(): UsenetBlock | null {
 
 export function fmtGb(v: number | null): string {
   if (v === null) return '?';
-  return `${Math.max(0, v) < 10 ? Math.max(0, v).toFixed(1) : Math.round(Math.max(0, v))} GB`;
+  return `${Math.max(0, v) < 10 ? Math.max(0, v).toFixed(1) : Math.round(Math.max(0, v))}\u00a0GB`;
 }

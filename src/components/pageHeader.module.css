@@ -479,6 +479,11 @@
   filter: none;
 }
 
+/* "limit 45 GB · used 41 GB" wraps on phones instead of being cut off */
+.usenetRow .batName small {
+  white-space: normal;
+}
+
 .batBuy {
   margin: 0;
   display: flex;
