@@ -114,7 +114,7 @@ export const elementDefs: Record<string, ElementDef> = {
     optionsLoader: () => import('../views/main/presence/PresenceOptionsEditor'),
     defaultSize: { w: 12, h: 6 },
     minSize: { w: 4, h: 4 },
-    tiles: ['m', 'l', 'w', 'bar', 'xl'],
+    tiles: ['m', 'l', 'w', 'bar', 'xl', 'x8'],
     defaultTile: 'w',
   },
   calendar: {

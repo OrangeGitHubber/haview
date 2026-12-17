@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useEntitiesByDomain } from '../../../lib/ha/entities';
 import { settings } from '../../../lib/settings';
 import { navigate } from '../../../lib/router';
@@ -5,7 +6,8 @@ import { PersonCard } from '../../people/PersonCard';
 import { useElementSize } from '../../../lib/useElementSize';
 import { fontScaleOf } from '../../../lib/fontSizePresets';
 import type { ElementProps } from '../../../grid/elements';
-import { useTile } from '../../../grid/tileContext';
+import { useTile, useTileFit } from '../../../grid/tileContext';
+
 import styles from './presence.module.css';
 
 /** Discrete size preset for the title/count header — see weatherBucket()
@@ -97,9 +99,37 @@ export default function PresenceWidget({ element }: ElementProps) {
   const titlePx = Math.round(DEFAULT_PRESENCE_TITLE_FONT_SIZES[bucket] * scale);
   const countPx = Math.round(DEFAULT_PRESENCE_COUNT_FONT_SIZES[bucket] * scale);
 
-  // Tiles layout: faces on m (2x1), l (2x2) and w (4x1); full cards on xl
+  // Tiles layout: faces on m (2x1), l (2x2) and w (4x1); full cards on xl,
+  // 8x2 and the full-width strip (one card per person, side by side)
   const tile = useTile();
-  const faces = tile === 'm' || tile === 'l' || tile === 'w';
+  const strip = element.tile === 'bar' && tile === 'w';
+  const faces = !strip && (tile === 'm' || tile === 'l' || tile === 'w');
+
+  // the strip is one line per person: ask the page for just that height
+  const fit = useTileFit();
+  const lineRef = useRef<HTMLDivElement>(null);
+  const fitOn = !!fit && strip && shown.length > 0;
+  useLayoutEffect(() => {
+    if (!fit) return;
+    const row = lineRef.current;
+    if (!fitOn || !row) {
+      fit(null);
+      return;
+    }
+    const tileEl = (row.closest('[data-tile-id]') as HTMLElement | null) ?? row;
+    const measure = () => {
+      const first = row.firstElementChild as HTMLElement | null;
+      if (!first) return;
+      fit(tileEl.offsetHeight - row.clientHeight + first.offsetHeight, 'thin');
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(tileEl);
+    ro.observe(row);
+    for (const c of Array.from(row.children)) ro.observe(c);
+    return () => ro.disconnect();
+  }, [fit, fitOn, shown.length]);
+  useLayoutEffect(() => () => fit?.(null), [fit]);
   const faceRows = tile === 'l' && shown.length > 2 ? 2 : 1;
   const faceCols = Math.max(1, Math.ceil(shown.length / faceRows));
   // photo size as a share of one tile cell, so it fits the tile's height
@@ -138,6 +168,24 @@ export default function PresenceWidget({ element }: ElementProps) {
               : 'No people selected for this display.'}
           </p>
           {people.length > 0 && <button onClick={() => navigate('settings')}>Open Settings</button>}
+        </div>
+      ) : strip ? (
+        <div
+          ref={lineRef}
+          class={styles.lines}
+          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+        >
+          {shown.map((p) => (
+            <PersonCard
+              key={p.entity_id}
+              entity={p}
+              activityEntityId={o.activity?.[p.entity_id]}
+              geocodedEntityId={o.geocode?.[p.entity_id]}
+              showAddress={o.showAddress === true}
+              showLastSeen={o.showLastSeen === true}
+              variant="line"
+            />
+          ))}
         </div>
       ) : faces ? (
         <div

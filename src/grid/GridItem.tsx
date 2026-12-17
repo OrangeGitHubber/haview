@@ -14,6 +14,7 @@ const TILE_SHORT: Record<string, string> = {
   w: '4×1',
   bar: 'strip',
   xl: '4×2',
+  x8: '8×2',
   full: 'full',
 };
 

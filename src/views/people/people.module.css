@@ -364,3 +364,81 @@
 :global([data-tile]) .card > * {
   font-size: calc(var(--fs-sm) * var(--card-scale, 1));
 }
+
+/* ---------- 'line' variant: one row per person (Family full-width strip) ---------- */
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+  padding: 0.4em 0.75em;
+  background: var(--surface-card, var(--surface));
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card, var(--shadow-sm));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.line:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.lineAvatar {
+  flex: 0 0 auto;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.lineName {
+  flex: 0 1 auto;
+  min-width: 2em;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.line .chip {
+  flex: 0 0 auto;
+}
+
+/* the address (away) takes what's left and gives way first */
+.lineAddr {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.8em;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineSeen {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+  color: var(--text-dim);
+}
+
+.lineBatt {
+  flex: 0 1 6.5em;
+  min-width: 4em;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.lineBatt .battPct {
+  font-size: 0.8em;
+}
+
+.lineBatt .battTrack {
+  display: block;
+  flex: 1;
+}
+
+.lineBatt .battFill {
+  display: block;
+  height: 100%;
+}

@@ -9,7 +9,7 @@ import { elementDefs } from './elements';
  * same proportions at any screen size instead of each widget guessing.
  */
 
-export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'full'];
+export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'x8', 'full'];
 
 /** [columns, rows]; 'line', 'bar' and 'full' span every column (0 = all). 'line' takes
     one grid row, but a row that holds only thin strips is THIN_ROW of a cell tall. */
@@ -21,6 +21,7 @@ export const TILE_SPAN: Record<TileSize, [number, number]> = {
   line: [0, 1],
   bar: [0, 1],
   xl: [4, 2],
+  x8: [8, 2],
   full: [0, 3],
 };
 
@@ -32,6 +33,7 @@ export const TILE_LABEL: Record<TileSize, string> = {
   line: 'Thin strip',
   bar: 'Full-width strip',
   xl: 'Extra large 4×2',
+  x8: 'Extra wide 8×2',
   full: 'Full width',
 };
 
@@ -110,6 +112,8 @@ export function nearestTile(type: string, wCells: number, hCells: number, cols: 
  * draws the 4x1 strip layout, just wider.
  */
 export function layoutTile(size: TileSize, cols: number): TileSize {
+  // an 8×2 draws the 4×2 layout, wider (a phone narrows it to the columns)
+  if (size === 'x8') return 'xl';
   const s = size === 'bar' || size === 'line' ? 'w' : size;
   return s === 'w' && cols < 4 ? 'm' : s;
 }
@@ -130,9 +134,18 @@ export function packedHeight(thin: boolean[], cell: number, gap: number): number
  * How `sizes` pack on a `cols`-column grid with CSS `grid-auto-flow: row
  * dense`: one entry per row, true when only thin strips ('line') are in it.
  */
-export function packedLayout(sizes: TileSize[], cols: number): { thin: boolean[] } {
+export function packedLayout(
+  sizes: TileSize[],
+  cols: number,
+): {
+  thin: boolean[];
+  /** per tile: first row, rows spanned, and whether no other tile shares those rows */
+  place: { row: number; rows: number; alone: boolean }[];
+} {
   const used: boolean[][] = [];
   const thick: boolean[] = [];
+  const at: { row: number; rows: number }[] = [];
+  const count: number[] = [];
   const free = (r: number, c: number) => !used[r]?.[c];
   let rows = 0;
   for (const size of sizes) {
@@ -149,12 +162,21 @@ export function packedLayout(sizes: TileSize[], cols: number): { thin: boolean[]
         used[y] ??= [];
         for (let x = col; x < col + w; x++) used[y][x] = true;
         if (size !== 'line') thick[y] = true;
+        count[y] = (count[y] ?? 0) + 1;
       }
+      at.push({ row: r, rows: h });
       rows = Math.max(rows, r + h);
       break;
     }
   }
-  return { thin: Array.from({ length: rows }, (_, y) => !thick[y]) };
+  return {
+    thin: Array.from({ length: rows }, (_, y) => !thick[y]),
+    place: at.map(({ row, rows: h }) => ({
+      row,
+      rows: h,
+      alone: Array.from({ length: h }, (_, i) => count[row + i] === 1).every(Boolean),
+    })),
+  };
 }
 
 /**
