@@ -210,6 +210,28 @@ export default function CalendarOptionsEditor({
             </p>
           </>
         )}
+
+        <Field label="Height">
+          <div class={opt.seg}>
+            <button
+              class={`${opt.segBtn}${!o.fitEntries ? ` ${opt.segActive}` : ''}`}
+              onClick={() => set({ fitEntries: false })}
+            >
+              Tile size
+            </button>
+            <button
+              class={`${opt.segBtn}${o.fitEntries ? ` ${opt.segActive}` : ''}`}
+              onClick={() => set({ fitEntries: true })}
+            >
+              Fit to entries
+            </button>
+          </div>
+        </Field>
+        <p class={opt.dim}>
+          “Fit to entries” makes the calendar only as tall as its fullest day, never taller than its
+          tile size (at least one row). With Fit height on, the tiles below get the space it frees.
+          Works on a Tiles page for a full-width calendar (nothing else beside it).
+        </p>
       </Section>
 
       <Section title="Display">

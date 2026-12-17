@@ -850,6 +850,8 @@ export async function handleAlerts(req, res) {
     const want = keys.length ? keys.filter((k) => live.has(k)) : [...live];
     const limit = Math.max(1, Math.min(MAX_SHOW, Number(url.searchParams.get('limit')) || 20));
     const profile = cleanProfile(url.searchParams.get('profile'));
+    // unread=1: only the unread ones (the header's alert pill)
+    const unreadOnly = url.searchParams.get('unread') === '1';
     const r = (await reads())[profile] ?? {};
     const names = Object.fromEntries(sources().map((s) => [s.key, s.name]));
     let all = [];
@@ -859,6 +861,7 @@ export async function handleAlerts(req, res) {
       for (const i of f.items) {
         const u = isUnread(r[key], i);
         if (u) unread++;
+        else if (unreadOnly) continue;
         all.push({ ...i, source: key, sourceName: names[key], unread: u });
       }
     }

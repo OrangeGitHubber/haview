@@ -16,7 +16,7 @@ import type { GridElement, GridRect, TileSize } from '../grid/types';
 import { GRID_COLS } from '../grid/types';
 import { findFreeSlot } from '../grid/layout';
 
-const TILE_KEYS: TileSize[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'full'];
+const TILE_KEYS: TileSize[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'x8', 'full'];
 import {
   listProfiles,
   loadProfile,
@@ -193,6 +193,9 @@ export interface HeaderOptions {
   /** "new batteries?" questions (HA sensor.battery_replaced_questions):
       Yes presses the device's Battery Notes "Battery replaced" button */
   batteryNew: boolean;
+  /** bell pill while a System alert (Slack, Discord, webhook) is unread on
+      this profile; tap to read and mark read */
+  systemAlerts: boolean;
   /** per light: true = count it in "lights on", false = never; unset = count
       real lights, not device settings (status LEDs, backlights) */
   lightCount: Record<string, boolean>;
@@ -234,6 +237,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   battery: true,
   usenet: true,
   batteryNew: true,
+  systemAlerts: true,
   lightCount: {},
   lightLabel: 'lights',
   lightGroups: [],
@@ -278,6 +282,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     battery: r.battery !== false,
     usenet: r.usenet !== false,
     batteryNew: r.batteryNew !== false,
+    systemAlerts: r.systemAlerts !== false,
     lightCount: Object.fromEntries(
       Object.entries(
         r.lightCount && typeof r.lightCount === 'object' ? (r.lightCount as object) : {},

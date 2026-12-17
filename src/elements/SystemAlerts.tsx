@@ -1,12 +1,18 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ElementProps } from '../grid/elements';
 import { useTile } from '../grid/tileContext';
 import { Modal } from '../components/Modal';
 import { fmtDateTime } from '../lib/datetime';
-import { currentProfileName } from '../lib/profiles';
 import { openSettings } from '../views/settings/openSettings';
-import { ago } from './RecentlyAdded';
+import {
+  ago,
+  LEVEL_LABEL,
+  markRead,
+  useAlerts,
+  useMinuteTick,
+  type AlertItem,
+} from '../lib/alertsFeed';
 import { Markup } from './Markup';
 import { TitleIcon } from './TitleIcon';
 import el from './elements.module.css';
@@ -34,109 +40,13 @@ export interface SystemAlertsOptions {
 
 export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 100;
-const POLL_MS = 15 * 1000;
 
-export interface AlertItem {
-  id: string;
-  at: number;
-  text: string;
-  /** the text with its chat formatting (*bold* _italic_ …), when it has any */
-  md?: string;
-  title?: string;
-  author?: string;
-  level: 'bad' | 'warn' | 'ok' | 'info';
-  source: string;
-  sourceName?: string;
-  unread: boolean;
-}
-
-type Load =
-  | { state: 'loading' }
-  | { state: 'error'; message: string }
-  | { state: 'ok'; items: AlertItem[]; unread: number; configured: boolean; missing: string[] };
+export type { AlertItem };
 
 export function limitOf(o: SystemAlertsOptions): number {
   const n = Math.round(Number(o.limit));
   return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_LIMIT) : DEFAULT_LIMIT;
 }
-
-const READ_EVENT = 'haview:alerts-read';
-const HEADERS = { 'Content-Type': 'application/json', 'X-Haview': '1' };
-
-function useAlerts(sources: string[], limit: number) {
-  const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const key = sources.join(',');
-  useEffect(() => {
-    let stop = false;
-    const run = async () => {
-      try {
-        const q = new URLSearchParams({
-          sources: key,
-          limit: String(limit),
-          profile: currentProfileName(),
-        });
-        const r = await fetch(`/alerts/feed?${q}`, { cache: 'no-store' });
-        const body = await r.json().catch(() => ({}));
-        if (stop) return;
-        if (!r.ok) setLoad({ state: 'error', message: body.error || `HTTP ${r.status}` });
-        else
-          setLoad({
-            state: 'ok',
-            items: Array.isArray(body.items) ? body.items : [],
-            unread: Number(body.unread) || 0,
-            configured: body.configured !== false,
-            missing: Array.isArray(body.missing) ? body.missing : [],
-          });
-      } catch (e) {
-        if (!stop) setLoad({ state: 'error', message: (e as Error).message });
-      }
-    };
-    void run();
-    const t = setInterval(run, POLL_MS);
-    const onShow = () => document.visibilityState === 'visible' && void run();
-    document.addEventListener('visibilitychange', onShow);
-    // another alert card marked something read: catch up now
-    window.addEventListener(READ_EVENT, run);
-    return () => {
-      stop = true;
-      clearInterval(t);
-      document.removeEventListener('visibilitychange', onShow);
-      window.removeEventListener(READ_EVENT, run);
-    };
-  }, [key, limit]);
-  return { load, setLoad };
-}
-
-/** re-render every minute so "5 min ago" stays true */
-function useMinuteTick(): number {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60 * 1000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
-
-async function markRead(body: object): Promise<boolean> {
-  try {
-    const r = await fetch('/alerts/read', {
-      method: 'POST',
-      headers: HEADERS,
-      body: JSON.stringify({ profile: currentProfileName(), ...body }),
-    });
-    if (r.ok) window.dispatchEvent(new Event(READ_EVENT));
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
-const LEVEL_LABEL: Record<AlertItem['level'], string> = {
-  bad: 'Problem',
-  warn: 'Warning',
-  ok: 'Resolved',
-  info: 'Notice',
-};
 
 export default function SystemAlerts({ element, editing }: ElementProps) {
   const o = (element.options ?? {}) as SystemAlertsOptions;

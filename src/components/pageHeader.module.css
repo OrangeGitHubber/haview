@@ -557,3 +557,171 @@
 .newRow .batLevel small {
   white-space: normal;
 }
+
+/* ---------- system alerts (SystemAlertPill: Slack, Discord, webhooks) ---------- */
+
+.sysAlert {
+  --chip-tone: var(--accent);
+}
+.sysAlert[data-level='bad'] {
+  --chip-tone: var(--red);
+}
+.sysAlert[data-level='warn'] {
+  --chip-tone: var(--yellow);
+}
+.sysAlert[data-level='ok'] {
+  --chip-tone: var(--green);
+}
+
+/* a problem keeps a slow pulse so it reads from across the room */
+.sysAlert[data-level='bad'] {
+  animation: sysPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes sysPulse {
+  0%,
+  100% {
+    box-shadow: var(--shadow-sm), 0 0 0 0 color-mix(in srgb, var(--red) 0%, transparent);
+  }
+  50% {
+    box-shadow: var(--shadow-sm), 0 0 0 5px color-mix(in srgb, var(--red) 28%, transparent);
+  }
+}
+
+.bell {
+  transform-origin: 50% 8%;
+}
+
+/* a new alert came in: the bell swings for a few seconds */
+.sysAlert[data-ring] .bell {
+  animation: bellRing 1.2s ease-in-out 5;
+}
+
+@keyframes bellRing {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  10% {
+    transform: rotate(18deg);
+  }
+  20% {
+    transform: rotate(-16deg);
+  }
+  30% {
+    transform: rotate(12deg);
+  }
+  40% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sysAlert[data-level='bad'],
+  .sysAlert[data-ring] .bell {
+    animation: none;
+  }
+}
+
+:global(html[data-shapes='flat']) .chip.sysAlert {
+  border-color: color-mix(in srgb, var(--chip-tone) 47%, transparent);
+  background: color-mix(in srgb, var(--chip-tone) 16%, var(--surface));
+}
+
+.sysList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.sysRow {
+  --lvl: var(--accent);
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--border-card, var(--border));
+  border-left: 4px solid var(--lvl);
+  border-radius: var(--radius-sm, 10px);
+  background: linear-gradient(color-mix(in srgb, var(--lvl) 8%, transparent), color-mix(in srgb, var(--lvl) 8%, transparent)),
+    var(--surface-2);
+  color: var(--text);
+}
+.sysRow[data-level='bad'] {
+  --lvl: var(--red);
+}
+.sysRow[data-level='warn'] {
+  --lvl: var(--yellow);
+}
+.sysRow[data-level='ok'] {
+  --lvl: var(--green);
+}
+
+.sysHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.sysLevel {
+  color: var(--lvl);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sysMeta {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.sysTitle {
+  font-size: var(--fs-base, 1rem);
+}
+
+.sysText {
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  max-height: 14em;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sysRead {
+  padding: 5px 12px;
+  font-size: var(--fs-sm);
+}
+
+.sysReadOne {
+  margin-left: auto;
+  padding: 3px 10px;
+  font-size: var(--fs-xs);
+}
+
+.sysDlgTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sysDlgBell {
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--accent);
+}
+
+.sysDlgActs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}

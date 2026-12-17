@@ -20,6 +20,7 @@ import { BatteryDialog } from './BatteryDialog';
 import { useBatteryPill } from '../lib/ha/batteries';
 import { UsenetDialog } from './UsenetDialog';
 import { useUsenetBlock, fmtGb, type UsenetBlock } from '../lib/ha/usenet';
+import { SystemAlertPill } from './SystemAlertPill';
 import { BatteryReplacedDialog } from './BatteryReplacedDialog';
 import { useReplacedQuestions, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
 import styles from './pageHeader.module.css';
@@ -340,6 +341,8 @@ export function PageHeader({ title }: { title: string }) {
             wetItems.map((it) => <AlertPill key={it.id} item={it} />)}
           {!bar &&
             alerts.map((it) => <AlertPill key={it.id} item={it} plexTitles={plexTitles} />)}
+          {/* unread System alerts (Slack, Discord, webhooks): the bell */}
+          {h.systemAlerts && <SystemAlertPill />}
           {chips.map((c) => {
             const cls = `${styles.chip}${c.tone ? ` ${styles[c.tone]}` : ''}`;
             const inner = (

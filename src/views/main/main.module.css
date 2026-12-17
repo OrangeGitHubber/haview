@@ -359,3 +359,9 @@
 }
 
 /* (calendar options editor styles live in src/components/options.module.css) */
+
+/* Fit to entries (Tiles page): the tile is only as tall as the fullest day,
+   so a day column may be shorter than its usual minimum */
+.weekFit .day {
+  min-height: 0;
+}
