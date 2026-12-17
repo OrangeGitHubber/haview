@@ -9,14 +9,16 @@ import { elementDefs } from './elements';
  * same proportions at any screen size instead of each widget guessing.
  */
 
-export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'bar', 'xl', 'full'];
+export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'full'];
 
-/** [columns, rows]; 'bar' and 'full' span every column (0 = all). */
+/** [columns, rows]; 'line', 'bar' and 'full' span every column (0 = all). 'line' takes
+    one grid row, but a row that holds only thin strips is THIN_ROW of a cell tall. */
 export const TILE_SPAN: Record<TileSize, [number, number]> = {
   s: [1, 1],
   m: [2, 1],
   l: [2, 2],
   w: [4, 1],
+  line: [0, 1],
   bar: [0, 1],
   xl: [4, 2],
   full: [0, 3],
@@ -27,10 +29,19 @@ export const TILE_LABEL: Record<TileSize, string> = {
   m: 'Wide 2×1',
   l: 'Large 2×2',
   w: 'Strip 4×1',
+  line: 'Thin strip',
   bar: 'Full-width strip',
   xl: 'Extra large 4×2',
   full: 'Full width',
 };
+
+/** A thin strip's row (one line of text, like the News ticker), as a share of a cell. */
+export const THIN_ROW = 0.36;
+
+/** a thin row's height in px for a `cell` px cell */
+export function thinRowPx(cell: number): number {
+  return Math.max(34, Math.round(cell * THIN_ROW));
+}
 
 /** Tile gap in px (matches --grid-gap). */
 export const TILE_GAP = 12;
@@ -82,7 +93,8 @@ export function nearestTile(type: string, wCells: number, hCells: number, cols: 
   let best = allowed[0];
   let bestD = Infinity;
   for (const t of allowed) {
-    const [c, r] = spanOf(t, cols);
+    const [c, r0] = spanOf(t, cols);
+    const r = t === 'line' ? THIN_ROW : r0;
     const d = Math.abs(c - wCells) + Math.abs(r - hCells);
     if (d < bestD) {
       bestD = d;
@@ -98,13 +110,29 @@ export function nearestTile(type: string, wCells: number, hCells: number, cols: 
  * draws the 4x1 strip layout, just wider.
  */
 export function layoutTile(size: TileSize, cols: number): TileSize {
-  const s = size === 'bar' ? 'w' : size;
+  const s = size === 'bar' || size === 'line' ? 'w' : size;
   return s === 'w' && cols < 4 ? 'm' : s;
 }
 
 /** Rows used by `sizes` on a `cols`-column grid with CSS `grid-auto-flow: row dense`. */
 export function packedRows(sizes: TileSize[], cols: number): number {
+  return packedLayout(sizes, cols).thin.length;
+}
+
+/** Height in px of a packed layout: thin rows (only thin strips in them) are short. */
+export function packedHeight(thin: boolean[], cell: number, gap: number): number {
+  if (!thin.length) return 0;
+  const n = thin.filter(Boolean).length;
+  return (thin.length - n) * cell + n * thinRowPx(cell) + (thin.length - 1) * gap;
+}
+
+/**
+ * How `sizes` pack on a `cols`-column grid with CSS `grid-auto-flow: row
+ * dense`: one entry per row, true when only thin strips ('line') are in it.
+ */
+export function packedLayout(sizes: TileSize[], cols: number): { thin: boolean[] } {
   const used: boolean[][] = [];
+  const thick: boolean[] = [];
   const free = (r: number, c: number) => !used[r]?.[c];
   let rows = 0;
   for (const size of sizes) {
@@ -120,12 +148,13 @@ export function packedRows(sizes: TileSize[], cols: number): number {
       for (let y = r; y < r + h; y++) {
         used[y] ??= [];
         for (let x = col; x < col + w; x++) used[y][x] = true;
+        if (size !== 'line') thick[y] = true;
       }
       rows = Math.max(rows, r + h);
       break;
     }
   }
-  return rows;
+  return { thin: Array.from({ length: rows }, (_, y) => !thick[y]) };
 }
 
 /**
@@ -153,8 +182,7 @@ export function fitTiles(
     gap = gapFor(cell);
     cell = Math.min(maxCell, (width - gap * (cols - 1)) / cols);
     if (cell < minCell) break;
-    const rows = packedRows(sizes, cols);
-    const fits = rows * cell + (rows - 1) * gap <= height + 0.5;
+    const fits = packedHeight(packedLayout(sizes, cols).thin, cell, gap) <= height + 0.5;
     const cand = { cols, cell, gap, fits };
     if (fits) {
       // the first fit has the biggest cell; while cells stay at the cap, more
@@ -194,8 +222,9 @@ export function packedGeometry(
   for (let cols = base.cols - 2; cols <= base.cols + 3; cols++) {
     const cell = (width - TILE_GAP * (cols - 1)) / cols;
     if (cols < 6 || cell < unit * 0.8 || cell > unit * 1.25) continue;
-    const rows = packedRows(sizes, cols);
-    const fits = height > 0 && rows * cell + (rows - 1) * TILE_GAP <= height + 0.5;
+    const { thin } = packedLayout(sizes, cols);
+    const rows = thin.length;
+    const fits = height > 0 && packedHeight(thin, cell, TILE_GAP) <= height + 0.5;
     cands.push({ cols, cell, rows, fits });
   }
   if (!cands.length) return base;

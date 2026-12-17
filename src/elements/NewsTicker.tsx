@@ -265,7 +265,6 @@ export function SourceLogo({ site, name, class: cls }: { site: string; name: str
       class={`${styles.logo}${cls ? ` ${cls}` : ''}`}
       src={`/news/icon?site=${encodeURIComponent(site)}`}
       alt=""
-      loading="lazy"
       decoding="async"
       onError={() => {
         noLogo.add(site);
