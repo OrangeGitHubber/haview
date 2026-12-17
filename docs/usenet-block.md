@@ -1,6 +1,10 @@
 # Usenet block: pill, daily Slack post and "new block" button
 
-A prepaid Usenet block (NewsDemon, 50 GB) runs out. SABnzbd stops the server
+What haview needs from Home Assistant: `sensor.usenet_gb_left` (state = GB left, attributes
+`warn_below_gb` and `quota_gb`) and `script.usenet_new_block` (fields `size_gb`, `price`). The
+package below makes both from SABnzbd. Any other source works too, as long as it makes these two.
+
+A prepaid Usenet block (for example 50 GB from your Usenet provider) runs out. SABnzbd stops the server
 when its **quota** is used up; this setup warns early and makes buying a new
 block a single button press.
 
@@ -21,7 +25,7 @@ block a single button press.
 
 Sizes are decimal GB (1 GB = 1,000,000,000 bytes), and the quota is set in
 bytes, because SABnzbd reads "50G" as 50 × 1024³ bytes (about 53.7 GB).
-NewsDemon measures use on its side, so its number can differ a little; the
+Your provider measures use on its side, so its number can differ a little; the
 5 GB margin covers that.
 
 ## 1. secrets.yaml
@@ -31,7 +35,7 @@ Security → API Key). Requests send it in the POST body, so it never shows up i
 an address or a log.
 
 ```yaml
-sabnzbd_api_url: "http://192.168.200.200:8085/api"
+sabnzbd_api_url: "http://192.168.1.20:8080/api"   # your SABnzbd address
 sabnzbd_api_body_stats: "output=json&mode=server_stats&apikey=PASTE_THE_SABNZBD_API_KEY"
 sabnzbd_api_body_servers: "output=json&mode=get_config&section=servers&apikey=PASTE_THE_SABNZBD_API_KEY"
 sabnzbd_api_key_param: "apikey=PASTE_THE_SABNZBD_API_KEY"
@@ -39,9 +43,8 @@ sabnzbd_api_key_param: "apikey=PASTE_THE_SABNZBD_API_KEY"
 
 ## 2. packages/usenet.yaml
 
-Load just this file as a package in `configuration.yaml`. (Here
-`/config/packages/` also holds `hemma_helpers.yaml`, which is deliberately not
-loaded, so `!include_dir_named packages` would switch it on too.)
+Load it as a package in `configuration.yaml` (or use
+`!include_dir_named packages` if you already load the whole folder):
 
 ```yaml
 homeassistant:
@@ -49,11 +52,14 @@ homeassistant:
     usenet: !include packages/usenet.yaml
 ```
 
-Then create `/config/packages/usenet.yaml`. The Slack post uses
-`notify.oranjehuis` → `#homelab-system-alerts`, the same as the
-"Sonarr/Radarr health alert to Slack" automation. Change the server name if it
-isn't `news.newsdemon.com`. Restart Home Assistant (a full
-restart: `rest` and `rest_command` need it).
+Then create `/config/packages/usenet.yaml`. Before you paste it, change:
+
+- `news.example.com` (five times) to the **server name of your block exactly as SABnzbd shows it**
+  in Config → Servers;
+- `notify.slack_alerts` and `#alerts` to your own notify action and channel (any notify action
+  works, also the mobile app's), or delete the automation if you only want the haview pill.
+
+Restart Home Assistant (a full restart: `rest` and `rest_command` need it).
 
 ```yaml
 rest:
@@ -64,12 +70,12 @@ rest:
     payload: !secret sabnzbd_api_body_servers
     scan_interval: 300
     sensor:
-      - name: "SABnzbd NewsDemon server"
-        unique_id: sabnzbd_newsdemon_server
+      - name: "SABnzbd block server"
+        unique_id: sabnzbd_block_server
         icon: mdi:server-network
         value_template: >-
           {% set s = value_json.config.servers
-               | selectattr('name', 'eq', 'news.newsdemon.com') | list %}
+               | selectattr('name', 'eq', 'news.example.com') | list %}
           {{ (s[0].quota | string) if s else 'missing' }}
         json_attributes_path: "$.config.servers[0]"
         json_attributes:
@@ -84,14 +90,14 @@ rest:
     payload: !secret sabnzbd_api_body_stats
     scan_interval: 300
     sensor:
-      - name: "SABnzbd NewsDemon downloaded"
-        unique_id: sabnzbd_newsdemon_downloaded
+      - name: "SABnzbd block downloaded"
+        unique_id: sabnzbd_block_downloaded
         icon: mdi:download-network-outline
         unit_of_measurement: B
         state_class: total_increasing
         value_template: >-
-          {{ value_json.servers['news.newsdemon.com'].total
-             if 'news.newsdemon.com' in value_json.servers else 0 }}
+          {{ value_json.servers['news.example.com'].total
+             if 'news.example.com' in value_json.servers else 0 }}
 
 template:
   - sensor:
@@ -101,28 +107,28 @@ template:
         unit_of_measurement: GB
         state_class: measurement
         availability: >-
-          {{ states('sensor.sabnzbd_newsdemon_downloaded') | is_number
-             and state_attr('sensor.sabnzbd_newsdemon_server', 'quota') not in [none, '', '0', 0] }}
+          {{ states('sensor.sabnzbd_block_downloaded') | is_number
+             and state_attr('sensor.sabnzbd_block_server', 'quota') not in [none, '', '0', 0] }}
         state: >-
-          {% set q = state_attr('sensor.sabnzbd_newsdemon_server', 'quota') | string | upper | trim %}
+          {% set q = state_attr('sensor.sabnzbd_block_server', 'quota') | string | upper | trim %}
           {% set units = {'K': 1, 'M': 2, 'G': 3, 'T': 4, 'P': 5} %}
           {% set last = q[-1:] %}
           {% set qb = (q[:-1] | float(0)) * (1024 ** units[last]) if last in units else q | float(0) %}
-          {% set used = states('sensor.sabnzbd_newsdemon_downloaded') | float(0)
-                        - state_attr('sensor.sabnzbd_newsdemon_server', 'usage_at_start') | float(0) %}
+          {% set used = states('sensor.sabnzbd_block_downloaded') | float(0)
+                        - state_attr('sensor.sabnzbd_block_server', 'usage_at_start') | float(0) %}
           {{ ((qb - used) / 1e9) | round(2) }}
         attributes:
           warn_below_gb: 5
           quota_gb: >-
-            {% set q = state_attr('sensor.sabnzbd_newsdemon_server', 'quota') | string | upper | trim %}
+            {% set q = state_attr('sensor.sabnzbd_block_server', 'quota') | string | upper | trim %}
             {% set units = {'K': 1, 'M': 2, 'G': 3, 'T': 4, 'P': 5} %}
             {% set last = q[-1:] %}
             {{ ((((q[:-1] | float(0)) * (1024 ** units[last])) if last in units else q | float(0)) / 1e9) | round(2) }}
           used_gb: >-
-            {{ ((states('sensor.sabnzbd_newsdemon_downloaded') | float(0)
-                 - state_attr('sensor.sabnzbd_newsdemon_server', 'usage_at_start') | float(0)) / 1e9) | round(2) }}
+            {{ ((states('sensor.sabnzbd_block_downloaded') | float(0)
+                 - state_attr('sensor.sabnzbd_block_server', 'usage_at_start') | float(0)) / 1e9) | round(2) }}
           server_enabled: >-
-            {{ state_attr('sensor.sabnzbd_newsdemon_server', 'enable') | int(1) == 1 }}
+            {{ state_attr('sensor.sabnzbd_block_server', 'enable') | int(1) == 1 }}
 
 rest_command:
   sabnzbd_set_quota:
@@ -130,7 +136,7 @@ rest_command:
     method: POST
     content_type: application/x-www-form-urlencoded
     payload: >-
-      output=json&mode=set_config&section=servers&name=news.newsdemon.com&enable=1&quota={{ quota_bytes | int }}&{{ key }}
+      output=json&mode=set_config&section=servers&name=news.example.com&enable=1&quota={{ quota_bytes | int }}&{{ key }}
 
 script:
   usenet_new_block:
@@ -162,8 +168,8 @@ script:
       - action: homeassistant.update_entity
         target:
           entity_id:
-            - sensor.sabnzbd_newsdemon_server
-            - sensor.sabnzbd_newsdemon_downloaded
+            - sensor.sabnzbd_block_server
+            - sensor.sabnzbd_block_downloaded
       - delay: 3
       - variables:
           left_gb: "{{ [states('sensor.usenet_gb_left') | float(0), 0] | max }}"
@@ -180,8 +186,8 @@ script:
       - action: homeassistant.update_entity
         target:
           entity_id:
-            - sensor.sabnzbd_newsdemon_server
-            - sensor.sabnzbd_newsdemon_downloaded
+            - sensor.sabnzbd_block_server
+            - sensor.sabnzbd_block_downloaded
       - action: logbook.log
         data:
           name: Usenet
@@ -209,23 +215,20 @@ automation:
         entity_id: sensor.usenet_gb_left
         below: 5
     actions:
-      - action: notify.oranjehuis
+      - action: notify.slack_alerts
         data:
-          target: "#homelab-system-alerts"
+          target: "#alerts"
           message: >-
             📰 Usenet block low: {{ states('sensor.usenet_gb_left') | float(0) | round(1) }} GB
             left of {{ state_attr('sensor.usenet_gb_left', 'quota_gb') }} GB.
             Bought a new block? Tap the "Usenet" pill in haview, or run the
             "Usenet: new block" script in Home Assistant.
-            {% if not state_attr('sensor.usenet_gb_left', 'server_enabled') %}SABnzbd has stopped downloading from NewsDemon.{% endif %}
+            {% if not state_attr('sensor.usenet_gb_left', 'server_enabled') %}SABnzbd has stopped downloading from this server.{% endif %}
 ```
-
-Installed on HA 2026-12-16 ~10:15 PM ET (by Claude over SSH, `ssh ha`).
 
 ## 3. Check it
 
-- Developer tools → States: `sensor.usenet_gb_left` shows the GB left
-  (45.06 on 2026-12-16).
+- Developer tools → States: `sensor.usenet_gb_left` shows the GB left.
 - To see the pill and the Slack post without using data: temporarily set
   `warn_below_gb` and both `below: 5` to something above the current value,
   reload, then put them back.
@@ -236,5 +239,5 @@ Installed on HA 2026-12-16 ~10:15 PM ET (by Claude over SSH, `ssh ha`).
 
 Delete `packages/usenet.yaml`, the `usenet:` package line in
 `configuration.yaml` and the four `sabnzbd_*` lines in `secrets.yaml`, restart
-HA. (Backups from before the install: `/config/backups-claude/*.bak-2026-12-16-usenet`.) Turn the pill off in Settings → Header. SABnzbd
+HA. Turn the pill off in Settings → Header. SABnzbd
 keeps its last quota; change it in SABnzbd → Config → Servers.

@@ -1,8 +1,8 @@
 # "New batteries?" pill (Battery Notes)
 
 When Battery Notes sees a device's battery jump up by its increase threshold
-(25 % by default, e.g. the Yale lock going 59 % → 97 %), haview shows a green
-header pill: **"Basement door: new batteries?"**. Tap it:
+(25 % by default, e.g. a door lock going 59 % → 97 %), haview shows a green
+header pill: **"Back door lock: new batteries?"**. Tap it:
 
 - **Yes, replaced** (PIN): haview presses that device's own Battery Notes
   **Battery replaced** button (`button.<device>_battery_replaced`), exactly as
@@ -19,7 +19,8 @@ Settings → Header → House pills → **New batteries?** turns the pill off.
 
 ## Home Assistant side
 
-Installed 2026-12-16 as `/config/packages/battery_replaced.yaml`, loaded by
+Needs [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) (HACS) with a note on
+each device. Save the package below as `/config/packages/battery_replaced.yaml` and load it in
 `configuration.yaml`:
 
 ```yaml
@@ -39,7 +40,7 @@ instant could race (the last one wins); Battery Notes events don't come that
 close in practice.
 
 ```yaml
-# "Did you just replace this battery?" questions for haview (2026-12-16).
+# "Did you just replace this battery?" questions for haview.
 #
 # Battery Notes fires battery_notes_battery_increased when a device's battery
 # jumps by its increase threshold (25 % by default). This sensor keeps a list

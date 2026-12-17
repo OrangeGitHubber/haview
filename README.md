@@ -6,7 +6,13 @@ wall screens, tablets and phones.
 You build your own pages from tiles, pick a look, and open the dashboard on any screen. It runs as
 one small Docker container, and your Home Assistant token never leaves that container.
 
-**Contents:** [What it can do](#what-it-can-do) · [EnvView plugin](#plugin-envview) ·
+![haview on a wall screen: header with pills and clock, a week calendar, weather, cameras, new on
+Plex and the family](docs/images/home.png)
+
+**New here? Read the [user guide](docs/guide/README.md)**: install, every widget and pill with what
+it needs in Home Assistant, the settings, and troubleshooting, with screenshots.
+
+**Contents:** [User guide](docs/guide/README.md) · [What it can do](#what-it-can-do) · [EnvView plugin](#plugin-envview) ·
 [Install](#install) · [Optional extras](#optional-extras) · [How it works](#how-it-works) ·
 [Development](#development)
 
@@ -91,7 +97,8 @@ The options, what each version adds and help with problems are in the
 
 ## Install
 
-You need Docker, Home Assistant, and a Google account to sign in with.
+You need Docker, Home Assistant, and a Google account to sign in with. The
+[install guide](docs/guide/1-install.md) has every step in more detail.
 
 1. **Set up Google sign-in.** haview shows your home and can control it, so it doesn't open
    without a sign-in, not even on your own network. Follow

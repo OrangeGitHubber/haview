@@ -31,7 +31,7 @@ services:
       # public base URL this container is reachable at (no trailing slash);
       # used to build the OAuth redirect_uri — must match the Google Cloud
       # Console "Authorized redirect URIs" entry exactly
-      - PUBLIC_URL=https://oranjehuis.example.com
+      - PUBLIC_URL=https://haview.example.com
       # optional: auto-generated and persisted to /data on first boot if unset
       # - SESSION_SECRET=
       # who may change connections (Settings → Connections), after a passkey or
