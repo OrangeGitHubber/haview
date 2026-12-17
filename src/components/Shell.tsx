@@ -9,6 +9,7 @@ import { useReturnHome } from '../lib/useReturnHome';
 import { useFloorTabsSync } from '../lib/ha/floors';
 import { settingsLoader } from '../views/registry';
 import { pluginPageLoader } from '../plugins/registry';
+import { PluginPageFab } from '../plugins/PluginPageFab';
 import { Nav } from './Nav';
 import { StatusBanner } from './StatusBanner';
 import { AsyncView } from './AsyncView';
@@ -91,6 +92,14 @@ export function Shell() {
         props={{ pageId: page.id }}
       />
     );
+    // a plugin page has no layout to edit: its ✎ explains that instead
+    if (page.kind === 'plugin')
+      content = (
+        <>
+          {content}
+          <PluginPageFab pluginId={page.pluginId} />
+        </>
+      );
   }
 
   const s = settings.value;
