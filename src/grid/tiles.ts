@@ -1,5 +1,6 @@
 import { GRID_COLS, type CustomTile, type GridElement, type NamedTile, type TileSize } from './types';
 import { elementDefs } from './elements';
+import { DEFAULT_FIT, type FitRange } from './useTextFit';
 
 /**
  * Tiles layout: a page made of fixed-size tiles that flow in order and fill
@@ -56,6 +57,26 @@ export function customTile(c: number, r: number): CustomTile {
   return `${cc}x${rr}`;
 }
 
+/** Text-fit range for a type on a Tiles page (null: the widget sizes its own text). */
+export function fitRangeOf(type: string): FitRange | null {
+  const f = elementDefs[type]?.fit;
+  if (f === false) return null;
+  return f ?? DEFAULT_FIT;
+}
+
+/** Smallest custom footprint for a type: its smallest named size's columns
+    and rows (a calendar made for 2×2 and up never gets a 1×1). */
+export function minSpanOf(type: string): [number, number] {
+  let c = Infinity;
+  let r = Infinity;
+  for (const t of tileSizesOf(type)) {
+    const [tc, tr] = TILE_SPAN[t as NamedTile] ?? [0, 0];
+    if (tc > 0) c = Math.min(c, tc);
+    if (tc > 0) r = Math.min(r, tr);
+  }
+  return [Number.isFinite(c) ? c : 1, Number.isFinite(r) ? r : 1];
+}
+
 /** Can this element type take any W×H footprint? */
 export function freeSizeOf(type: string): boolean {
   return elementDefs[type]?.freeSize === true;
@@ -91,7 +112,11 @@ export function tileSizesOf(type: string): TileSize[] {
 export function tileOf(el: GridElement): TileSize {
   const allowed = tileSizesOf(el.type);
   if (el.tile && allowed.includes(el.tile)) return el.tile;
-  if (el.tile && freeSizeOf(el.type) && parseCustom(el.tile)) return el.tile;
+  const cr = el.tile && freeSizeOf(el.type) ? parseCustom(el.tile) : null;
+  if (cr) {
+    const [mc, mr] = minSpanOf(el.type);
+    if (cr[0] >= mc && cr[1] >= mr) return el.tile as TileSize;
+  }
   return elementDefs[el.type]?.defaultTile ?? allowed[0];
 }
 
@@ -128,8 +153,9 @@ export function tileGeometry(
 export function nearestTile(type: string, wCells: number, hCells: number, cols: number): TileSize {
   // free-size widgets take exactly what was dragged out
   if (freeSizeOf(type)) {
-    const c = Math.max(1, Math.min(cols, Math.round(wCells)));
-    const r = Math.max(1, Math.min(MAX_CUSTOM_ROWS, Math.round(hCells)));
+    const [mc, mr] = minSpanOf(type);
+    const c = Math.max(Math.min(mc, cols), Math.min(cols, Math.round(wCells)));
+    const r = Math.max(mr, Math.min(MAX_CUSTOM_ROWS, Math.round(hCells)));
     return namedFor(c, r, cols) ?? customTile(c, r);
   }
   const allowed = tileSizesOf(type);

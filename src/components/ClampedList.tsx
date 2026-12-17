@@ -64,7 +64,12 @@ export function ClampedList({
 
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || expanded) return;
+    if (!el) return;
+    if (expanded) {
+      // expanded scrolls through everything: draw every entry again
+      for (const node of Array.from(el.children) as HTMLElement[]) node.style.visibility = '';
+      return;
+    }
 
     const measure = () => {
       const nodes = Array.from(el.children).slice(0, count) as HTMLElement[];
@@ -75,13 +80,13 @@ export function ClampedList({
       const available = el.clientHeight;
       const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
 
+      // where each entry really ends (the layout's own rounding; adding up
+      // rounded heights came out a pixel over and hid an entry that fit)
       const fitting = (budget: number) => {
-        let used = 0;
         let n = 0;
         for (const node of nodes) {
-          const next = used + (n > 0 ? gap : 0) + node.offsetHeight;
-          if (n > 0 && next > budget) break;
-          used = next;
+          const bottom = node.offsetTop + node.offsetHeight - el.scrollTop;
+          if (n > 0 && bottom > budget + 1) break;
           n++;
         }
         return n;
@@ -90,9 +95,21 @@ export function ClampedList({
       let n = fitting(available);
       if (n < nodes.length) {
         // won't all fit — reserve room for the pill and recount, so it
-        // never overlaps the last fully-visible item
-        n = Math.max(fitting(available - gap - PILL_HEIGHT_PX), 1);
+        // never overlaps the last fully-visible item. The pill's text scales
+        // with the tile, so use its real height when it's on screen
+        const pill = el.querySelector(':scope > button') as HTMLElement | null;
+        const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+        // from the pill's top edge to the list's bottom (its inset included)
+        const pillH = pill
+          ? el.clientHeight + el.scrollTop - pill.offsetTop
+          : Math.max(PILL_HEIGHT_PX, fs * 2.4);
+        n = Math.max(fitting(available - gap - pillH), 1);
       }
+      // entries past the cut stay laid out (the text fit sees them as clipped)
+      // but are not drawn, so none shows half behind the pill
+      nodes.forEach((node, i) => {
+        node.style.visibility = i < n ? '' : 'hidden';
+      });
       setVisibleCount(n);
     };
 
@@ -126,6 +143,7 @@ export function ClampedList({
       class={className}
       data-bucket={bucket}
       style={{ ...style, position: 'relative', overflowY: expanded ? 'auto' : 'hidden' }}
+      data-fit-skip={expanded ? '' : undefined}
     >
       {items}
       {!expanded && hidden > 0 && (
@@ -142,5 +160,5 @@ export function ClampedList({
   );
 }
 
-/** must stay in sync with the pill's CSS (padding + line-height) */
+/** the pill's smallest height (its CSS padding + line-height at normal text) */
 const PILL_HEIGHT_PX = 28;

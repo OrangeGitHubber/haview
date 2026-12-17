@@ -43,6 +43,8 @@ import {
   tileOf,
   tileSizesOf,
   freeSizeOf,
+  fitRangeOf,
+  minSpanOf,
   parseCustom,
   customTile,
   MAX_CUSTOM_ROWS,
@@ -446,6 +448,7 @@ export default function GridPage({
                 </div>
                 {freeSizeOf(el.type) && (
                   <CustomSizeRow
+                    min={minSpanOf(el.type)}
                     current={spanOf(cur, GRID_COLS)}
                     custom={!!parseCustom(cur)}
                     onPick={(c, r) => {
@@ -674,6 +677,7 @@ export default function GridPage({
                   style={style}
                   tile={size}
                   tileId={el.id}
+                  fit={fitRangeOf(el.type)}
                   editing={editing}
                   hideTitle={!showTitle}
                   dragged={isDragged}
@@ -1047,36 +1051,39 @@ export default function GridPage({
 
 /** Size picker's "Custom" row: any width × height (for free-size widgets). */
 function CustomSizeRow({
+  min,
   current,
   custom,
   onPick,
 }: {
+  min: [number, number];
   current: [number, number];
   custom: boolean;
   onPick: (c: number, r: number) => void;
 }) {
   const [c, setC] = useState(Math.min(current[0], 12));
   const [r, setR] = useState(current[1]);
-  const step = (v: number, d: number, max: number) => Math.max(1, Math.min(max, v + d));
+  const step = (v: number, d: number, max: number, lo: number) =>
+    Math.max(lo, Math.min(max, v + d));
   return (
     <div class={styles.customSize} data-active={custom ? '' : undefined}>
       <span class={styles.customLabel}>Custom</span>
       <span class={styles.customStep}>
-        <button onClick={() => setC(step(c, -1, 12))} aria-label="Narrower">
+        <button onClick={() => setC(step(c, -1, 12, min[0]))} aria-label="Narrower">
           −
         </button>
         <b>{c}</b>
-        <button onClick={() => setC(step(c, 1, 12))} aria-label="Wider">
+        <button onClick={() => setC(step(c, 1, 12, min[0]))} aria-label="Wider">
           +
         </button>
         <small>wide</small>
       </span>
       <span class={styles.customStep}>
-        <button onClick={() => setR(step(r, -1, MAX_CUSTOM_ROWS))} aria-label="Shorter">
+        <button onClick={() => setR(step(r, -1, MAX_CUSTOM_ROWS, min[1]))} aria-label="Shorter">
           −
         </button>
         <b>{r}</b>
-        <button onClick={() => setR(step(r, 1, MAX_CUSTOM_ROWS))} aria-label="Taller">
+        <button onClick={() => setR(step(r, 1, MAX_CUSTOM_ROWS, min[1]))} aria-label="Taller">
           +
         </button>
         <small>tall</small>

@@ -1,6 +1,8 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { GEAR_ICON } from '../lib/icons';
+import { useRef } from 'preact/hooks';
 import { parseCustom, tileShort } from './tiles';
+import { useTextFit, type FitRange } from './useTextFit';
 import type { TileSize } from './types';
 import styles from './grid.module.css';
 
@@ -41,6 +43,7 @@ export function GridItem({
   onEditInside,
   tile,
   tileId,
+  fit,
   dropTarget,
   children,
 }: {
@@ -66,10 +69,14 @@ export function GridItem({
       tokens) and the element id (for drop hit-testing while reordering) */
   tile?: string;
   tileId?: string;
+  /** Tiles layout: text-fit range for the tile's type ramp (useTextFit) */
+  fit?: FitRange | null;
   /** Tiles layout: highlighted as the drop spot while another tile is dragged */
   dropTarget?: boolean;
   children: ComponentChildren;
 }) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  useTextFit(contentRef, tile ? (fit ?? null) : null);
   const press =
     (mode: 'move' | 'resize') => (e: JSX.TargetedPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
@@ -102,7 +109,12 @@ export function GridItem({
       data-span={tile && parseCustom(tile) ? tile : undefined}
       data-tile-id={tileId}
     >
-      <div class={`${styles.itemContent}${hideTitle ? ' hide-card-title' : ''}`}>{children}</div>
+      <div
+        ref={contentRef}
+        class={`${styles.itemContent}${hideTitle ? ' hide-card-title' : ''}`}
+      >
+        {children}
+      </div>
       {editing && (
         <>
           <div

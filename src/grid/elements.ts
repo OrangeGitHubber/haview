@@ -1,5 +1,6 @@
 import type { FunctionComponent } from 'preact';
 import type { GridElement, TileSize } from './types';
+import type { FitRange } from './useTextFit';
 
 /**
  * Element types placeable on a grid page. Loaders MUST be module-level
@@ -36,6 +37,10 @@ export interface ElementDef {
   /** any W×H footprint (drag the corner to any size, or Custom in the size
       picker): only for widgets that fit their content to whatever box they get */
   freeSize?: boolean;
+  /** Tiles layout text fit (useTextFit): the range the tile's text may
+      shrink/grow to fit; false = the widget sizes its own text. Default
+      DEFAULT_FIT (shrink only). */
+  fit?: FitRange | false;
 }
 
 export const elementDefs: Record<string, ElementDef> = {
@@ -48,6 +53,8 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 2, h: 2 },
     tiles: ['s', 'm', 'l'],
     defaultTile: 's',
+    freeSize: true,
+    fit: { min: 0.8, max: 1 },
   },
   media: {
     type: 'media',
@@ -58,6 +65,7 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 2, h: 2 },
     tiles: ['m', 'l', 'xl'],
     defaultTile: 'm',
+    freeSize: true,
   },
   camera: {
     type: 'camera',
@@ -68,6 +76,8 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 3, h: 3 },
     tiles: ['m', 'l', 'xl', 'full'],
     defaultTile: 'l',
+    freeSize: true,
+    fit: false,
   },
   clock: {
     type: 'clock',
@@ -78,6 +88,7 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 2, h: 2 },
     tiles: ['s', 'm', 'l', 'w'],
     defaultTile: 'm',
+    freeSize: true,
   },
   weather: {
     type: 'weather',
@@ -88,6 +99,8 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 8, h: 6 },
     tiles: ['m', 'l', 'w', 'xl'],
     defaultTile: 'xl',
+    freeSize: true,
+    fit: { min: 0.72, max: 1.25 },
   },
   alerts: {
     type: 'alerts',
@@ -98,6 +111,7 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 4, h: 2 },
     tiles: ['m', 'w', 'bar', 'xl', 'full'],
     defaultTile: 'w',
+    freeSize: true,
   },
   graph: {
     type: 'graph',
@@ -109,6 +123,7 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 3, h: 2 },
     tiles: ['s', 'm', 'l', 'w', 'bar', 'xl'],
     defaultTile: 'm',
+    freeSize: true,
   },
   presence: {
     type: 'presence',
@@ -119,6 +134,7 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 4, h: 4 },
     tiles: ['s', 'm', 'l', 'w', 'bar', 'xl', 'x8', 'full'],
     defaultTile: 'w',
+    fit: false,
     freeSize: true,
   },
   calendar: {
@@ -130,6 +146,7 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 2, h: 4 },
     tiles: ['l', 'xl', 'full'],
     defaultTile: 'full',
+    freeSize: true,
   },
   traffic: {
     type: 'traffic',
@@ -140,6 +157,7 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 6, h: 4 },
     tiles: ['xl', 'full'],
     defaultTile: 'full',
+    fit: false,
   },
   recentlyAdded: {
     type: 'recentlyAdded',
@@ -150,6 +168,8 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 6, h: 5 },
     tiles: ['l', 'w', 'bar', 'xl', 'full'],
     defaultTile: 'xl',
+    freeSize: true,
+    fit: false,
   },
   assignments: {
     type: 'assignments',
@@ -160,6 +180,8 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 6, h: 6 },
     tiles: ['l', 'xl', 'full'],
     defaultTile: 'full',
+    freeSize: true,
+    fit: { min: 0.72, max: 1.15 },
   },
   systemAlerts: {
     type: 'systemAlerts',
@@ -170,6 +192,8 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 4, h: 4 },
     tiles: ['m', 'l', 'w', 'xl', 'full'],
     defaultTile: 'l',
+    freeSize: true,
+    fit: { min: 0.72, max: 1.15 },
   },
   energy: {
     type: 'energy',
@@ -180,6 +204,7 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 4, h: 4 },
     tiles: ['m', 'l', 'w', 'xl', 'full'],
     defaultTile: 'l',
+    freeSize: true,
   },
   news: {
     type: 'news',
@@ -190,6 +215,8 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 6, h: 1 },
     tiles: ['m', 'w', 'line', 'bar', 'xl'],
     defaultTile: 'line',
+    freeSize: true,
+    fit: false,
   },
   popup: {
     type: 'popup',
@@ -200,5 +227,6 @@ export const elementDefs: Record<string, ElementDef> = {
     minSize: { w: 2, h: 2 },
     tiles: ['s', 'm', 'l'],
     defaultTile: 's',
+    freeSize: true,
   },
 };

@@ -851,20 +851,22 @@
  * The type ramp, bound to the tile unit. Every widget's text uses the --fs-*
  * tokens (times its own Text size knob), so re-binding them here makes all of
  * them scale with the tile instead of the screen. --tk lifts big tiles a step.
+ * --fit (useTextFit.ts) shrinks or grows the whole ramp so the tile's content
+ * fits its box without clipping.
  */
 .tileItem .itemContent {
   --tk: 1;
-  --fs-2xs: calc(var(--tile-u) * 0.086 * var(--tk));
-  --fs-xs: calc(var(--tile-u) * 0.099 * var(--tk));
-  --fs-sm: calc(var(--tile-u) * 0.111 * var(--tk));
-  --fs-base: calc(var(--tile-u) * 0.125 * var(--tk));
-  --fs-title: calc(var(--tile-u) * 0.125 * var(--tk));
-  --fs-lg: calc(var(--tile-u) * 0.16 * var(--tk));
-  --fs-xl: calc(var(--tile-u) * 0.2 * var(--tk));
-  --fs-2xl: calc(var(--tile-u) * 0.3 * var(--tk));
+  --fs-2xs: calc(var(--tile-u) * 0.086 * var(--tk) * var(--fit, 1));
+  --fs-xs: calc(var(--tile-u) * 0.099 * var(--tk) * var(--fit, 1));
+  --fs-sm: calc(var(--tile-u) * 0.111 * var(--tk) * var(--fit, 1));
+  --fs-base: calc(var(--tile-u) * 0.125 * var(--tk) * var(--fit, 1));
+  --fs-title: calc(var(--tile-u) * 0.125 * var(--tk) * var(--fit, 1));
+  --fs-lg: calc(var(--tile-u) * 0.16 * var(--tk) * var(--fit, 1));
+  --fs-xl: calc(var(--tile-u) * 0.2 * var(--tk) * var(--fit, 1));
+  --fs-2xl: calc(var(--tile-u) * 0.3 * var(--tk) * var(--fit, 1));
   --card-pad: calc(var(--tile-u) * 0.1);
   /* the tile unit for widget CSS (elements.module.css sizes icons from it) */
-  --tu: calc(var(--tile-u) * var(--tk));
+  --tu: calc(var(--tile-u) * var(--tk) * var(--fit, 1));
 }
 
 .tileItem[data-tile='m'] .itemContent,
