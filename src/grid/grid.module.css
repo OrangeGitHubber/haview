@@ -876,6 +876,7 @@
 
 .tileItem[data-tile='l'] .itemContent,
 .tileItem[data-tile='xl'] .itemContent,
+.tileItem[data-tile='x8'] .itemContent,
 .tileItem[data-tile='full'] .itemContent {
   --tk: 1.2;
 }

@@ -9,7 +9,7 @@ import { elementDefs } from './elements';
  * same proportions at any screen size instead of each widget guessing.
  */
 
-export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'full'];
+export const TILE_SIZES: TileSize[] = ['s', 'm', 'l', 'w', 'line', 'bar', 'xl', 'x8', 'full'];
 
 /** [columns, rows]; 'line', 'bar' and 'full' span every column (0 = all). 'line' takes
     one grid row, but a row that holds only thin strips is THIN_ROW of a cell tall. */
@@ -21,6 +21,7 @@ export const TILE_SPAN: Record<TileSize, [number, number]> = {
   line: [0, 1],
   bar: [0, 1],
   xl: [4, 2],
+  x8: [8, 2],
   full: [0, 3],
 };
 
@@ -32,6 +33,7 @@ export const TILE_LABEL: Record<TileSize, string> = {
   line: 'Thin strip',
   bar: 'Full-width strip',
   xl: 'Extra large 4×2',
+  x8: 'Extra wide 8×2',
   full: 'Full width',
 };
 
@@ -110,6 +112,8 @@ export function nearestTile(type: string, wCells: number, hCells: number, cols: 
  * draws the 4x1 strip layout, just wider.
  */
 export function layoutTile(size: TileSize, cols: number): TileSize {
+  // an 8×2 draws the 4×2 layout, wider (a phone narrows it to the columns)
+  if (size === 'x8') return 'xl';
   const s = size === 'bar' || size === 'line' ? 'w' : size;
   return s === 'w' && cols < 4 ? 'm' : s;
 }

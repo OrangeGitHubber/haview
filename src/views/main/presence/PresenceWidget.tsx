@@ -97,9 +97,11 @@ export default function PresenceWidget({ element }: ElementProps) {
   const titlePx = Math.round(DEFAULT_PRESENCE_TITLE_FONT_SIZES[bucket] * scale);
   const countPx = Math.round(DEFAULT_PRESENCE_COUNT_FONT_SIZES[bucket] * scale);
 
-  // Tiles layout: faces on m (2x1), l (2x2) and w (4x1); full cards on xl
+  // Tiles layout: faces on m (2x1), l (2x2) and w (4x1); full cards on xl,
+  // 8x2 and the full-width strip (one card per person, side by side)
   const tile = useTile();
-  const faces = tile === 'm' || tile === 'l' || tile === 'w';
+  const strip = element.tile === 'bar' && tile === 'w';
+  const faces = !strip && (tile === 'm' || tile === 'l' || tile === 'w');
   const faceRows = tile === 'l' && shown.length > 2 ? 2 : 1;
   const faceCols = Math.max(1, Math.ceil(shown.length / faceRows));
   // photo size as a share of one tile cell, so it fits the tile's height
@@ -163,11 +165,11 @@ export default function PresenceWidget({ element }: ElementProps) {
           style={
             tile
               ? {
-                  gridTemplateColumns: `repeat(${bestCols(
-                    shown.length,
-                    list.size.width,
-                    list.size.height,
-                  )}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `repeat(${
+                    strip
+                      ? shown.length
+                      : bestCols(shown.length, list.size.width, list.size.height)
+                  }, minmax(0, 1fr))`,
                 }
               : undefined
           }
