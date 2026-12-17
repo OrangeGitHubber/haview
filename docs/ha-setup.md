@@ -35,6 +35,23 @@ Point a kiosk browser at the dashboard URL, e.g.:
 
 - **Android tablets**: Fully Kiosk Browser or WallPanel
 - **Old iPads**: Guided Access + Safari
+- **Raspberry Pi / any Linux box**: Chromium in kiosk mode, e.g. under the `cage` Wayland kiosk
+  compositor (`cage -s -- chromium --kiosk https://your-dashboard/`) started by a systemd service
+
+### Linux kiosks: install an emoji font
+
+Minimal Linux installs (Raspberry Pi OS Lite, Debian without a desktop) often have **no emoji
+font**. haview shows emoji in a few places (the 🏠 / 🌍 Plex columns in the network tile), and so
+do your own texts: calendar event titles, entity names, alert messages. Without the font they
+show as empty boxes on the kiosk while looking fine on a laptop.
+
+```bash
+sudo apt-get install fonts-noto-color-emoji
+fc-cache -f
+sudo systemctl restart kiosk   # or however your kiosk browser is started: Chromium only reads fonts at start
+```
+
+Check with `fc-list | grep -i emoji`; it should list `Noto Color Emoji`.
 
 The app reconnects automatically after HA restarts or network drops, so displays never need
 a manual reload. Each screen can show a different **profile** (Settings → Profiles); the
