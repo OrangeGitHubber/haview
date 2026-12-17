@@ -270,7 +270,9 @@ export function HeaderOptions() {
     setHeaderAlerts([...alerts, ...add]);
   };
 
-  const pill = (key: 'lights' | 'locks' | 'open' | 'plex' | 'battery', label: string, info: string) => (
+  const pill = (
+    key: 'lights' | 'locks' | 'open' | 'plex' | 'battery' | 'batteryNew',
+    label: string, info: string) => (
     <CheckItem
       checked={h[key]}
       onChange={(v) => updateHeader({ [key]: v })}
@@ -421,6 +423,11 @@ export function HeaderOptions() {
           'battery',
           'Low batteries',
           'From Battery Notes: devices below their own alert level (e.g. the Yale lock at 60 %). Tap the pill for the list and what to buy. “Clear” hides it on that screen until the daily battery check runs again.',
+        )}
+        {pill(
+          'batteryNew',
+          'New batteries?',
+          'When Battery Notes sees a battery jump up (e.g. 59 % → 97 %), a green pill asks whether you replaced it. “Yes” (PIN) presses that device’s Battery replaced button, so its replaced date becomes today; “No” drops the question. Needs Home Assistant’s battery_replaced package (sensor.battery_replaced_questions).',
         )}
         <LightLabels />
         <LightChooser />

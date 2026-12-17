@@ -18,6 +18,8 @@ import { PlexPopup } from './PlexPopup';
 import { AttentionBar } from './AttentionBar';
 import { BatteryDialog } from './BatteryDialog';
 import { useBatteryPill } from '../lib/ha/batteries';
+import { BatteryReplacedDialog } from './BatteryReplacedDialog';
+import { useReplacedQuestions, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
 import styles from './pageHeader.module.css';
 
 /** re-render on each minute boundary (the shared minuteTick drifts up to 59 s) */
@@ -55,7 +57,7 @@ interface Chip {
   key: string;
   text: string;
   icon: string;
-  tone?: 'warm' | 'warn' | 'ok' | 'media' | 'battery';
+  tone?: 'warm' | 'warn' | 'ok' | 'media' | 'battery' | 'batteryNew';
   /** tooltip */
   hint?: string;
   /** tapping lists these (house pills) or opens this entity (alert pills) */
@@ -65,6 +67,8 @@ interface Chip {
   plex?: { user: string; player: string; title: string };
   /** the low-battery pill: tapping opens the battery list */
   battery?: boolean;
+  /** the "new batteries?" pill: tapping asks per device */
+  batteryNew?: boolean;
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
@@ -240,6 +244,18 @@ function batteryChip(pill: ReturnType<typeof useBatteryPill>): Chip | null {
   };
 }
 
+function batteryNewChip(qs: ReplacedQuestion[]): Chip | null {
+  if (!qs.length) return null;
+  return {
+    key: 'batteryNew',
+    text: qs.length === 1 ? `${qs[0].name}: new batteries?` : `${qs.length} new batteries?`,
+    hint: 'Battery level jumped up: tap to say whether the batteries were replaced',
+    icon: 'mdi:battery-sync-outline',
+    tone: 'batteryNew',
+    batteryNew: true,
+  };
+}
+
 function WeatherChip() {
   const all = useEntitiesByDomain('weather').value;
   const id = settings.value.weather.entityId ?? all[0]?.entity_id ?? '__none__';
@@ -265,7 +281,13 @@ export function PageHeader({ title }: { title: string }) {
   const alerts = headerAlerts.value;
   const battery = useBatteryPill();
   const batChip = h.battery ? batteryChip(battery) : null;
-  const chips = [...useHouseChips(h), ...(batChip ? [batChip] : [])];
+  const questions = useReplacedQuestions();
+  const newChip = h.batteryNew ? batteryNewChip(questions) : null;
+  const chips = [
+    ...useHouseChips(h),
+    ...(batChip ? [batChip] : []),
+    ...(newChip ? [newChip] : []),
+  ];
   // titles of the blue Plex pills: a TV's own pill showing the same stream hides
   const plexTitles = chips.filter((c) => c.plex).map((c) => c.plex!.title);
   const wet = useWetSensors();
@@ -284,6 +306,7 @@ export function PageHeader({ title }: { title: string }) {
   } | null>(null);
   const [weather, setWeather] = useState(false);
   const [batOpen, setBatOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
   return (
@@ -307,6 +330,8 @@ export function PageHeader({ title }: { title: string }) {
             );
             const onTap = c.battery
               ? () => setBatOpen(true)
+              : c.batteryNew
+              ? () => setNewOpen(true)
               : c.list
               ? () => setList(c.list ?? null)
               : c.plex && c.entityId
@@ -356,6 +381,9 @@ export function PageHeader({ title }: { title: string }) {
       {weather && <WeatherPopup onClose={() => setWeather(false)} />}
       {batOpen && battery.low.length > 0 && (
         <BatteryDialog pill={battery} onClose={() => setBatOpen(false)} />
+      )}
+      {newOpen && questions.length > 0 && (
+        <BatteryReplacedDialog questions={questions} onClose={() => setNewOpen(false)} />
       )}
       {plex && (
         <PlexPopup

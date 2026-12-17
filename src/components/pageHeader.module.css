@@ -491,3 +491,56 @@
   justify-content: space-between;
   gap: 10px;
 }
+
+/* ---------- "new batteries?" (pill + BatteryReplacedDialog) ---------- */
+
+.batteryNew {
+  --chip-tone: var(--green);
+}
+
+.newRow {
+  grid-template-areas: 'icon name level' 'answer answer answer';
+  cursor: default;
+}
+
+.newRow:hover {
+  filter: none;
+}
+
+.newRow .batIcon,
+.newRow .batLevel b {
+  color: var(--green);
+}
+
+.newRow .batName {
+  white-space: normal;
+}
+
+.newAnswer {
+  grid-area: answer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.newYes {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.allOff:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.newErr {
+  margin: 0;
+  color: var(--red);
+  font-size: var(--fs-sm);
+}
+
+.newRow .batName small,
+.newRow .batLevel small {
+  white-space: normal;
+}

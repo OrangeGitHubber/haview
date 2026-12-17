@@ -187,6 +187,9 @@ export interface HeaderOptions {
   /** low batteries (Battery Notes); clearing hides it on that screen until
       the battery-check automation runs again */
   battery: boolean;
+  /** "new batteries?" questions (HA sensor.battery_replaced_questions):
+      Yes presses the device's Battery Notes "Battery replaced" button */
+  batteryNew: boolean;
   /** per light: true = count it in "lights on", false = never; unset = count
       real lights, not device settings (status LEDs, backlights) */
   lightCount: Record<string, boolean>;
@@ -226,6 +229,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   open: true,
   plex: true,
   battery: true,
+  batteryNew: true,
   lightCount: {},
   lightLabel: 'lights',
   lightGroups: [],
@@ -268,6 +272,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     open: r.open !== false,
     plex: r.plex !== false,
     battery: r.battery !== false,
+    batteryNew: r.batteryNew !== false,
     lightCount: Object.fromEntries(
       Object.entries(
         r.lightCount && typeof r.lightCount === 'object' ? (r.lightCount as object) : {},
