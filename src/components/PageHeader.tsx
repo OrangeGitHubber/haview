@@ -20,6 +20,8 @@ import { BatteryDialog } from './BatteryDialog';
 import { useBatteryPill } from '../lib/ha/batteries';
 import { UsenetDialog } from './UsenetDialog';
 import { useUsenetBlock, fmtGb, type UsenetBlock } from '../lib/ha/usenet';
+import { BatteryReplacedDialog } from './BatteryReplacedDialog';
+import { useReplacedQuestions, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
 import styles from './pageHeader.module.css';
 
 /** re-render on each minute boundary (the shared minuteTick drifts up to 59 s) */
@@ -57,7 +59,7 @@ interface Chip {
   key: string;
   text: string;
   icon: string;
-  tone?: 'warm' | 'warn' | 'ok' | 'media' | 'battery';
+  tone?: 'warm' | 'warn' | 'ok' | 'media' | 'battery' | 'batteryNew';
   /** tooltip */
   hint?: string;
   /** tapping lists these (house pills) or opens this entity (alert pills) */
@@ -69,6 +71,8 @@ interface Chip {
   battery?: boolean;
   /** the Usenet-block pill: tapping opens the "new block" form */
   usenet?: boolean;
+  /** the "new batteries?" pill: tapping asks per device */
+  batteryNew?: boolean;
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
@@ -256,6 +260,18 @@ function usenetChip(b: UsenetBlock | null): Chip | null {
   };
 }
 
+function batteryNewChip(qs: ReplacedQuestion[]): Chip | null {
+  if (!qs.length) return null;
+  return {
+    key: 'batteryNew',
+    text: qs.length === 1 ? `${qs[0].name}: new batteries?` : `${qs.length} new batteries?`,
+    hint: 'Battery level jumped up: tap to say whether the batteries were replaced',
+    icon: 'mdi:battery-sync-outline',
+    tone: 'batteryNew',
+    batteryNew: true,
+  };
+}
+
 function WeatherChip() {
   const all = useEntitiesByDomain('weather').value;
   const id = settings.value.weather.entityId ?? all[0]?.entity_id ?? '__none__';
@@ -283,7 +299,14 @@ export function PageHeader({ title }: { title: string }) {
   const batChip = h.battery ? batteryChip(battery) : null;
   const usenet = useUsenetBlock();
   const netChip = h.usenet ? usenetChip(usenet) : null;
-  const chips = [...useHouseChips(h), ...(batChip ? [batChip] : []), ...(netChip ? [netChip] : [])];
+  const questions = useReplacedQuestions();
+  const newChip = h.batteryNew ? batteryNewChip(questions) : null;
+  const chips = [
+    ...useHouseChips(h),
+    ...(batChip ? [batChip] : []),
+    ...(newChip ? [newChip] : []),
+    ...(netChip ? [netChip] : []),
+  ];
   // titles of the blue Plex pills: a TV's own pill showing the same stream hides
   const plexTitles = chips.filter((c) => c.plex).map((c) => c.plex!.title);
   const wet = useWetSensors();
@@ -303,6 +326,7 @@ export function PageHeader({ title }: { title: string }) {
   const [weather, setWeather] = useState(false);
   const [batOpen, setBatOpen] = useState(false);
   const [netOpen, setNetOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
   return (
@@ -328,6 +352,8 @@ export function PageHeader({ title }: { title: string }) {
               ? () => setBatOpen(true)
               : c.usenet
               ? () => setNetOpen(true)
+              : c.batteryNew
+              ? () => setNewOpen(true)
               : c.list
               ? () => setList(c.list ?? null)
               : c.plex && c.entityId
@@ -379,6 +405,9 @@ export function PageHeader({ title }: { title: string }) {
         <BatteryDialog pill={battery} onClose={() => setBatOpen(false)} />
       )}
       {netOpen && usenet && <UsenetDialog block={usenet} onClose={() => setNetOpen(false)} />}
+      {newOpen && questions.length > 0 && (
+        <BatteryReplacedDialog questions={questions} onClose={() => setNewOpen(false)} />
+      )}
       {plex && (
         <PlexPopup
           user={plex.user}

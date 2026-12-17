@@ -270,7 +270,11 @@ export function HeaderOptions() {
     setHeaderAlerts([...alerts, ...add]);
   };
 
-  const pill = (key: 'lights' | 'locks' | 'open' | 'plex' | 'battery' | 'usenet', label: string, info: string) => (
+  const pill = (
+    key: 'lights' | 'locks' | 'open' | 'plex' | 'battery' | 'usenet' | 'batteryNew',
+    label: string,
+    info: string,
+  ) => (
     <CheckItem
       checked={h[key]}
       onChange={(v) => updateHeader({ [key]: v })}
@@ -426,6 +430,11 @@ export function HeaderOptions() {
           'usenet',
           'Usenet data low',
           'From Home Assistant (sensor.usenet_gb_left): shows while less than 5 GB of the prepaid Usenet block is left, until a new block is added. Tap it to add one (50 GB, 100 GB or another size; needs the PIN). Adding it in HA instead (script “Usenet: new block”) clears it too.',
+        )}
+        {pill(
+          'batteryNew',
+          'New batteries?',
+          'When Battery Notes sees a battery jump up (e.g. 59 % → 97 %), a green pill asks whether you replaced it. “Yes” (PIN) presses that device’s Battery replaced button, so its replaced date becomes today; “No” drops the question. Needs Home Assistant’s battery_replaced package (sensor.battery_replaced_questions).',
         )}
         <LightLabels />
         <LightChooser />
