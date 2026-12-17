@@ -80,8 +80,9 @@ export function PersonCard({
   /** show when the person's device last reported in */
   showLastSeen?: boolean;
   /** 'face': just the photo (ringed by state), first name and state, for
-      small presence tiles */
-  variant?: 'face';
+      small presence tiles. 'line': everything on one row (photo, name,
+      state, address, last update, battery) for the full-width strip */
+  variant?: 'face' | 'line';
 }) {
   const name = (entity.attributes.friendly_name as string | undefined) ?? entity.entity_id;
   const avatar = usePersonAvatar(entity);
@@ -163,6 +164,65 @@ export function PersonCard({
     );
   }
 
+  const chip = driving ? (
+    <span class={`${styles.chip} ${styles.chipDriving}`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={CAR_ICON} fill="currentColor" />
+      </svg>
+      Driving
+    </span>
+  ) : (
+    <span class={`${styles.chip} ${chipClass}`}>
+      {isHome && (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={HOME_ICON} fill="currentColor" />
+        </svg>
+      )}
+      {label}
+    </span>
+  );
+
+  if (variant === 'line') {
+    return (
+      <>
+        <div
+          class={styles.line}
+          onClick={() => setMapOpen(true)}
+          role="button"
+          aria-label={`Show ${name} on the map`}
+        >
+          {avatar ? (
+            <img class={styles.lineAvatar} src={avatar} alt={name} />
+          ) : (
+            <div class={`${styles.lineAvatar} ${styles.avatarFallback}`}>{initials(name)}</div>
+          )}
+          <span class={styles.lineName}>{name}</span>
+          {chip}
+          <span class={styles.lineAddr} title={secondary ?? undefined}>
+            {secondary ?? ''}
+          </span>
+          {showLastSeen && lastSeen && (
+            <span class={styles.lineSeen} title={`Last update: ${lastSeen}`}>
+              {lastSeen}
+            </span>
+          )}
+          {batteryPct !== null && (
+            <span class={styles.lineBatt}>
+              <span class={styles.battTrack}>
+                <span
+                  class={`${styles.battFill} ${batteryClass}`}
+                  style={{ width: `${batteryPct}%` }}
+                />
+              </span>
+              <span class={styles.battPct}>{batteryPct}%</span>
+            </span>
+          )}
+        </div>
+        {map}
+      </>
+    );
+  }
+
   return (
     <>
       <div
@@ -179,23 +239,7 @@ export function PersonCard({
           )}
           <div class={styles.info}>
             <span class={styles.name}>{name}</span>
-            {driving ? (
-              <span class={`${styles.chip} ${styles.chipDriving}`}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={CAR_ICON} fill="currentColor" />
-                </svg>
-                Driving
-              </span>
-            ) : (
-              <span class={`${styles.chip} ${chipClass}`}>
-                {isHome && (
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d={HOME_ICON} fill="currentColor" />
-                  </svg>
-                )}
-                {label}
-              </span>
-            )}
+            {chip}
             {secondary && <span class={styles.device}>{secondary}</span>}
           </div>
         </div>

@@ -43,7 +43,7 @@ import {
   tileOf,
   tileSizesOf,
 } from './tiles';
-import { TileContext, TileFitContext } from './tileContext';
+import { TileContext, TileFitContext, type TileFit } from './tileContext';
 import opt from '../components/options.module.css';
 import styles from './grid.module.css';
 
@@ -147,18 +147,19 @@ export default function GridPage({
   const [width, setWidth] = useState(0);
   const [availH, setAvailH] = useState(0);
   // Tiles page: heights tiles asked for (TileFitContext), by element id
-  const [fitPx, setFitPx] = useState<Record<string, number>>({});
-  const fitSetters = useRef(new Map<string, (px: number | null) => void>());
+  const [fitPx, setFitPx] = useState<Record<string, { px: number; thin: boolean }>>({});
+  const fitSetters = useRef(new Map<string, TileFit>());
   const fitSetterFor = (id: string) => {
     let f = fitSetters.current.get(id);
     if (!f) {
-      f = (px: number | null) =>
+      f = (px, floor) =>
         setFitPx((m) => {
           const v = px === null ? undefined : Math.ceil(px);
-          if (m[id] === v) return m;
+          const thin = floor === 'thin';
+          if (m[id]?.px === v && (v === undefined || m[id]?.thin === thin)) return m;
           const next = { ...m };
           if (v === undefined) delete next[id];
-          else next[id] = v;
+          else next[id] = { px: v, thin };
           return next;
         });
       fitSetters.current.set(id, f);
@@ -545,7 +546,10 @@ export default function GridPage({
       const p = place[i];
       if (want === undefined || !p?.alone || tdrag?.id === el.id || thin[p.row]) return;
       const max = p.rows * stretched + (p.rows - 1) * TILE_GAP;
-      const h = Math.min(max, Math.max(cell, want));
+      // needs its full size anyway: stays a normal tile, so with Fit height it
+      // also shares what other fitted tiles free up
+      if (want.px >= max) return;
+      const h = Math.max(want.thin ? thinPx : cell, want.px);
       rowList[p.row] = `${Math.round(h - (p.rows - 1) * TILE_GAP)}px`;
       for (let r = 1; r < p.rows; r++) rowList[p.row + r] = '0px';
       fitted = true;
