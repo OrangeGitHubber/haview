@@ -10,19 +10,20 @@
   overflow: hidden;
   padding-top: 0;
   padding-bottom: 0;
-  /* text follows the strip's height (a tall bar gets big headlines), and the
-     tile's Text size setting on top */
+  /* the same type sizes as the other cards: headlines a step above body text,
+     growing only a little with a taller strip; bigger is the tile's Text size
+     setting (it used to follow the height up to 2.6rem, far above the rest) */
   container-type: size;
-  --ticker-fs: calc(clamp(var(--fs-sm), 22cqh, 2.6rem) * var(--card-scale, 1));
+  --ticker-fs: calc(clamp(var(--fs-base), 13cqh, var(--fs-lg)) * var(--card-scale, 1));
 }
 
 .label :global(.card-title) {
-  font-size: calc(clamp(var(--fs-sm), 19cqh, 2.2rem) * var(--card-scale, 1));
+  font-size: calc(var(--fs-title) * var(--card-scale, 1));
 }
 
 .label svg {
-  width: calc(clamp(var(--fs-sm), 19cqh, 2.2rem) * var(--card-scale, 1) * 1.1);
-  height: calc(clamp(var(--fs-sm), 19cqh, 2.2rem) * var(--card-scale, 1) * 1.1);
+  width: calc(var(--fs-title) * var(--card-scale, 1) * 1.15);
+  height: calc(var(--fs-title) * var(--card-scale, 1) * 1.15);
 }
 
 .label {
