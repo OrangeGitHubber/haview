@@ -183,7 +183,11 @@ export default function GridPage({
       // space from the grid's top to the bottom of the viewport (for fit
       // mode), less what the page keeps below the grid (padding, room for
       // the dock): measured, as it is in rem and grows with the text scale
-      setAvailH(Math.max(window.innerHeight - (r.top + window.scrollY) - spaceBelow(el), 120));
+      // In edit mode the toolbar and hint sit above the grid: measure from
+      // where the grid starts outside edit mode (the page's top), so editing
+      // lays out exactly what the page shows (the page scrolls a bit instead)
+      const top = editing && el.parentElement ? el.parentElement.getBoundingClientRect().top : r.top;
+      setAvailH(Math.max(window.innerHeight - (top + window.scrollY) - spaceBelow(el), 120));
     };
     measure();
     const ro = new ResizeObserver(measure);
