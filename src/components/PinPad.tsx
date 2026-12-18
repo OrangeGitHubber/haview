@@ -37,7 +37,22 @@ export function PinPad({
     }
   };
 
+  // the key buttons, to flash the one pressed (by tap, click or keyboard)
+  const keyEls = useRef(new Map<string, HTMLButtonElement>());
+  const flash = (k: string) => {
+    const el = keyEls.current.get(k);
+    if (!el || typeof el.animate !== 'function') return;
+    el.animate(
+      [
+        { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff', transform: 'scale(0.94)' },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 260, easing: 'ease-out' },
+    );
+  };
+
   const press = (k: string) => {
+    flash(k);
     setErr(null);
     const cur = pinRef.current;
     if (k === '⌫') setPin(cur.slice(0, -1));
@@ -81,6 +96,10 @@ export function PinPad({
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map((k) => (
             <button
               key={k}
+              ref={(el) => {
+                if (el) keyEls.current.set(k, el);
+                else keyEls.current.delete(k);
+              }}
               class={`${styles.key}${k === 'OK' ? ` ${styles.ok}` : ''}`}
               disabled={busy || (k === 'OK' && !pin)}
               onClick={() => press(k)}
