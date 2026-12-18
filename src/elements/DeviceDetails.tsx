@@ -10,10 +10,13 @@ import { HistoryStrip } from '../components/HistoryStrip';
 import { stripFacts, stripKindOf, useStripHistory } from '../lib/ha/stripHistory';
 import { entityIcon, stateText, stateTone } from './EntityCard';
 import { LightControls, MediaControls } from './DeviceControls';
-import { ThermostatControls } from './ThermostatPopup';
+import { StripBar, ThermostatControls, totalsList } from './ThermostatPopup';
+import { ACTION_LABEL } from './thermostatModel';
+import { useActionHistory } from './useActionHistory';
 import { hasExtraControls } from './lightCaps';
 import { reading, relativeTime } from './roomFace';
 import styles from './deviceDetails.module.css';
+import th from './thermostat.module.css';
 
 function duration(ms: number): string {
   const min = Math.round(ms / 60_000);
@@ -94,8 +97,14 @@ export function DeviceDetails({
   }, [armed]);
   useEffect(() => setArmed(false), [entity?.state]);
   const strip = settings.value.historyStrip !== 'off';
-  const hasStrip = !!entity && stripKindOf(entity) !== null;
+  // a thermostat's strip shows what it was doing (heating, cooling, fan),
+  // as in the card-style thermostat popup (shown whatever the History strip
+  // setting, like there), not just "mode not off"
+  const climate = entityId.startsWith('climate.');
+  const hasStrip = !!entity && !climate && stripKindOf(entity) !== null;
   const changes = useStripHistory(strip && hasStrip ? entityId : null);
+  const spans = useActionHistory(climate ? entity : undefined);
+  const acts = totalsList(spans);
 
   const name = displayName(entity, entityId);
   if (!entity)
@@ -160,6 +169,10 @@ export function DeviceDetails({
           : 'Turned on';
     if (facts.times) rows.push([verb, `${facts.times}× today`]);
   }
+  if (climate && spans.length) {
+    if (acts.length) for (const [a, ms] of acts) rows.push([`${ACTION_LABEL[a]}, 24 h`, duration(ms)]);
+    else rows.push(['Last 24 hours', 'No heating or cooling']);
+  }
   if (big && domain !== 'sensor') rows.push(['Reading', `${big.value} ${big.unit}`.trim()]);
 
   return (
@@ -213,6 +226,30 @@ export function DeviceDetails({
             </span>
           </div>
           <HistoryStrip entityId={entityId} big />
+          <div class={styles.legend}>
+            <span>24 h ago</span>
+            <span>12 h</span>
+            <span>now</span>
+          </div>
+        </div>
+      )}
+
+      {climate && spans.length > 0 && (
+        <div>
+          <div class={styles.label}>
+            Last 24 hours
+            {acts.length > 0 && (
+              <span class={styles.key}>
+                {acts.map(([a]) => (
+                  <span key={a}>
+                    <i class={th.keyDot} data-action={a} />
+                    {ACTION_LABEL[a]}
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
+          <StripBar spans={spans} big />
           <div class={styles.legend}>
             <span>24 h ago</span>
             <span>12 h</span>

@@ -83,7 +83,7 @@ const STRIP_HOURS = 24;
 const STRIP_ACTIONS: Action[] = ['heat', 'cool', 'fan', 'dry'];
 
 /** time per action over the strip, longest-running actions only (≥ 1 min) */
-function totalsList(spans: ActionSpan[]): [Action, number][] {
+export function totalsList(spans: ActionSpan[]): [Action, number][] {
   const totals = totalsOf(spans);
   return STRIP_ACTIONS.filter((a) => (totals[a] ?? 0) >= 60_000).map((a) => [a, totals[a] ?? 0]);
 }
@@ -91,7 +91,7 @@ function totalsList(spans: ActionSpan[]): [Action, number][] {
 /** "Heating 6 h 10 min": the duration never breaks across lines */
 const nb = (s: string) => s.replace(/ /g, ' ');
 
-function StripBar({ spans, big = false }: { spans: ActionSpan[]; big?: boolean }) {
+export function StripBar({ spans, big = false }: { spans: ActionSpan[]; big?: boolean }) {
   const end = Date.now();
   const start = end - STRIP_HOURS * 3_600_000;
   return (
