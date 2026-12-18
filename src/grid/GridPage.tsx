@@ -152,6 +152,9 @@ export default function GridPage({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [availH, setAvailH] = useState(0);
+  // the Tiles page's column count as last laid out (the size dialog's Custom
+  // width goes up to it; it is picked per screen and per page, see packedGeometry)
+  const colsRef = useRef(0);
   // Tiles page: heights tiles asked for (TileFitContext), by element id
   const [fitPx, setFitPx] = useState<Record<string, { px: number; thin: boolean }>>({});
   const fitSetters = useRef(new Map<string, TileFit>());
@@ -453,6 +456,7 @@ export default function GridPage({
                 {freeSizeOf(el.type) && (
                   <CustomSizeRow
                     min={minSpanOf(el.type)}
+                    max={colsRef.current || 12}
                     current={spanOf(cur, GRID_COLS)}
                     custom={!!parseCustom(cur)}
                     onPick={(c, r) => {
@@ -537,6 +541,7 @@ export default function GridPage({
       fitTiles ? availH : 0,
     );
     const { cols, cell, type } = geo;
+    colsRef.current = cols;
     const pitch = cell + TILE_GAP;
     // rows that hold only thin strips (the News ticker as one line) are short;
     // every other row is a cell (stretched with Fit height)
@@ -627,6 +632,12 @@ export default function GridPage({
               Fit height {page.fitHeight ? '✓' : ''}
             </button>
             {layoutBtn}
+            <span
+              class={styles.colsNote}
+              title="Columns this page uses on this screen. haview picks the count that packs the tiles best (and, with Fit height, fits the screen), so it can change when a tile is resized, and differs between screens."
+            >
+              {cols} columns
+            </span>
             <input
               class={styles.toolbarTitle}
               type="text"
@@ -683,6 +694,7 @@ export default function GridPage({
                   key={el.id}
                   style={style}
                   tile={size}
+                  cols={cols}
                   tileId={el.id}
                   fit={fitRangeOf(el.type)}
                   editing={editing}
@@ -1059,16 +1071,19 @@ export default function GridPage({
 /** Size picker's "Custom" row: any width × height (for free-size widgets). */
 function CustomSizeRow({
   min,
+  max: maxC,
   current,
   custom,
   onPick,
 }: {
   min: [number, number];
+  /** widest: the page's current column count */
+  max: number;
   current: [number, number];
   custom: boolean;
   onPick: (c: number, r: number) => void;
 }) {
-  const [c, setC] = useState(Math.min(current[0], 12));
+  const [c, setC] = useState(Math.min(current[0], maxC));
   const [r, setR] = useState(current[1]);
   const step = (v: number, d: number, max: number, lo: number) =>
     Math.max(lo, Math.min(max, v + d));
@@ -1076,11 +1091,11 @@ function CustomSizeRow({
     <div class={styles.customSize} data-active={custom ? '' : undefined}>
       <span class={styles.customLabel}>Custom</span>
       <span class={styles.customStep}>
-        <button onClick={() => setC(step(c, -1, 12, min[0]))} aria-label="Narrower">
+        <button onClick={() => setC(step(c, -1, maxC, min[0]))} aria-label="Narrower">
           −
         </button>
         <b>{c}</b>
-        <button onClick={() => setC(step(c, 1, 12, min[0]))} aria-label="Wider">
+        <button onClick={() => setC(step(c, 1, maxC, min[0]))} aria-label="Wider">
           +
         </button>
         <small>wide</small>
@@ -1104,7 +1119,9 @@ function CustomSizeRow({
         Use {c}×{r}
       </button>
       <p class={styles.customHint}>
-        Or drag the tile's corner to any size while editing.
+        This page has {maxC} columns on this screen ({maxC} wide = full width). The count
+        adapts to the screen and the tiles, so it can change after a resize. Or drag the
+        tile's corner to any size while editing.
       </p>
     </div>
   );
