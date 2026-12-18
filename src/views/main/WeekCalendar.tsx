@@ -6,7 +6,7 @@ import { pageIcons } from '../../lib/icons';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useElementSize } from '../../lib/useElementSize';
 import { fitOf } from '../../grid/useTextFit';
-import { parseCustom } from '../../grid/tiles';
+import { parseSpec } from '../../grid/tiles';
 import { useTile, useTileFit } from '../../grid/tileContext';
 import { fontScaleOf } from '../../lib/fontSizePresets';
 import { ClampedList } from '../../components/ClampedList';
@@ -213,8 +213,10 @@ export function WeekCalendar({ element }: ElementProps) {
   // the 3-day cap is for a real 4x2. A custom size wider than that (e.g. a
   // full-width tile made shorter by hand, which also draws the 4x2 layout)
   // gets about 3 days per 4 columns, so its configured days still show.
-  const custom = element.tile ? parseCustom(element.tile) : null;
-  const xlCap = custom ? Math.max(3, Math.floor(custom[0] * 0.75)) : 3;
+  // (a width share counts as that share of a big screen's ~16 columns)
+  const custom = parseSpec(element.tile);
+  const customCols = custom ? (custom.wPct ? (custom.w / 100) * 16 : custom.w) : 0;
+  const xlCap = custom ? Math.max(3, Math.floor(customCols * 0.75)) : 3;
   const days = tile === 'xl' ? Math.min(opt.days, xlCap) : opt.days;
   const tileFont = tile
     ? `calc(var(--tu) * ${(mode === 'agenda' ? 0.105 : tile === 'xl' ? 0.095 : 0.12) * scale})`
