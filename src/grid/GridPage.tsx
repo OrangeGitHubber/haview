@@ -583,8 +583,18 @@ export default function GridPage({
     // a share-of-the-screen height, where heights are rows (no Fit height):
     // how much of the screen one row is (first guess from the tile unit)
     if (availH > 0) setPctPerRow(((unit + TILE_GAP) / (availH + TILE_GAP)) * 100);
+    // a share-of-the-screen height where heights are rows (no Fit height,
+    // and every phone): never fewer rows than the type's smallest size, so a
+    // calendar made for 2×2 and up doesn't become a one-row strip on a phone
+    // (where 40 % of the little room under the header is less than a row)
+    const laidOut = (el: GridElement, size: TileSize): TileSize => {
+      const sp = fitTiles ? null : parseSpec(size);
+      if (!sp?.hPct) return size;
+      const mr = minSpanOf(el.type)[1];
+      return rowsOfPct(sp.h) >= mr ? size : (`${sp.w}${sp.wPct ? '%' : ''}x${mr}` as TileSize);
+    };
     const shownSizes = shown.map((el) =>
-      tdrag?.id === el.id && tdrag.size ? tdrag.size : tileOf(el),
+      laidOut(el, tdrag?.id === el.id && tdrag.size ? tdrag.size : tileOf(el)),
     );
     // Fit height with share-of-the-screen heights: the grid's rows are 1 % of
     // the screen (between header and dock) each, so "30 %" is 30 rows
@@ -600,7 +610,7 @@ export default function GridPage({
     // the column count that packs these tiles best on this screen (cheap: a
     // handful of tiles tried at a handful of column counts)
     const geo = packedGeometry(
-      shown.map((el) => tileOf(el)),
+      shown.map((el) => laidOut(el, tileOf(el))),
       width,
       unit,
       fitTiles ? availH : 0,
@@ -874,7 +884,8 @@ export default function GridPage({
               const def = elementDefs[el.type];
               const isDragged = tdrag?.id === el.id;
               const size = isDragged && tdrag?.size ? tdrag.size : tileOf(el);
-              const [c, r] = spanOf(size, cols);
+              const laid = shownSizes[i];
+              const [c, r] = spanOf(laid, cols);
               const { style: cs, showTitle } = chrome(el);
               const style: Record<string, string> = {
                 ...cs,
@@ -908,7 +919,7 @@ export default function GridPage({
                       const dx = cx - d.originX;
                       const dy = cy - d.originY;
                       if (d.mode === 'move') return { ...d, dx, dy, before: dropAt(cx, cy, d.id) };
-                      const [c0, r0] = spanOf(tileOf(el), cols);
+                      const [c0, r0] = spanOf(laidOut(el, tileOf(el)), cols);
                       const wantC = Math.max(1, c0 + Math.round(dx / pitch));
                       const wantR = Math.max(1, r0 + Math.round(dy / pitch));
                       // Fit height: a free-size tile's height as a share of the screen
@@ -936,7 +947,7 @@ export default function GridPage({
                   onSize={tileSizesOf(el.type).length > 1 ? () => setSizeFor(el.id) : undefined}
                   onEditInside={editInsideOf(el)}
                 >
-                  <TileContext.Provider value={layoutTile(size, cols)}>
+                  <TileContext.Provider value={layoutTile(laid, cols)}>
                     <TileFitContext.Provider
                       value={place[shown.indexOf(el)]?.alone ? fitSetterFor(el.id) : null}
                     >
