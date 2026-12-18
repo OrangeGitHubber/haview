@@ -623,7 +623,7 @@ function normalizeElements(raw: unknown): GridElement[] {
         ? { options: el.options as Record<string, unknown> }
         : {}),
       ...(typeof el.tile === 'string' &&
-      (TILE_KEYS.includes(el.tile as TileSize) || /^\d{1,2}x\d{1,2}$/.test(el.tile))
+      (TILE_KEYS.includes(el.tile as TileSize) || /^\d{1,3}%?x\d{1,3}%?$/.test(el.tile))
         ? { tile: el.tile as TileSize }
         : {}),
     });
@@ -1125,8 +1125,30 @@ export function setPageShowTitles(pageId: string, show: boolean | undefined): vo
   patchPage(pageId, { showTitles: show });
 }
 
-export function setPageFitHeight(pageId: string, fit: boolean): void {
-  patchPage(pageId, { fitHeight: fit });
+/** Fit height on/off; `tiles` re-saves custom sizes in the same write (their
+    heights change between rows and shares of the screen with Fit height). */
+export function setPageFitHeight(
+  pageId: string,
+  fit: boolean,
+  tiles?: Record<string, TileSize>,
+): void {
+  const page = settings.peek().pages.find((p) => p.id === pageId);
+  if (!page) return;
+  patchPage(pageId, {
+    fitHeight: fit,
+    ...(tiles && Object.keys(tiles).length
+      ? { elements: page.elements.map((e) => (tiles[e.id] ? { ...e, tile: tiles[e.id] } : e)) }
+      : {}),
+  });
+}
+
+/** Several tile sizes on a page in one write. */
+export function setElementTiles(pageId: string, tiles: Record<string, TileSize>): void {
+  const page = settings.peek().pages.find((p) => p.id === pageId);
+  if (!page || !Object.keys(tiles).length) return;
+  patchPage(pageId, {
+    elements: page.elements.map((e) => (tiles[e.id] ? { ...e, tile: tiles[e.id] } : e)),
+  });
 }
 
 export function movePage(pageId: string, dir: -1 | 1): void {

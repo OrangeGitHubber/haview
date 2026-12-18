@@ -108,7 +108,7 @@ export function GridItem({
     <div
       class={cls}
       style={style}
-      data-tile={tileShape(tile)}
+      data-tile={tileShape(tile, cols)}
       data-span={tile && parseCustom(tile) ? tile : undefined}
       data-tile-id={tileId}
     >
@@ -204,8 +204,8 @@ export function GridItem({
 
 /** A custom "3x2" footprint takes the type step (--tk) of the named size of
     the same shape, so its text matches the tiles around it. */
-function tileShape(tile: string | undefined): string | undefined {
-  const cr = tile ? parseCustom(tile) : null;
+function tileShape(tile: string | undefined, cols?: number): string | undefined {
+  const cr = tile ? parseCustom(tile, cols) : null;
   if (!cr) return tile;
   const [c, r] = cr;
   return r >= 2 && c >= 2 ? 'l' : c >= 2 ? 'm' : 's';

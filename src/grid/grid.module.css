@@ -1100,3 +1100,25 @@
   white-space: nowrap;
   cursor: help;
 }
+
+/* size dialog, Custom: quick width shares */
+.customPresets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.customPresets button {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.customPresets .customPresetOn {
+  border-color: var(--accent);
+  color: var(--accent);
+}

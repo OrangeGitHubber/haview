@@ -23,9 +23,11 @@ export interface GridElement extends GridRect {
     l 2×2, w 4×1 (strip), xl 4×2, full = whole row × 3. */
 export type NamedTile = 's' | 'm' | 'l' | 'w' | 'line' | 'bar' | 'xl' | 'x8' | 'full';
 
-/** Any footprint, "<columns>x<rows>" (e.g. "3x2"), for widgets that size
-    their content to whatever box they get (ElementDef.freeSize). */
-export type CustomTile = `${number}x${number}`;
+/** Any footprint, for widgets that size their content to whatever box they
+    get (ElementDef.freeSize): "50%x2" (share of the width × rows), "50%x30%"
+    (× share of the screen height, Fit height pages) or the older "13x2"
+    (columns × rows). See parseSpec in tiles.ts. */
+export type CustomTile = `${number}x${number}` | `${number}%x${number}` | `${number}%x${number}%`;
 
 export type TileSize = NamedTile | CustomTile;
 
