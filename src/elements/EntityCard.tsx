@@ -112,6 +112,11 @@ function defaultIconNames(domain: string, entity: HassEntity): string[] {
       if (dc === 'illuminance') return ['mdi:brightness-5'];
       return [];
     case 'binary_sensor':
+      if (dc === 'garage_door' || dc === 'garage')
+        return on
+          ? ['mdi:garage-open-variant', 'mdi:garage-open']
+          : ['mdi:garage-variant', 'mdi:garage'];
+      if (dc === 'gate') return on ? ['mdi:gate-open'] : ['mdi:gate'];
       if (dc === 'door') return on ? ['mdi:door-open'] : ['mdi:door-closed'];
       if (dc === 'window')
         return on ? ['mdi:window-open-variant', 'mdi:window-open'] : ['mdi:window-closed-variant', 'mdi:window-closed'];
