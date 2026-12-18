@@ -31,8 +31,9 @@ interface DoorCamEntry {
 
 /** the camera that belongs to a person sensor: same name start
     (binary_sensor.doorbell_pro_person_detected → camera.doorbell_pro_…),
-    the high resolution channel first, package cameras and unavailable ones
-    last */
+    the medium resolution channel first (720p: quick to start and light to
+    decode, where a 4K high channel stutters on a Raspberry Pi), then high,
+    then low; package cameras and unavailable ones last */
 export function cameraFor(
   trigger: string,
   cams: { entity_id: string; state: string }[],
@@ -40,7 +41,7 @@ export function cameraFor(
   const stem = trigger.replace(/^binary_sensor\./, '').replace(/_person_detected$/, '');
   const score = (c: { entity_id: string; state: string }) =>
     (c.state === 'unavailable' ? 0 : 4) +
-    (/high_resolution/.test(c.entity_id) ? 2 : 0) +
+    (/medium_resolution/.test(c.entity_id) ? 3 : /high_resolution/.test(c.entity_id) ? 2 : 0) +
     (/package/.test(c.entity_id) ? 0 : 1);
   const hits = cams
     .filter((c) => c.entity_id.slice('camera.'.length).includes(stem))
