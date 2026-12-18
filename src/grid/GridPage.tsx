@@ -24,7 +24,8 @@ import { IconPickerModal } from '../views/settings/IconPickerModal';
 import { iconPath } from '../lib/icons';
 import { GridItem } from './GridItem';
 import { AddElementModal } from './AddElementModal';
-import { editOnArrive, openPageForEditing } from './editMode';
+import { editOnArrive, openPageForEditing, pageEditing } from './editMode';
+import { UnlockedChip } from '../components/PinLock';
 import { withPin } from '../lib/pin';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { GRID_COLS, type GridElement, type GridRect, type TileSize, type NamedTile } from './types';
@@ -155,6 +156,14 @@ export default function GridPage({
     setEditing(true);
     editOnArrive.value = null;
   }, [wantEdit]);
+  // the unlocked pill moves into the edit bar while a page is being edited
+  useEffect(() => {
+    if (!editing) return;
+    pageEditing.value = true;
+    return () => {
+      pageEditing.value = false;
+    };
+  }, [editing]);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [tdrag, setTdrag] = useState<TileDrag | null>(null);
   const tiles = page?.layout === 'tiles';
@@ -853,6 +862,7 @@ export default function GridPage({
               aria-label="Page name"
               onInput={(e) => renamePage(pageId, (e.target as HTMLInputElement).value)}
             />
+            <UnlockedChip class={styles.unlockChip} />
             <button
               class={styles.doneBtn}
               onClick={() => {
@@ -1161,6 +1171,7 @@ export default function GridPage({
             aria-label="Page name"
             onInput={(e) => renamePage(pageId, (e.target as HTMLInputElement).value)}
           />
+          <UnlockedChip class={styles.unlockChip} />
           <button
             class={styles.doneBtn}
             onClick={() => {

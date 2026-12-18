@@ -805,6 +805,18 @@ html[data-nav='dock'] .shell-main {
   padding-bottom: calc(6rem + env(safe-area-inset-bottom));
 }
 
+/* phone with the unlocked pill above the navigation (PinLock): the page
+   keeps room for it, so it never sits on the last card */
+@media (max-width: 699px) {
+  html[data-unlocked] .shell-main {
+    padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 66px);
+  }
+
+  html[data-unlocked][data-nav='dock'] .shell-main {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom) + 56px);
+  }
+}
+
 /* phones: icon over a small label, so five or six tabs still fit */
 @media (max-width: 767px) {
   html[data-nav='dock'] .nav-item {

@@ -3,9 +3,11 @@
 
 .host {
   position: fixed;
-  left: 50%;
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
+  /* centred with auto margins: left:50% + translate capped its width at
+     half the screen, so on a phone it wrapped early */
+  inset: auto 0 calc(18px + env(safe-area-inset-bottom, 0px)) 0;
+  margin-inline: auto;
+  width: fit-content;
   z-index: 60;
   display: flex;
   align-items: center;
@@ -21,14 +23,37 @@
   animation: toastIn 180ms ease-out;
 }
 
+/* never on the navigation: above the dock (any screen size) and above the
+   bottom bar a narrow screen has instead of the sidebar */
+:global(html[data-nav='dock']) .host {
+  inset: auto 0 calc(6rem + env(safe-area-inset-bottom, 0px)) 0;
+}
+
+@media (max-width: 767px) {
+  :global(html:not([data-nav='dock'])) .host {
+    inset: auto 0 calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 14px) 0;
+  }
+}
+
+/* phone with the unlocked pill above the navigation (PinLock): above it */
+@media (max-width: 699px) {
+  :global(html[data-unlocked]:not([data-nav='dock'])) .host {
+    inset: auto 0 calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 60px) 0;
+  }
+
+  :global(html[data-unlocked][data-nav='dock']) .host {
+    inset: auto 0 calc(6rem + env(safe-area-inset-bottom, 0px) + 46px) 0;
+  }
+}
+
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translate(-50%, 8px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: none;
   }
 }
 

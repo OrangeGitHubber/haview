@@ -11,6 +11,10 @@ import { navigate } from '../lib/router';
  */
 export const editOnArrive = signal<string | null>(null);
 
+/** a page is in edit mode right now: the unlocked pill then sits in the edit
+    bar instead of floating over it (GridPage sets it, PinLock reads it) */
+export const pageEditing = signal(false);
+
 export function openPageForEditing(pageId: string): void {
   editOnArrive.value = pageId;
   navigate(pageId);

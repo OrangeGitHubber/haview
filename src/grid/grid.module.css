@@ -69,6 +69,12 @@
   cursor: pointer;
 }
 
+/* "Unlocked · N min · Lock" (PinLock) sits just before Done; when a narrow
+   desktop bar wraps, the two stay together at the right */
+.toolbar > .unlockChip {
+  margin-left: auto;
+}
+
 /* Phone: a tidy grid instead of a ragged wrap. Top row: page name (shown as
    a field, there's no hover on touch), the column count and Done; below
    it the buttons, all the same size: two per row, four when they fit
@@ -115,6 +121,14 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* "Unlocked · N min · Lock": its own row under the buttons */
+  .toolbar > .unlockChip {
+    order: 1;
+    grid-column: 1 / -1;
+    min-height: 36px;
+    margin-left: 0;
   }
 
   @container (min-width: 30em) {
