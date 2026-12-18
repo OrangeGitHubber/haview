@@ -42,6 +42,7 @@ export function GridItem({
   onSize,
   onEditInside,
   tile,
+  cols,
   tileId,
   fit,
   dropTarget,
@@ -68,6 +69,8 @@ export function GridItem({
   /** Tiles layout: the tile size (sets data-tile, which re-binds the type
       tokens) and the element id (for drop hit-testing while reordering) */
   tile?: string;
+  /** the Tiles page's current column count (the size badge shows real spans) */
+  cols?: number;
   tileId?: string;
   /** Tiles layout: text-fit range for the tile's type ramp (useTextFit) */
   fit?: FitRange | null;
@@ -153,7 +156,7 @@ export function GridItem({
               <svg viewBox="0 0 24 24">
                 <path d={SIZE_ICON} fill="currentColor" />
               </svg>
-              <span>{tileShort(tile as TileSize)}</span>
+              <span>{tileShort(tile as TileSize, cols)}</span>
             </button>
           )}
           {onRelocate && (

@@ -1092,3 +1092,11 @@
 .toolbarFloat .tileHint {
   margin: 0 2px 6px;
 }
+
+/* Tiles page edit toolbar: how many columns the page uses on this screen */
+.colsNote {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: help;
+}

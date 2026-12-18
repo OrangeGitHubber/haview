@@ -82,10 +82,11 @@ export function freeSizeOf(type: string): boolean {
   return elementDefs[type]?.freeSize === true;
 }
 
-/** Short label for a size: "2×1", "strip", "3×2". */
-export function tileShort(size: TileSize): string {
+/** Short label for a size: "2×1", "strip", "3×2" (custom widths capped at `cols`). */
+export function tileShort(size: TileSize, cols = GRID_COLS): string {
   const cr = parseCustom(size);
-  if (cr) return `${cr[0]}×${cr[1]}`;
+  // what it really spans: a custom size wider than this screen's columns is cut to them
+  if (cr) return `${Math.min(cr[0], cols)}×${cr[1]}`;
   const [c, r] = TILE_SPAN[size as NamedTile] ?? [1, 1];
   if (size === 'bar' || size === 'line') return 'strip';
   if (size === 'full') return 'full';
