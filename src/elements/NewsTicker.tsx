@@ -457,7 +457,9 @@ export default function NewsTicker({ element }: ElementProps) {
     >
       <span class={`${el.titleRow} ${styles.label}`}>
         <TitleIcon name="news" />
-        <span class={`${el.name} card-title`}>{title}</span>
+        <span class={`${el.name} card-title`} data-fit-ignore>
+          {title}
+        </span>
       </span>
       {body}
       {open && <Details item={open} now={now} onClose={() => setOpen(null)} />}

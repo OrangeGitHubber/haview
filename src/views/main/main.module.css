@@ -32,7 +32,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--fs-title);
+  font-size: var(--fs-head);
   font-weight: 650;
   min-width: 0;
 }

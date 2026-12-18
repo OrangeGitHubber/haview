@@ -44,7 +44,12 @@ export function PinPad({
     if (!el || typeof el.animate !== 'function') return;
     el.animate(
       [
-        { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff', transform: 'scale(0.94)' },
+        {
+          background: 'var(--accent)',
+          borderColor: 'var(--accent)',
+          color: 'var(--on-accent, #1d1206)',
+          transform: 'scale(0.94)',
+        },
         { transform: 'scale(1)' },
       ],
       { duration: 260, easing: 'ease-out' },

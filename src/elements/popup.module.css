@@ -68,7 +68,8 @@
 .panelTitle {
   flex: 1;
   min-width: 0;
-  font-size: var(--fs-title);
+  /* a collection's header is a widget header: one size (--fs-head) */
+  font-size: var(--fs-head);
   font-weight: 650;
   /* coloured directly (not via .card-title) so the collection header always
      shows, even when card titles are turned off on the page */

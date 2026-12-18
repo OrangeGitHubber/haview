@@ -5,6 +5,7 @@ import { useEntity } from '../lib/ha/entities';
 import { callSvc } from '../lib/ha/service';
 import { lightCaps } from './lightCaps';
 import { displayName } from '../lib/names';
+import { modeLabel } from './thermostatModel';
 import styles from './elements.module.css';
 
 /**
@@ -234,18 +235,29 @@ export function ClimateControls({
       { entity_id: id },
     );
 
-  const stepper = (label: string | null, value: number, onSet: (v: number) => void) => (
-    <div class={styles.tempRow}>
-      {label && <span class={styles.detailDim}>{label}</span>}
-      <button class={styles.tempBtn} onClick={() => onSet(value - step)} aria-label="Lower">
-        −
-      </button>
-      <span class={styles.tempTarget}>{round(value)}°</span>
-      <button class={styles.tempBtn} onClick={() => onSet(value + step)} aria-label="Higher">
-        +
-      </button>
-    </div>
-  );
+  // one grid for every row: the labels in a column on the left, the steppers
+  // and pills lined up on the right
+  const stepper = (label: string | null, value: number, onSet: (v: number) => void) => {
+    const ctl = (
+      <div class={styles.tempRow} role="group" aria-label={label ?? 'Set to'}>
+        <button class={styles.tempBtn} onClick={() => onSet(value - step)} aria-label="Lower">
+          −
+        </button>
+        <span class={styles.tempTarget}>{round(value)}°</span>
+        <button class={styles.tempBtn} onClick={() => onSet(value + step)} aria-label="Higher">
+          +
+        </button>
+      </div>
+    );
+    return label ? (
+      <>
+        <span class={styles.ccLabel}>{label}</span>
+        {ctl}
+      </>
+    ) : (
+      <div class={styles.ccWide}>{ctl}</div>
+    );
+  };
 
   const pills = (
     label: string,
@@ -255,26 +267,26 @@ export function ClimateControls({
     text: (m: string) => string = (m) => m.replace(/_/g, ' '),
   ) =>
     list.length > 0 && (
-      <div class={styles.modeRow} role="group" aria-label={label}>
-        <span class={styles.detailDim}>{label}</span>
-        {list.map((m) => (
-          <button
-            key={m}
-            class={`${styles.modeBtn}${active === m ? ` ${styles.modeActive}` : ''}`}
-            onClick={() => pick(m)}
-          >
-            {text(m)}
-          </button>
-        ))}
-      </div>
+      <>
+        <span class={styles.ccLabel}>{label}</span>
+        <div class={styles.modeRow} role="group" aria-label={label}>
+          {list.map((m) => (
+            <button
+              key={m}
+              class={`${styles.modeBtn}${active === m ? ` ${styles.modeActive}` : ''}`}
+              onClick={() => pick(m)}
+            >
+              {text(m)}
+            </button>
+          ))}
+        </div>
+      </>
     );
 
-  const modeText = (m: string) => (m === 'heat_cool' ? 'auto' : m.replace(/_/g, ' '));
-
   return (
-    <>
+    <div class={styles.climate}>
       {current !== null && !hideCurrent && (
-        <p class={styles.detailDim}>
+        <p class={`${styles.detailDim} ${styles.ccWide}`}>
           Currently <strong>{current}°</strong>
         </p>
       )}
@@ -284,10 +296,20 @@ export function ClimateControls({
           {stepper('Cool to', high, (v) => setRange(low, Math.max(v, low + step)))}
         </>
       ) : (
-        entity.state !== 'off' && target !== null && stepper(null, target, setTarget)
+        entity.state !== 'off' &&
+        target !== null &&
+        stepper(
+          entity.state === 'heat' ? 'Heat to' : entity.state === 'cool' ? 'Cool to' : 'Set to',
+          target,
+          setTarget,
+        )
       )}
-      {pills('Mode', modes, entity.state, (m) =>
-        callSvc('climate', 'set_hvac_mode', { hvac_mode: m }, { entity_id: id }), modeText,
+      {pills(
+        'Mode',
+        modes,
+        entity.state,
+        (m) => callSvc('climate', 'set_hvac_mode', { hvac_mode: m }, { entity_id: id }),
+        modeLabel,
       )}
       {pills('Fan', fanModes, String(a.fan_mode ?? ''), (m) =>
         callSvc('climate', 'set_fan_mode', { fan_mode: m }, { entity_id: id }),
@@ -299,7 +321,7 @@ export function ClimateControls({
         : pills('Preset', presets, String(a.preset_mode ?? ''), (m) =>
             callSvc('climate', 'set_preset_mode', { preset_mode: m }, { entity_id: id }),
           )}
-    </>
+    </div>
   );
 }
 

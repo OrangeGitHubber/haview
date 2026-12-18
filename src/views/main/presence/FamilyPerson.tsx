@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { HassEntity } from 'home-assistant-js-websocket';
-import { usePersonInfo, initials, CAR_ICON, HOME_ICON } from '../../people/PersonCard';
+import { usePersonInfo, initials, CAR_ICON, HOME_ICON } from '../../people/personInfo';
 import { PersonMapModal } from '../../people/PersonMapModal';
 import styles from './family.module.css';
 

@@ -1,33 +1,20 @@
-import { useEffect, useState } from 'preact/hooks';
-import type { HassEntity } from '../lib/types';
+import { useState } from 'preact/hooks';
 import type { ElementProps } from '../grid/elements';
 import { useTile } from '../grid/tileContext';
 import { useEntity, useEntitiesByDomain } from '../lib/ha/entities';
-import { devices, entityEntries, ensureRegistries } from '../lib/ha/registries';
 import { displayName } from '../lib/names';
 import { MdiIcon } from '../components/MdiIcon';
-import { Modal } from '../components/Modal';
-import { ClimateControls } from './EntityDetailsModal';
 import { TitleIcon } from './TitleIcon';
+import { stateTone } from './EntityCard';
+import { ACTION_LABEL, actionOf, currentOf, deg, humidityOf, modeLabel, targetText } from './thermostatModel';
 import {
-  ACTION_ICON,
-  ACTION_LABEL,
-  actionOf,
-  cap,
-  currentOf,
-  deg,
-  dur,
-  humidityOf,
-  modeLabel,
-  partsOf,
-  targetText,
-  totalsOf,
-  type Action,
-  type ActionSpan,
-  type SensorSpot,
-  type ThermostatParts,
-} from './thermostatModel';
-import { useActionHistory } from './useActionHistory';
+  ActionChip,
+  ActivityStrip,
+  comfortText,
+  SensorList,
+  ThermostatPopup,
+  useThermostatParts,
+} from './ThermostatPopup';
 import el from './elements.module.css';
 import styles from './thermostat.module.css';
 
@@ -52,20 +39,29 @@ export default function Thermostat({ element, editing }: ElementProps) {
   const o = (element.options ?? {}) as ThermostatOptions;
   const tile = useTile();
   const all = useEntitiesByDomain('climate').value;
-  useEffect(() => ensureRegistries(), []);
 
   const picked = Array.isArray(o.entityIds) ? o.entityIds.filter((x) => typeof x === 'string') : [];
   const ids = picked.length ? picked : all.map((e) => e.entity_id);
   const many = ids.length > 1;
   const title = o.title?.trim() || 'Thermostats';
+  // one thermostat: the card is coloured like its device card (State colours)
+  const single = ids.length === 1 ? useEntity(ids[0]).value : undefined;
+  const tone = single ? stateTone(single) : null;
 
   return (
-    <div class={`${el.card} ${styles.card}`} data-tile={tile ?? undefined}>
+    <div
+      class={`${el.card} ${styles.card}`}
+      data-tile={tile ?? undefined}
+      data-tone={tone ?? undefined}
+      style={tone ? { '--tone': `var(--tone-${tone})` } : undefined}
+    >
       {(many || o.title?.trim()) && (
         <div class={el.graphHead}>
           <span class={el.titleRow}>
             <TitleIcon name="thermometer" />
-            <span class={`${el.name} card-title`}>{title}</span>
+            <span class={`${el.name} card-title`} data-fit-ignore>
+              {title}
+            </span>
           </span>
         </div>
       )}
@@ -79,6 +75,7 @@ export default function Thermostat({ element, editing }: ElementProps) {
               id={id}
               editing={editing}
               showName={many || !o.title?.trim()}
+              nameIsTitle={!many}
               showSensors={o.showSensors !== false}
               showHistory={o.showHistory !== false}
             />
@@ -93,26 +90,29 @@ function Panel({
   id,
   editing,
   showName,
+  nameIsTitle,
   showSensors,
   showHistory,
 }: {
   id: string;
   editing: boolean;
   showName: boolean;
+  /** one thermostat: its name is the card's title (hidden with titles, title colour).
+      Several: each name says which one it is, so it always shows */
+  nameIsTitle: boolean;
   showSensors: boolean;
   showHistory: boolean;
 }) {
   const entity = useEntity(id).value;
   const [open, setOpen] = useState(false);
-  // reading the registries + every related entity's state here subscribes the panel to them
-  const parts = partsOf(id, devices.value, entityEntries.value, (x) => useEntity(x).value);
+  const parts = useThermostatParts(id);
   const comfort = parts.comfortSelect ? useEntity(parts.comfortSelect).value : undefined;
   const outdoor = parts.outdoorTemp ? useEntity(parts.outdoorTemp).value : undefined;
 
   if (!entity) {
     return (
       <div class={styles.panel} data-action="unknown">
-        <span class={`${styles.name} card-title`}>{id}</span>
+        <span class={`${styles.name}${nameIsTitle ? ' card-title' : ''}`}>{id}</span>
         <p class={styles.note}>Not found in Home Assistant.</p>
       </div>
     );
@@ -137,7 +137,9 @@ function Panel({
         aria-label={`${name}: ${ACTION_LABEL[action]}`}
       >
         <span class={styles.top}>
-          {showName && <span class={`${styles.name} card-title`}>{name}</span>}
+          {showName && (
+            <span class={`${styles.name}${nameIsTitle ? ' card-title' : ''}`}>{name}</span>
+          )}
           <ActionChip action={action} />
         </span>
         <span class={styles.main}>
@@ -162,130 +164,7 @@ function Panel({
         {showHistory && <ActivityStrip entity={entity} />}
         {showSensors && parts.spots.length > 0 && <SensorList parts={parts} />}
       </button>
-      {open && <ThermostatPopup entity={entity} parts={parts} onClose={() => setOpen(false)} />}
+      {open && <ThermostatPopup entityId={id} onClose={() => setOpen(false)} />}
     </>
-  );
-}
-
-/** ecobee comfort setting (Home / Away / Sleep) or the climate's own preset (Hold, Away) */
-function comfortText(entity: HassEntity, comfort: HassEntity | undefined): string | null {
-  if (comfort && comfort.state && comfort.state !== 'unknown' && comfort.state !== 'unavailable')
-    return cap(comfort.state);
-  const p = entity.attributes.preset_mode;
-  return typeof p === 'string' && p && p !== 'none' ? cap(p.replace(/_/g, ' ')) : null;
-}
-
-function ActionChip({ action }: { action: Action }) {
-  return (
-    <span class={styles.chip} data-action={action}>
-      <MdiIcon names={[ACTION_ICON[action]]} class={styles.chipIcon} />
-      {ACTION_LABEL[action]}
-    </span>
-  );
-}
-
-const STRIP_HOURS = 24;
-
-function ActivityStrip({ entity, big = false }: { entity: HassEntity; big?: boolean }) {
-  const spans = useActionHistory(entity, STRIP_HOURS);
-  if (!spans.length) return null;
-  const end = Date.now();
-  const start = end - STRIP_HOURS * 3_600_000;
-  const totals = totalsOf(spans);
-  const parts = (['heat', 'cool', 'fan', 'dry'] as Action[])
-    .filter((a) => (totals[a] ?? 0) >= 60_000)
-    .map((a) => `${ACTION_LABEL[a].replace(' only', '')} ${dur(totals[a] ?? 0)}`);
-  return (
-    <span class={`${styles.strip}${big ? ` ${styles.stripBig}` : ''}`}>
-      <span class={styles.bar} aria-hidden="true">
-        {spans.map((s: ActionSpan, i) =>
-          s.action === 'idle' || s.action === 'off' || s.action === 'unknown' ? null : (
-            <span
-              key={i}
-              class={styles.seg}
-              data-action={s.action}
-              style={{
-                left: `${((s.start - start) / (end - start)) * 100}%`,
-                width: `${Math.max(((s.end - s.start) / (end - start)) * 100, 0.4)}%`,
-              }}
-            />
-          ),
-        )}
-      </span>
-      <span class={styles.stripText}>
-        {parts.length ? `Last 24 h: ${parts.join(' · ')}` : 'Last 24 h: no heating or cooling'}
-      </span>
-    </span>
-  );
-}
-
-function SensorList({ parts }: { parts: ThermostatParts }) {
-  return (
-    <span class={styles.sensors}>
-      {parts.spots.map((s) => (
-        <SpotRow key={s.deviceId} spot={s} />
-      ))}
-    </span>
-  );
-}
-
-function SpotRow({ spot }: { spot: SensorSpot }) {
-  const temp = spot.temp ? useEntity(spot.temp).value : undefined;
-  const occ = spot.occupancy ? useEntity(spot.occupancy).value : undefined;
-  const motion = spot.motion ? useEntity(spot.motion).value : undefined;
-  const battery = spot.battery ? useEntity(spot.battery).value : undefined;
-  const t = temp && Number.isFinite(Number(temp.state)) ? Number(temp.state) : null;
-  const here = occ?.state === 'on' || motion?.state === 'on';
-  const known = (occ && occ.state !== 'unavailable') || (motion && motion.state !== 'unavailable');
-  const lowBattery = battery && Number(battery.state) <= 20;
-  return (
-    <span class={styles.spot} data-own={spot.own ? '' : undefined}>
-      <span
-        class={styles.occ}
-        data-on={here ? '' : undefined}
-        title={known ? (here ? 'Someone there' : 'Nobody there') : 'No occupancy sensor'}
-        aria-label={here ? 'occupied' : 'empty'}
-      />
-      <span class={styles.spotName}>{spot.name}</span>
-      {lowBattery && <MdiIcon names={['mdi:battery-alert']} class={styles.lowBatt} />}
-      <span class={styles.spotTemp}>{deg(t)}</span>
-    </span>
-  );
-}
-
-/* ---------- popup ---------- */
-
-function ThermostatPopup({
-  entity,
-  parts,
-  onClose,
-}: {
-  entity: HassEntity;
-  parts: ThermostatParts;
-  onClose: () => void;
-}) {
-  const action = actionOf(entity);
-  const comfort = parts.comfortSelect ? useEntity(parts.comfortSelect).value : undefined;
-  return (
-    <Modal onClose={onClose} maxWidth={520} label={displayName(entity, entity.entity_id)}>
-      <div class={styles.pop} data-action={action}>
-        <button class="hv-close hv-close-corner" onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-        <h2 class={styles.popTitle}>{displayName(entity, entity.entity_id)}</h2>
-        <div class={styles.popHead}>
-          <span class={styles.popNow}>{deg(currentOf(entity))}</span>
-          <ActionChip action={action} />
-        </div>
-        <ClimateControls entity={entity} comfort={comfort} hideCurrent />
-        <ActivityStrip entity={entity} big />
-        {parts.spots.length > 0 && (
-          <div class={styles.popSensors}>
-            <h3 class={styles.popSub}>Sensors</h3>
-            <SensorList parts={parts} />
-          </div>
-        )}
-      </div>
-    </Modal>
   );
 }

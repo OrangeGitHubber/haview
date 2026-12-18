@@ -18,12 +18,12 @@
 }
 
 .label :global(.card-title) {
-  font-size: calc(var(--fs-title) * var(--card-scale, 1));
+  font-size: calc(var(--fs-head) * var(--card-scale, 1));
 }
 
 .label svg {
-  width: calc(var(--fs-title) * var(--card-scale, 1) * 1.15);
-  height: calc(var(--fs-title) * var(--card-scale, 1) * 1.15);
+  width: calc(var(--fs-head) * var(--card-scale, 1) * 1.15);
+  height: calc(var(--fs-head) * var(--card-scale, 1) * 1.15);
 }
 
 .label {

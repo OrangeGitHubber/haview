@@ -60,7 +60,8 @@
 .ok {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  /* the theme's text-on-accent colour, like every accent button */
+  color: var(--on-accent, #1d1206);
 }
 
 .buttons {

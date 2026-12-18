@@ -159,7 +159,9 @@ export default function RecentlyAdded({ element, editing }: ElementProps) {
     <div class={el.graphHead}>
       <span class={el.titleRow}>
           <TitleIcon name="movie" />
-          <span class={`${el.name} card-title`}>{title}</span>
+          <span class={`${el.name} card-title`} data-fit-ignore>
+            {title}
+          </span>
         </span>
     </div>
   );

@@ -96,7 +96,9 @@ export default function PopupCard({ element }: ElementProps) {
           <svg class={styles.panelHeadIcon} viewBox="0 0 24 24" aria-hidden="true">
             <path d={iconPath(icon)} fill="currentColor" />
           </svg>
-          <span class={styles.panelTitle}>{title}</span>
+          <span class={styles.panelTitle} data-fit-ignore>
+            {title}
+          </span>
           <svg class={styles.panelOpen} viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M9 5l7 7-7 7"

@@ -226,11 +226,11 @@ export function totalsOf(spans: ActionSpan[]): Partial<Record<Action, number>> {
   return t;
 }
 
-/** "3 h 10 m", "45 m" */
+/** "3 h 10 min", "45 min" (the wording of every other haview duration) */
 export function dur(ms: number): string {
   const m = Math.round(ms / 60_000);
-  if (m < 60) return `${m} m`;
+  if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
   const r = m % 60;
-  return r ? `${h} h ${r} m` : `${h} h`;
+  return r ? `${h} h ${r} min` : `${h} h`;
 }

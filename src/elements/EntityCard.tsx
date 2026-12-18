@@ -19,6 +19,7 @@ import { useArtwork } from './MediaCard';
 import { settings } from '../lib/settings';
 import { HistoryStrip } from '../components/HistoryStrip';
 import { DevicePopup } from './DevicePopup';
+import { currentOf, deg, modeLabel, targetText } from './thermostatModel';
 import { historySpan, kindColor, momentText, namedIcon, reading, roomName } from './roomFace';
 import styles from './elements.module.css';
 import face from './roomFace.module.css';
@@ -406,6 +407,9 @@ export default function EntityCard({ element, editing }: ElementProps) {
       };
     } else if (span !== null) {
       onTap = () => setGraph(true);
+    } else if (domain === 'climate') {
+      // the thermostat popup, as from the Thermostats widget and the header
+      onTap = () => setDevicePop(true);
     } else if (hasDetails) {
       onTap = () => setDetails(true);
     }
@@ -442,11 +446,11 @@ export default function EntityCard({ element, editing }: ElementProps) {
   let mainText = stateText(entity);
   let subText: string | null = null;
   if (domain === 'climate') {
-    const cur = entity.attributes.current_temperature;
-    const target = entity.attributes.temperature;
-    if (typeof cur === 'number') mainText = `${cur}°`;
-    subText =
-      (typeof target === 'number' ? `→ ${target}° · ` : '') + entity.state.replace(/_/g, ' ');
+    // the Thermostats widget's words: "Heat 68°", "Auto 67–74°", "Off"
+    const cur = currentOf(entity);
+    if (cur !== null) mainText = deg(cur);
+    const target = targetText(entity);
+    subText = `${modeLabel(entity.state)}${target ? ` ${target}` : ''}`;
   } else if (domain === 'media_player') {
     const title = entity.attributes.media_title;
     if (typeof title === 'string' && title) {
@@ -492,6 +496,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
   const popups = (
     <>
       {details && <EntityDetailsModal entityId={entityId} onClose={() => setDetails(false)} />}
+      {devicePop && <DevicePopup entityId={entityId} onClose={() => setDevicePop(false)} />}
       {graph && <GraphPopup entityId={entityId} onClose={() => setGraph(false)} />}
       {naming && <NameDialog entityId={entityId} onClose={() => setNaming(false)} />}
     </>
@@ -607,7 +612,6 @@ export default function EntityCard({ element, editing }: ElementProps) {
           )}
         </div>
         {popups}
-        {devicePop && <DevicePopup entityId={entityId} onClose={() => setDevicePop(false)} />}
       </>
     );
   }

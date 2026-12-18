@@ -247,7 +247,9 @@ export default function Assignments({ element }: ElementProps) {
       <div class={el.graphHead}>
         <span class={el.titleRow}>
           <TitleIcon name="school" />
-          <span class={`${el.name} card-title`}>{title}</span>
+          <span class={`${el.name} card-title`} data-fit-ignore>
+            {title}
+          </span>
         </span>
         {note && <span class={styles.note}>{note}</span>}
         {load.state === 'ok' && (

@@ -14,6 +14,7 @@ import {
   type AlertItem,
 } from '../lib/alertsFeed';
 import { Markup } from './Markup';
+import { MdiIcon } from '../components/MdiIcon';
 import { TitleIcon } from './TitleIcon';
 import el from './elements.module.css';
 import styles from './systemAlerts.module.css';
@@ -92,7 +93,9 @@ export default function SystemAlerts({ element, editing }: ElementProps) {
     <div class={`${el.graphHead} ${styles.head}`}>
       <span class={el.titleRow}>
         <TitleIcon name="bell" />
-        <span class={`${el.name} card-title`}>{title}</span>
+        <span class={`${el.name} card-title`} data-fit-ignore>
+          {title}
+        </span>
         {unread > 0 && (
           <span class={styles.newBadge} aria-label={`${unread} unread`}>
             {unread > 99 ? '99+' : unread} new
@@ -106,6 +109,7 @@ export default function SystemAlerts({ element, editing }: ElementProps) {
           disabled={busy || editing}
           onClick={() => void readAll()}
         >
+          <MdiIcon names={['mdi:check-all']} />
           Mark all read
         </button>
       )}

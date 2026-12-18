@@ -257,3 +257,9 @@
 .measure .addr {
   max-width: 11em;
 }
+
+/* EnvView flat shapes: the one-row look is a flat box like the rest, not a
+   capsule (header pills go flat there too) */
+:global(html[data-shapes='flat']) .person[data-look='line'] {
+  border-radius: var(--radius-sm);
+}

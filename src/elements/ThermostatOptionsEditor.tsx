@@ -1,4 +1,4 @@
-import { OptionsDialog, Section, Field, CheckItem } from '../components/OptionsDialog';
+import { OptionsDialog, Section, Field, CheckItem, WideField } from '../components/OptionsDialog';
 import { updateElementOptions } from '../lib/settings';
 import { useEntitiesByDomain } from '../lib/ha/entities';
 import { displayName } from '../lib/names';
@@ -59,7 +59,7 @@ export default function ThermostatOptionsEditor({ pageId, element, onClose }: Ed
           checked={o.showHistory !== false}
           onChange={(v) => set({ showHistory: v })}
           label="Last 24 hours"
-          info="A bar with the times it was heating (orange), cooling (blue) or running only the fan (green), and how long each."
+          info="A bar with the times it was heating (orange), cooling (blue) or running only the fan (teal), and how long each."
         />
         <CheckItem
           checked={o.showSensors !== false}
@@ -67,6 +67,14 @@ export default function ThermostatOptionsEditor({ pageId, element, onClose }: Ed
           label="Room sensors"
           info="For thermostats with remote sensors (ecobee): each sensor's temperature, and a green dot when someone is in that room. Thermostats without remote sensors don't show this list."
         />
+        <WideField label="Card title">
+          <input
+            type="text"
+            value={o.title ?? ''}
+            placeholder={chosen.length === 1 ? 'The thermostat’s name' : 'Thermostats'}
+            onInput={(e) => set({ title: (e.target as HTMLInputElement).value })}
+          />
+        </WideField>
       </Section>
     </OptionsDialog>
   );

@@ -182,7 +182,9 @@ export default function EnergyUse({ element, editing }: ElementProps) {
       <div class={styles.head}>
         <span class={el.titleRow}>
           <TitleIcon name="bolt" />
-          <span class={`${el.name} card-title`}>{title}</span>
+          <span class={`${el.name} card-title`} data-fit-ignore>
+            {title}
+          </span>
         </span>
         {total != null && (
           <button

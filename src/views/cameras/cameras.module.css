@@ -22,7 +22,7 @@
 }
 
 .containerTitle {
-  font-size: var(--fs-title);
+  font-size: var(--fs-head);
   font-weight: 650;
   color: var(--text-dim);
 }

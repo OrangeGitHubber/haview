@@ -197,7 +197,7 @@ function agendaDateLabel(ev: CalendarEvent): string {
 
 function agoLabel(lastFetched: number): string {
   const m = Math.floor((Date.now() - lastFetched) / 60_000);
-  return m <= 0 ? 'just now' : `${m}m ago`;
+  return m <= 0 ? 'just now' : `${m} min ago`;
 }
 
 export function WeekCalendar({ element }: ElementProps) {
@@ -282,7 +282,7 @@ export function WeekCalendar({ element }: ElementProps) {
       }${fitOn ? ` ${styles.weekFit}` : ''}`}
     >
       <header class={styles.weekHeader}>
-        <h2 class={`${styles.weekTitle} card-title`}>
+        <h2 class={`${styles.weekTitle} card-title`} data-fit-ignore>
           {opt.icon && pageIcons[opt.icon] && (
             <svg class={styles.weekIcon} viewBox="0 0 24 24" aria-hidden="true">
               <path d={pageIcons[opt.icon]} fill="currentColor" />

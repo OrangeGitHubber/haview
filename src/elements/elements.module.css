@@ -609,11 +609,39 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* climate controls (ClimateControls): labels in a column, the controls
+   lined up beside them */
+.climate {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 14px;
+}
+
+.ccLabel {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  text-align: right;
+}
+
+.ccWide {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.climate .tempRow {
+  justify-content: flex-start;
+}
+
 .modeRow {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
   justify-content: center;
+}
+
+.climate .modeRow {
+  justify-content: flex-start;
 }
 
 .modeBtn {
@@ -1216,7 +1244,7 @@
 
 /* icon in front of a card title (TitleIcon), sized with the title text */
 .titleIcon {
-  --ti: calc(var(--fs-title) * var(--card-scale, 1) * 1.15);
+  --ti: calc(var(--fs-head) * var(--card-scale, 1) * 1.15);
   flex: 0 0 auto;
   align-self: center;
   width: var(--ti);
@@ -1230,6 +1258,11 @@
   align-items: center;
   gap: 0.5em;
   min-width: 0;
+}
+
+/* a widget's header title: one size for every widget (--fs-head) */
+.titleRow > .name {
+  font-size: calc(var(--fs-head) * var(--card-scale, 1));
 }
 /* hidden with the title it belongs to */
 :global(.hide-card-title) .titleIcon {

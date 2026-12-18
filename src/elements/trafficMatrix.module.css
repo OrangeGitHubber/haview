@@ -32,7 +32,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: calc(var(--fs-title) * var(--card-scale, 1));
+  font-size: calc(var(--fs-head) * var(--card-scale, 1));
   font-weight: 650;
 }
 

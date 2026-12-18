@@ -234,6 +234,11 @@
   text-overflow: ellipsis;
 }
 
+/* on a Tiles page the title is every widget's header size */
+.card[data-tile] .title {
+  font-size: calc(var(--fs-head) * var(--card-scale, 1));
+}
+
 /* l (2x2) and w (4x1): the current weather says "weather" well enough */
 .card[data-tile='l'] .title,
 .card[data-tile='m'] .title,

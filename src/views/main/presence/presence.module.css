@@ -13,7 +13,7 @@
 
 /* header: the page's title size; the people below get their own fitted size */
 .title {
-  font-size: calc(var(--fs-title) * var(--card-scale, 1));
+  font-size: calc(var(--fs-head) * var(--card-scale, 1));
   font-weight: 650;
   color: var(--text-dim);
 }

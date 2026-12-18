@@ -230,7 +230,7 @@ export default function PresenceWidget({ element }: ElementProps) {
       {showHeader && (
         <h2
           class={`${styles.title} card-title`}
-          style={{ fontSize: `calc(var(--fs-title, 1rem) * ${scale})` }}
+          style={{ fontSize: `calc(var(--fs-head, 1rem) * ${scale})` }}
         >
           Family
           {shown.length > 0 && (

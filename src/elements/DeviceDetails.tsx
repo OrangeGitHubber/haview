@@ -9,7 +9,8 @@ import { MdiIcon } from '../components/MdiIcon';
 import { HistoryStrip } from '../components/HistoryStrip';
 import { stripFacts, stripKindOf, useStripHistory } from '../lib/ha/stripHistory';
 import { entityIcon, stateText, stateTone } from './EntityCard';
-import { ClimateControls, LightControls, MediaControls } from './EntityDetailsModal';
+import { LightControls, MediaControls } from './EntityDetailsModal';
+import { ThermostatControls } from './ThermostatPopup';
 import { hasExtraControls } from './lightCaps';
 import { reading, relativeTime } from './roomFace';
 import styles from './deviceDetails.module.css';
@@ -193,7 +194,7 @@ export function DeviceDetails({
         </div>
       )}
       {domain === 'light' && hasExtraControls(entity) && <LightControls entity={entity} />}
-      {domain === 'climate' && <ClimateControls entity={entity} />}
+      {domain === 'climate' && <ThermostatControls entity={entity} />}
       {domain === 'media_player' && <MediaControls entity={entity} />}
 
       {strip && hasStrip && (

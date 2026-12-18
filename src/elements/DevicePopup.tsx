@@ -9,10 +9,11 @@ import { HistoryStrip } from '../components/HistoryStrip';
 import { stripFacts, stripKindOf, useStripHistory } from '../lib/ha/stripHistory';
 import { entityIcon, stateText, stateTone } from './EntityCard';
 import { reading, relativeTime } from './roomFace';
-import { ClimateControls, LightControls, MediaControls } from './EntityDetailsModal';
+import { LightControls, MediaControls } from './EntityDetailsModal';
 import { hasExtraControls } from './lightCaps';
 import { settings } from '../lib/settings';
 import { DeviceDetails, mainAction } from './DeviceDetails';
+import { ThermostatPopup } from './ThermostatPopup';
 import styles from './elements.module.css';
 
 /** "2 h 5 min", "40 min", "3 days" */
@@ -33,6 +34,14 @@ function span(ms: number): string {
  * thermostat or player has.
  */
 export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: () => void }) {
+  // a thermostat gets the thermostat popup (the same one the Thermostats
+  // widget opens), in this card style; the details style keeps its own
+  if (entityId.startsWith('climate.') && settings.value.devicePopup !== 'details')
+    return <ThermostatPopup entityId={entityId} onClose={onClose} />;
+  return <DeviceCardPopup entityId={entityId} onClose={onClose} />;
+}
+
+function DeviceCardPopup({ entityId, onClose }: { entityId: string; onClose: () => void }) {
   const entity = useEntity(entityId).value;
   const [place, setPlace] = useState<EntityPlace | null>(null);
   // re-render each 30 s so "Open for 4 min" stays true
@@ -184,7 +193,6 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
           {entity && domain === 'light' && hasExtraControls(entity) && (
             <LightControls entity={entity} />
           )}
-          {entity && domain === 'climate' && <ClimateControls entity={entity} />}
           {entity && domain === 'media_player' && <MediaControls entity={entity} />}
         </div>
       </div>

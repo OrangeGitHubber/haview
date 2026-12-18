@@ -845,6 +845,7 @@
    so a card title reads the same on every page whatever its layout */
 .item:not(.tileItem) .itemContent {
   --fs-title: 1.25rem;
+  --fs-head: 1.25rem;
 }
 
 /*
@@ -861,6 +862,9 @@
   --fs-sm: calc(var(--tile-u) * 0.111 * var(--tk) * var(--fit, 1));
   --fs-base: calc(var(--tile-u) * 0.125 * var(--tk) * var(--fit, 1));
   --fs-title: calc(var(--tile-u) * 0.125 * var(--tk) * var(--fit, 1));
+  /* widget header titles: the tile's size, not fitted (useTextFit skips
+     them), so same-size tiles in a row have the same title size */
+  --fs-head: calc(var(--tile-u) * 0.125 * var(--tk));
   --fs-lg: calc(var(--tile-u) * 0.16 * var(--tk) * var(--fit, 1));
   --fs-xl: calc(var(--tile-u) * 0.2 * var(--tk) * var(--fit, 1));
   --fs-2xl: calc(var(--tile-u) * 0.3 * var(--tk) * var(--fit, 1));
