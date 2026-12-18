@@ -11,6 +11,7 @@ import {
 } from '../lib/settings';
 import type { GridElement } from '../grid/types';
 import { InfoButton, InfoText, WithInfo, useInfo } from './InfoTip';
+import { TRASH_ICON } from '../lib/icons';
 import opt from './options.module.css';
 
 let seq = 0;
@@ -309,10 +310,11 @@ function PlacementSection({ pageId, element }: { pageId: string; element: GridEl
 
 /**
  * Shared shell for every per-element options editor: dialog chrome, the
- * preview, the common Appearance and Placement sections, an undoable remove
- * and the footer. Each editor supplies only its own type-specific fields as
- * children, so all of them stay consistent by construction (they used to
- * copy-paste the header/footer and stack the shared rows in varying order).
+ * preview, the common Appearance and Placement sections, and the footer
+ * (an undoable Remove and Done). Each editor supplies only its own
+ * type-specific fields as children, so all of them stay consistent by
+ * construction (they used to copy-paste the header/footer and stack the
+ * shared rows in varying order).
  */
 export function OptionsDialog({
   title,
@@ -374,9 +376,17 @@ export function OptionsDialog({
           <AppearanceSection pageId={pageId} element={element} withTitle={withTitleOverride} />
         )}
         {withPlacement && <PlacementSection pageId={pageId} element={element} />}
-        <div class={opt.dangerRow}>
-          <button class={opt.dangerBtn} onClick={remove}>
+        {/* always in view at the bottom: settings save as you change them,
+            so Done only closes; Remove has an Undo in its toast */}
+        <div class={`${opt.footerRow} ${opt.footerSplit}`}>
+          <button class={opt.removeBtn} onClick={remove}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={TRASH_ICON} fill="currentColor" />
+            </svg>
             {removeLabel}
+          </button>
+          <button class={opt.doneBtn} onClick={onClose}>
+            Done
           </button>
         </div>
       </div>

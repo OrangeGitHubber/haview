@@ -483,36 +483,55 @@
   text-decoration: underline;
 }
 
-/* ---------- danger zone + footer ---------- */
+/* ---------- footer ---------- */
 
 /*
- * Remove used to sit in the sticky footer, one click away and directly beside
- * the primary. It's now the last thing in the scroll, visually separated, and
- * undoable via a toast.
+ * Card settings end in the sticky footer: Remove far left, Done far right,
+ * so there is always a clear way out without tapping beside the dialog.
+ * Remove is outlined, not filled, and its toast has an Undo.
  */
-.dangerRow {
-  display: flex;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.dangerBtn {
+.removeBtn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 12px 0 0;
-  border: none;
+  padding: 0 16px 0 12px;
+  border: 1px solid color-mix(in srgb, var(--red) 55%, transparent);
   border-radius: var(--radius-sm);
   background: none;
   color: var(--red);
   font: inherit;
   font-size: var(--fs-sm);
+  font-weight: 600;
   cursor: pointer;
 }
 
-.dangerBtn:hover {
-  text-decoration: underline;
+.removeBtn svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+.removeBtn:hover {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+
+/* the same filled Done as the edit bar's: closes, nothing to submit */
+.doneBtn {
+  min-height: 44px;
+  padding: 0 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent, #1d1206);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.doneBtn:hover {
+  filter: brightness(1.08);
 }
 
 .footerRow {
@@ -527,6 +546,11 @@
   padding: 12px 18px;
   background: var(--surface);
   border-top: 1px solid var(--border);
+}
+
+/* card settings: Remove far left, Done far right */
+.footerSplit {
+  justify-content: space-between;
 }
 
 /*

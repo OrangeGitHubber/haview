@@ -24,6 +24,14 @@
   border-color: var(--accent);
 }
 
+/* a phone brings up its own keyboard when a field is tapped, and on its
+   narrow screen this button covered the dialog footer (Remove card) */
+@media (max-width: 699px) and (pointer: coarse) {
+  .fab {
+    display: none;
+  }
+}
+
 .icon {
   width: 1.6rem;
   height: 1.6rem;
