@@ -69,26 +69,58 @@
   cursor: pointer;
 }
 
-/* Phone: the page name and Done share the top row (Done always in reach,
-   top right), the buttons wrap below it in smaller rows */
+/* Phone: a tidy grid instead of a ragged wrap. Top row: page name (shown as
+   a field, there's no hover on touch), the column count and Done; below
+   it the buttons, all the same size: two per row, four when they fit
+   (container query, so a bigger text scale falls back to two). Only Tiles
+   pages are edited on a phone, so the bar always has the column count */
 @media (max-width: 699px) {
   .toolbar {
-    gap: 8px;
-    padding: 8px;
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .toolbar > * {
+    grid-column: span 2;
+    min-height: 40px;
   }
 
   .toolbarTitle {
-    order: -1;
-    flex: 1 1 calc(100% - 100px);
+    order: -3;
+    border-color: var(--border);
+    color: var(--text);
+  }
+
+  .toolbar .colsNote {
+    order: -2;
+    grid-column: span 1;
+    align-self: center;
+    min-height: 0;
+    text-align: center;
+    white-space: normal; /* "2 / columns" on two lines with big text */
+    line-height: 1.15;
   }
 
   .doneBtn {
     order: -1;
-    flex: none;
+    grid-column: span 1;
+    padding: 8px 6px;
   }
 
   .toolbar .addBtn {
-    padding: 7px 12px;
+    padding: 8px 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @container (min-width: 30em) {
+    .toolbar > .addBtn {
+      grid-column: span 1;
+    }
   }
 }
 
