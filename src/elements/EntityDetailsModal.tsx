@@ -196,55 +196,109 @@ export function LightControls({ entity }: { entity: HassEntity }) {
   );
 }
 
-export function ClimateControls({ entity }: { entity: HassEntity }) {
+export function ClimateControls({
+  entity,
+  comfort,
+  hideCurrent = false,
+}: {
+  entity: HassEntity;
+  /** ecobee comfort setting (select.*_current_mode: home / sleep / away), when there is one */
+  comfort?: HassEntity;
+  /** the caller already shows the room temperature big */
+  hideCurrent?: boolean;
+}) {
   const id = entity.entity_id;
-  const target = typeof entity.attributes.temperature === 'number' ? entity.attributes.temperature : null;
-  const current =
-    typeof entity.attributes.current_temperature === 'number'
-      ? entity.attributes.current_temperature
-      : null;
+  const a = entity.attributes;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const target = n(a.temperature);
+  const low = n(a.target_temp_low);
+  const high = n(a.target_temp_high);
+  const current = n(a.current_temperature);
   const step =
-    typeof entity.attributes.target_temp_step === 'number'
-      ? entity.attributes.target_temp_step
-      : 0.5;
-  const modes: string[] = Array.isArray(entity.attributes.hvac_modes)
-    ? entity.attributes.hvac_modes.filter((m: unknown) => typeof m === 'string')
-    : [];
+    n(a.target_temp_step) ?? (String(a.temperature_unit ?? '').includes('C') ? 0.5 : 1);
+  const strs = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((m: unknown): m is string => typeof m === 'string') : [];
+  const modes = strs(a.hvac_modes);
+  const fanModes = strs(a.fan_modes);
+  const presets = strs(a.preset_modes);
+  const comfortOpts = comfort ? strs(comfort.attributes.options) : [];
+  const round = (t: number) => Math.round(t * 10) / 10;
 
   const setTarget = (t: number) =>
-    callSvc('climate', 'set_temperature', { temperature: t }, { entity_id: id });
+    callSvc('climate', 'set_temperature', { temperature: round(t) }, { entity_id: id });
+  const setRange = (lo: number, hi: number) =>
+    callSvc(
+      'climate',
+      'set_temperature',
+      { target_temp_low: round(lo), target_temp_high: round(hi) },
+      { entity_id: id },
+    );
+
+  const stepper = (label: string | null, value: number, onSet: (v: number) => void) => (
+    <div class={styles.tempRow}>
+      {label && <span class={styles.detailDim}>{label}</span>}
+      <button class={styles.tempBtn} onClick={() => onSet(value - step)} aria-label="Lower">
+        −
+      </button>
+      <span class={styles.tempTarget}>{round(value)}°</span>
+      <button class={styles.tempBtn} onClick={() => onSet(value + step)} aria-label="Higher">
+        +
+      </button>
+    </div>
+  );
+
+  const pills = (
+    label: string,
+    list: string[],
+    active: string,
+    pick: (m: string) => void,
+    text: (m: string) => string = (m) => m.replace(/_/g, ' '),
+  ) =>
+    list.length > 0 && (
+      <div class={styles.modeRow} role="group" aria-label={label}>
+        <span class={styles.detailDim}>{label}</span>
+        {list.map((m) => (
+          <button
+            key={m}
+            class={`${styles.modeBtn}${active === m ? ` ${styles.modeActive}` : ''}`}
+            onClick={() => pick(m)}
+          >
+            {text(m)}
+          </button>
+        ))}
+      </div>
+    );
+
+  const modeText = (m: string) => (m === 'heat_cool' ? 'auto' : m.replace(/_/g, ' '));
 
   return (
     <>
-      {current !== null && (
+      {current !== null && !hideCurrent && (
         <p class={styles.detailDim}>
           Currently <strong>{current}°</strong>
         </p>
       )}
-      {target !== null && (
-        <div class={styles.tempRow}>
-          <button class={styles.tempBtn} onClick={() => setTarget(target - step)}>
-            −
-          </button>
-          <span class={styles.tempTarget}>{target}°</span>
-          <button class={styles.tempBtn} onClick={() => setTarget(target + step)}>
-            +
-          </button>
-        </div>
+      {entity.state !== 'off' && low !== null && high !== null ? (
+        <>
+          {stepper('Heat to', low, (v) => setRange(Math.min(v, high - step), high))}
+          {stepper('Cool to', high, (v) => setRange(low, Math.max(v, low + step)))}
+        </>
+      ) : (
+        entity.state !== 'off' && target !== null && stepper(null, target, setTarget)
       )}
-      {modes.length > 0 && (
-        <div class={styles.modeRow}>
-          {modes.map((m) => (
-            <button
-              key={m}
-              class={`${styles.modeBtn}${entity.state === m ? ` ${styles.modeActive}` : ''}`}
-              onClick={() => callSvc('climate', 'set_hvac_mode', { hvac_mode: m }, { entity_id: id })}
-            >
-              {m.replace(/_/g, ' ')}
-            </button>
-          ))}
-        </div>
+      {pills('Mode', modes, entity.state, (m) =>
+        callSvc('climate', 'set_hvac_mode', { hvac_mode: m }, { entity_id: id }), modeText,
       )}
+      {pills('Fan', fanModes, String(a.fan_mode ?? ''), (m) =>
+        callSvc('climate', 'set_fan_mode', { fan_mode: m }, { entity_id: id }),
+      )}
+      {comfort && comfortOpts.length > 0
+        ? pills('Comfort', comfortOpts, comfort.state, (m) =>
+            callSvc('select', 'select_option', { option: m }, { entity_id: comfort.entity_id }),
+          )
+        : pills('Preset', presets, String(a.preset_mode ?? ''), (m) =>
+            callSvc('climate', 'set_preset_mode', { preset_mode: m }, { entity_id: id }),
+          )}
     </>
   );
 }

@@ -1,0 +1,369 @@
+/* ---------- Thermostat widget ---------- */
+
+.card {
+  gap: 8px;
+  min-height: 0;
+  justify-content: flex-start;
+}
+
+.note {
+  margin: auto 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+/* panels side by side when there is room, stacked when narrow */
+.grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  /* each panel at least as tall as its content; spare height is shared out.
+     When even that doesn't fit (all thermostats on a phone) the list scrolls,
+     after text fit has shrunk the text as far as it goes */
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-y: contain;
+}
+
+/* one thermostat: the panel is the card, no inner frame */
+.card > .grid > .panel:only-child {
+  border-color: transparent;
+  background: none;
+  padding: 0;
+}
+
+/* the action colour drives the chip, the glow and the strip */
+[data-action='heat'] {
+  --act: var(--tone-heat, #ee7a36);
+}
+[data-action='cool'] {
+  --act: var(--tone-cool, #4b9be6);
+}
+[data-action='fan'] {
+  --act: #3fb8a5;
+}
+[data-action='dry'] {
+  --act: #b58be0;
+}
+[data-action='idle'],
+[data-action='off'] {
+  --act: var(--text-3);
+}
+[data-action='unknown'] {
+  --act: var(--red);
+}
+
+.panel {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.panel:disabled {
+  cursor: default;
+}
+
+.panel:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* heating / cooling: a soft glow in its colour, from inside the card */
+.panel[data-action='heat'],
+.panel[data-action='cool'] {
+  border-color: color-mix(in srgb, var(--act) 55%, var(--border));
+  box-shadow: inset 0 0 1.6rem color-mix(in srgb, var(--act) 22%, transparent);
+}
+
+.card > .grid > .panel:only-child[data-action='heat'],
+.card > .grid > .panel:only-child[data-action='cool'] {
+  box-shadow: none;
+}
+
+/* one thermostat: the whole card glows instead */
+.card:has(> .grid > .panel:only-child[data-action='heat']) {
+  --act: var(--tone-heat, #ee7a36);
+}
+
+.card:has(> .grid > .panel:only-child[data-action='cool']) {
+  --act: var(--tone-cool, #4b9be6);
+}
+
+.card:has(> .grid > .panel:only-child[data-action='heat']),
+.card:has(> .grid > .panel:only-child[data-action='cool']) {
+  border-color: color-mix(in srgb, var(--act) 55%, var(--border-card, var(--border)));
+  box-shadow:
+    inset 0 0 2rem color-mix(in srgb, var(--act) 20%, transparent),
+    var(--shadow-card, var(--shadow-sm));
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  font-size: var(--fs-base);
+}
+
+.chip {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--act) 60%, transparent);
+  background: color-mix(in srgb, var(--act) 16%, transparent);
+  color: var(--act);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chip[data-action='idle'],
+.chip[data-action='off'] {
+  border-color: var(--border);
+  background: none;
+  color: var(--text-dim);
+}
+
+.chipIcon {
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+}
+
+.chip[data-action='fan'] .chipIcon {
+  animation: thermoFan 1.6s linear infinite;
+}
+
+@keyframes thermoFan {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip[data-action='fan'] .chipIcon {
+    animation: none;
+  }
+}
+
+.main {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.now {
+  flex: 0 0 auto;
+  font-family: var(--font-display);
+  font-size: calc(var(--fs-2xl) * 1.35);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* one thermostat on the card: the room temperature can be bigger */
+.card > .grid > .panel:only-child .now {
+  font-size: calc(var(--fs-2xl) * 1.6);
+}
+
+/* one-row tiles (2×1, 4×1 strips): just the reading, the chip and the bar */
+.card:is([data-tile='m'], [data-tile='w'], [data-tile='line'], [data-tile='bar']) :is(.stripText, .sensors) {
+  display: none;
+}
+
+.side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.set {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.set strong {
+  white-space: nowrap;
+}
+
+.set strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.factIcon {
+  width: 1.1em;
+  height: 1.1em;
+  fill: var(--tone-cool, #4b9be6);
+}
+
+/* 24 h activity: coloured blocks where it heated / cooled / ran the fan */
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bar {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text-3) 22%, transparent);
+  overflow: hidden;
+}
+
+.stripBig .bar {
+  height: 10px;
+  border-radius: 5px;
+}
+
+.seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--act);
+}
+
+.stripText {
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+}
+
+/* remote sensors */
+.sensors {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.spot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  min-width: 0;
+}
+
+.spot[data-own] .spotName {
+  color: var(--text-dim);
+}
+
+.occ {
+  flex: 0 0 auto;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-3);
+}
+
+.occ[data-on] {
+  border-color: var(--green);
+  background: var(--green);
+  box-shadow: 0 0 0.4em color-mix(in srgb, var(--green) 70%, transparent);
+}
+
+.spotName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lowBatt {
+  width: 1.1em;
+  height: 1.1em;
+  fill: var(--red);
+}
+
+.spotTemp {
+  flex: 0 0 auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- popup ---------- */
+
+.pop {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px 22px;
+}
+
+.popTitle {
+  margin: 0;
+  padding-right: 2.5rem;
+  font-size: var(--fs-lg);
+}
+
+.popHead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.popNow {
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.popSub {
+  margin: 0 0 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  font-weight: 650;
+}

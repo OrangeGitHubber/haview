@@ -23,6 +23,8 @@ export interface DeviceEntry {
   labels: string[];
   /** e.g. [['mac', 'aa:bb:…']] */
   connections?: [string, string][];
+  /** the hub/parent this device talks through, e.g. an ecobee remote sensor → its thermostat */
+  via_device_id?: string | null;
 }
 
 export interface EntityEntry {

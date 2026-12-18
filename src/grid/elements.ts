@@ -206,6 +206,18 @@ export const elementDefs: Record<string, ElementDef> = {
     defaultTile: 'l',
     freeSize: true,
   },
+  thermostat: {
+    type: 'thermostat',
+    title: 'Thermostats',
+    load: () => import('../elements/Thermostat'),
+    optionsLoader: () => import('../elements/ThermostatOptionsEditor'),
+    defaultSize: { w: 8, h: 6 },
+    minSize: { w: 3, h: 3 },
+    tiles: ['m', 'l', 'w', 'xl', 'full'],
+    defaultTile: 'l',
+    freeSize: true,
+    fit: { min: 0.72, max: 1.25 },
+  },
   news: {
     type: 'news',
     title: 'News ticker',
