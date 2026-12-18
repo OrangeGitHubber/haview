@@ -13,6 +13,7 @@ import {
   setPageShowTitles,
   setPageTiles,
   setElementTile,
+  setElementTiles,
   moveElementBefore,
 } from '../lib/settings';
 import { elementDefs } from './elements';
@@ -46,6 +47,13 @@ import {
   fitRangeOf,
   minSpanOf,
   parseCustom,
+  parseSpec,
+  pctOfCols,
+  hasPctHeight,
+  setPctPerRow,
+  colsOfPct,
+  rowsOfPct,
+  PCT_H_STEP,
   customTile,
   MAX_CUSTOM_ROWS,
 } from './tiles';
@@ -96,7 +104,8 @@ function spaceBelow(el: HTMLElement): number {
   let sum = 0;
   for (let n: HTMLElement | null = el; n && n !== document.documentElement; n = n.parentElement) {
     const cs = getComputedStyle(n);
-    sum += parseFloat(cs.marginBottom) || 0;
+    // (a negative margin is the grid's own: 1 % rows hiding the last tile's gap)
+    sum += Math.max(0, parseFloat(cs.marginBottom) || 0);
     if (n !== el) sum += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
   }
   return sum;
@@ -152,6 +161,13 @@ export default function GridPage({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [availH, setAvailH] = useState(0);
+  // the Tiles page's column count as last laid out (the size dialog's Custom
+  // width goes up to it; it is picked per screen and per page, see packedGeometry)
+  const colsRef = useRef(0);
+  // Tiles page: sizes to re-save when edit mode opens (see convertTile)
+  const pendingConvert = useRef<Record<string, TileSize> | null>(null);
+  // resize drag on a Fit height page: the tile's height when the drag began
+  const dragStartH = useRef(0);
   // Tiles page: heights tiles asked for (TileFitContext), by element id
   const [fitPx, setFitPx] = useState<Record<string, { px: number; thin: boolean }>>({});
   const fitSetters = useRef(new Map<string, TileFit>());
@@ -183,7 +199,11 @@ export default function GridPage({
       // space from the grid's top to the bottom of the viewport (for fit
       // mode), less what the page keeps below the grid (padding, room for
       // the dock): measured, as it is in rem and grows with the text scale
-      setAvailH(Math.max(window.innerHeight - (r.top + window.scrollY) - spaceBelow(el), 120));
+      // In edit mode the toolbar and hint sit above the grid: measure from
+      // where the grid starts outside edit mode (the page's top), so editing
+      // lays out exactly what the page shows (the page scrolls a bit instead)
+      const top = editing && el.parentElement ? el.parentElement.getBoundingClientRect().top : r.top;
+      setAvailH(Math.max(window.innerHeight - (top + window.scrollY) - spaceBelow(el), 120));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -194,6 +214,13 @@ export default function GridPage({
       window.removeEventListener('resize', measure);
     };
   }, [narrow, editing, tiles]);
+
+  useEffect(() => {
+    if (!editing || !tiles) return;
+    const t = pendingConvert.current;
+    if (t && Object.keys(t).length) setElementTiles(pageId, t);
+    // once per opening of edit mode, after the first layout (width, height known)
+  }, [editing, tiles, width > 0 && availH > 0]);
 
   if (!page) return null;
   const elements = page.elements;
@@ -257,6 +284,22 @@ export default function GridPage({
       {tiles ? 'Tiles ✓' : 'Convert to tiles'}
     </button>
   );
+
+  /** What the size dialog's Custom row starts from: the tile as it is now,
+      width as a share of the page, height in rows or (Fit height) a share of
+      the screen, read off the screen for a named size. */
+  const customNow = (el: GridElement, cur: TileSize): { w: number; h: number; hPct: boolean } => {
+    const cols = colsRef.current || 12;
+    const fitNow = !!page.fitHeight && !narrow && availH > 0;
+    const sp = parseSpec(cur);
+    const [sc, sr] = spanOf(cur, cols);
+    const w = sp ? (sp.wPct ? sp.w : pctOfCols(Math.min(sp.w, cols), cols)) : pctOfCols(sc, cols);
+    if (!fitNow) return { w, h: sp && !sp.hPct ? sp.h : sr, hPct: false };
+    if (sp?.hPct) return { w, h: sp.h, hPct: true };
+    const box = document.querySelector(`[data-tile-id="${el.id}"]`)?.getBoundingClientRect();
+    const pct = box ? ((box.height + TILE_GAP) / (availH + TILE_GAP)) * 100 : 30;
+    return { w, h: Math.max(PCT_H_STEP, Math.round(pct / PCT_H_STEP) * PCT_H_STEP), hPct: true };
+  };
 
   const dialogs = (
     <>
@@ -449,10 +492,11 @@ export default function GridPage({
                 {freeSizeOf(el.type) && (
                   <CustomSizeRow
                     min={minSpanOf(el.type)}
-                    current={spanOf(cur, GRID_COLS)}
+                    cols={colsRef.current || 12}
+                    {...customNow(el, cur)}
                     custom={!!parseCustom(cur)}
-                    onPick={(c, r) => {
-                      setElementTile(pageId, el.id, customTile(c, r));
+                    onPick={(w, h, hPct) => {
+                      setElementTile(pageId, el.id, customTile(w, h, hPct));
                       setSizeFor(null);
                     }}
                   />
@@ -524,21 +568,47 @@ export default function GridPage({
       const raw = el.options?.hideOnMobile;
       return typeof raw === 'boolean' ? !raw : el.type !== 'clock';
     });
+    const unit = tileUnitPx();
+    // a share-of-the-screen height, where heights are rows (no Fit height):
+    // how much of the screen one row is (first guess from the tile unit)
+    if (availH > 0) setPctPerRow(((unit + TILE_GAP) / (availH + TILE_GAP)) * 100);
+    const shownSizes = shown.map((el) =>
+      tdrag?.id === el.id && tdrag.size ? tdrag.size : tileOf(el),
+    );
+    // Fit height with share-of-the-screen heights: the grid's rows are 1 % of
+    // the screen (between header and dock) each, so "30 %" is 30 rows
+    const fine = fitTiles && shownSizes.some(hasPctHeight);
+    const pctPx = (availH + TILE_GAP) / 100;
+    const fineRowsOf = (size: TileSize, c: number, cl: number, rowPx: number): number => {
+      const sp = parseSpec(size);
+      if (sp?.hPct) return sp.h;
+      if (size === 'line') return Math.max(1, Math.round((thinRowPx(cl) + TILE_GAP) / pctPx));
+      const r = spanOf(size, c)[1];
+      return Math.max(1, Math.round((r * rowPx + r * TILE_GAP) / pctPx));
+    };
     // the column count that packs these tiles best on this screen (cheap: a
     // handful of tiles tried at a handful of column counts)
     const geo = packedGeometry(
       shown.map((el) => tileOf(el)),
       width,
-      tileUnitPx(),
+      unit,
       fitTiles ? availH : 0,
+      fine
+        ? (sz, c, cl, i) => {
+            const n = fineRowsOf(sz, c, cl, cl);
+            // a tile shrunk to its content (calendar Fit to entries) counts as that
+            const want = fitPx[shown[i]?.id];
+            return want === undefined
+              ? n
+              : Math.min(n, Math.ceil((Math.max(want.thin ? thinRowPx(cl) : cl, want.px) + TILE_GAP) / pctPx));
+          }
+        : undefined,
     );
     const { cols, cell, type } = geo;
+    colsRef.current = cols;
     const pitch = cell + TILE_GAP;
     // rows that hold only thin strips (the News ticker as one line) are short;
     // every other row is a cell (stretched with Fit height)
-    const shownSizes = shown.map((el) =>
-      tdrag?.id === el.id && tdrag.size ? tdrag.size : tileOf(el),
-    );
     const { thin, place } = packedLayout(shownSizes, cols);
     const rowSize = fitTiles ? `minmax(${cell}px, 1fr)` : `${cell}px`;
     const thinPx = thinRowPx(cell);
@@ -549,15 +619,55 @@ export default function GridPage({
     // the most a fitted tile may take: its normal height, which with Fit
     // height is the stretched row (what it would get without fitting)
     const thickRows = thin.filter((t) => !t).length;
-    const stretched =
-      fitTiles && thickRows > 0
+    // the row height Fit height gives (also worked out without Fit height: a
+    // switch to it converts heights with this, so nothing jumps)
+    const stretchedFit =
+      thickRows > 0 && availH > 0
         ? Math.max(
             cell,
             (availH - (thin.length - thickRows) * thinPx - (thin.length - 1) * TILE_GAP) /
               thickRows,
           )
         : cell;
+    const stretched = fitTiles ? stretchedFit : cell;
+    if (availH > 0) setPctPerRow(((stretched + TILE_GAP) / (availH + TILE_GAP)) * 100);
     let fitted = false;
+    // Fit height in 1 % rows: rows per tile (others keep the height Fit
+    // height gives them; a fitted tile only what it asked for)
+    const fineRows: number[] = [];
+    if (fine) {
+      // tiles whose height is rows (named sizes, strips) stretch like Fit
+      // height: the tallest row height at which everything still fits the
+      // screen (found by halving; at least a normal cell, else it scrolls)
+      const alone = packedLayout(shownSizes, cols, (sz) => fineRowsOf(sz, cols, cell, cell)).place.map(
+        (p) => !!p?.alone,
+      );
+      const rowsAt = (rowPx: number) =>
+        shown.map((el, i) => {
+          let n = fineRowsOf(shownSizes[i], cols, cell, rowPx);
+          const want = fitPx[el.id];
+          if (want !== undefined && alone[i] && tdrag?.id !== el.id) {
+            // as without shares: at least a cell (a thin strip's floor: a thin row)
+            const px = Math.max(want.thin ? thinRowPx(cell) : cell, want.px);
+            n = Math.min(n, Math.max(1, Math.ceil((px + TILE_GAP) / pctPx)));
+          }
+          return n;
+        });
+      const total = (rowPx: number) => {
+        const rs = rowsAt(rowPx);
+        return packedLayout(shownSizes, cols, (_sz, i) => rs[i]).thin.length;
+      };
+      let lo = cell;
+      if (total(cell) <= 100) {
+        let hi = availH;
+        for (let k = 0; k < 10; k++) {
+          const mid = (lo + hi) / 2;
+          if (total(mid) <= 100) lo = mid;
+          else hi = mid;
+        }
+      }
+      fineRows.push(...rowsAt(lo));
+    } else
     shown.forEach((el, i) => {
       const want = fitPx[el.id];
       const p = place[i];
@@ -571,7 +681,51 @@ export default function GridPage({
       for (let r = 1; r < p.rows; r++) rowList[p.row + r] = '0px';
       fitted = true;
     });
-    const rowsCss = thin.some(Boolean) || fitted ? rowList.join(' ') : undefined;
+    const rowsCss = !fine && (thin.some(Boolean) || fitted) ? rowList.join(' ') : undefined;
+
+    /** A custom size re-saved for this page as it is shown now: an old column
+        count as a share of the width; on a Fit height page (`toFit`) rows as a
+        share of the screen, without Fit height shares as rows. */
+    const convertTile = (el: GridElement, toFit: boolean, measured: boolean): TileSize | null => {
+      const sp = parseSpec(el.tile);
+      if (!sp || !freeSizeOf(el.type)) return null;
+      const w = sp.wPct ? sp.w : pctOfCols(Math.min(sp.w, cols), cols);
+      const rowPx = toFit ? stretchedFit : cell;
+      let h = sp.h;
+      let hPct = sp.hPct;
+      if (toFit && !sp.hPct) {
+        // the height it shows now (Fit height already on); a tile shrunk to
+        // its content (TileFitContext) or not on screen: its rows at the
+        // height the page's stretched rows have
+        let px = sp.h * rowPx + (sp.h - 1) * TILE_GAP;
+        const box = measured ? document.querySelector(`[data-tile-id="${el.id}"]`) : null;
+        if (box && fitPx[el.id] === undefined) px = box.getBoundingClientRect().height;
+        else if (measured && wrapRef.current) {
+          const rows = getComputedStyle(wrapRef.current).gridTemplateRows.split(' ').map(parseFloat);
+          const flex = Math.max(...rows.filter(Number.isFinite), 0);
+          if (flex > 0) px = sp.h * flex + (sp.h - 1) * TILE_GAP;
+        }
+        h = Math.max(1, Math.round(((px + TILE_GAP) / (availH + TILE_GAP)) * 100));
+        hPct = true;
+      } else if (!toFit && sp.hPct) {
+        h = Math.round(((sp.h / 100) * (availH + TILE_GAP)) / (rowPx + TILE_GAP));
+        hPct = false;
+      }
+      const next = customTile(w, h, hPct);
+      return next === el.tile ? null : next;
+    };
+    const conversions = (toFit: boolean, measured = false): Record<string, TileSize> => {
+      const out: Record<string, TileSize> = {};
+      if (availH <= 0 || narrow) return out;
+      for (const el of elements) {
+        const t = convertTile(el, toFit, measured);
+        if (t) out[el.id] = t;
+      }
+      return out;
+    };
+    // entering edit mode re-saves sizes from before shares existed (done once,
+    // by the effect below, on the screen being edited)
+    pendingConvert.current = editing ? conversions(fitTiles, true) : null;
 
     const dropAt = (cx: number, cy: number, dragId: string): string | null | undefined => {
       const hits = document.elementsFromPoint(cx, cy);
@@ -604,7 +758,12 @@ export default function GridPage({
     return (
       <div class={styles.pageWrap}>
         {editing && (
-          <div class={styles.toolbar}>
+          // the bar floats over the header, so the tiles keep the exact place
+          // and size they have outside edit mode (in the flow it pushed them
+          // down, and the page grew a scrollbar and narrowed); a phone keeps
+          // it in the flow, as floating it would cover the top tiles
+          <div class={narrow ? undefined : styles.toolbarFloat}>
+            <div class={styles.toolbar}>
             <button class={styles.addBtn} onClick={() => setAdding(true)}>
               ＋ Add
             </button>
@@ -613,12 +772,18 @@ export default function GridPage({
             </button>
             <button
               class={`${styles.addBtn}${page.fitHeight ? ` ${styles.addBtnOn}` : ''}`}
-              onClick={() => setPageFitHeight(pageId, !page.fitHeight)}
-              title="Stretch the tiles to fill the screen height on any display"
+              onClick={() => setPageFitHeight(pageId, !page.fitHeight, conversions(!page.fitHeight))}
+              title="Stretch the tiles to fill the screen height on any display. Custom tile heights become shares of the screen (and back to rows when it's off)."
             >
               Fit height {page.fitHeight ? '✓' : ''}
             </button>
             {layoutBtn}
+            <span
+              class={styles.colsNote}
+              title="Columns this page uses on this screen. haview picks the count that packs the tiles best (and, with Fit height, fits the screen), so it can change when a tile is resized, and differs between screens."
+            >
+              {cols} columns
+            </span>
             <input
               class={styles.toolbarTitle}
               type="text"
@@ -636,11 +801,10 @@ export default function GridPage({
               Done
             </button>
           </div>
-        )}
-        {editing && (
           <p class={styles.tileHint}>
             Drag a tile to move it. To resize, drag its corner or tap the size button (bottom left). Tap ⚙ for its settings.
           </p>
+          </div>
         )}
 
         <div
@@ -648,16 +812,19 @@ export default function GridPage({
           class={`${styles.tiles}${editing ? ` ${styles.tilesEditing}` : ''}`}
           style={{
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-            gridAutoRows: rowSize,
+            gridAutoRows: fine ? `${pctPx}px` : rowSize,
             ...(rowsCss ? { gridTemplateRows: rowsCss } : {}),
-            ...(fitTiles ? { minHeight: `${availH}px` } : {}),
-            gap: `${TILE_GAP}px`,
+            ...(fitTiles && !fine ? { minHeight: `${availH}px` } : {}),
+            // the last tile's bottom margin isn't part of the page
+            ...(fine ? { marginBottom: `${-TILE_GAP}px` } : {}),
+            // 1 % rows: no row gap, each tile keeps it as a bottom margin
+            gap: fine ? `0 ${TILE_GAP}px` : `${TILE_GAP}px`,
             '--tile-u': `${type}px`,
             '--tile-cell': `${cell}px`,
           }}
         >
           {width > 0 &&
-            shown.map((el) => {
+            shown.map((el, i) => {
               const def = elementDefs[el.type];
               const isDragged = tdrag?.id === el.id;
               const size = isDragged && tdrag?.size ? tdrag.size : tileOf(el);
@@ -666,7 +833,8 @@ export default function GridPage({
               const style: Record<string, string> = {
                 ...cs,
                 gridColumn: `span ${c}`,
-                gridRow: `span ${r}`,
+                gridRow: `span ${fine ? fineRows[i] : r}`,
+                ...(fine ? { marginBottom: `${TILE_GAP}px` } : {}),
               };
               if (isDragged && tdrag?.mode === 'move') {
                 style.transform = `translate(${tdrag.dx}px, ${tdrag.dy}px)`;
@@ -676,15 +844,18 @@ export default function GridPage({
                   key={el.id}
                   style={style}
                   tile={size}
+                  cols={cols}
                   tileId={el.id}
                   fit={fitRangeOf(el.type)}
                   editing={editing}
                   hideTitle={!showTitle}
                   dragged={isDragged}
                   dropTarget={!!tdrag && tdrag.mode === 'move' && tdrag.before === el.id}
-                  onStart={(mode, cx, cy) =>
-                    setTdrag({ id: el.id, mode, originX: cx, originY: cy, dx: 0, dy: 0 })
-                  }
+                  onStart={(mode, cx, cy) => {
+                    const box = document.querySelector(`[data-tile-id="${el.id}"]`);
+                    dragStartH.current = box ? box.getBoundingClientRect().height : 0;
+                    setTdrag({ id: el.id, mode, originX: cx, originY: cy, dx: 0, dy: 0 });
+                  }}
                   onMove={(cx, cy) =>
                     setTdrag((d) => {
                       if (!d) return d;
@@ -694,7 +865,20 @@ export default function GridPage({
                       const [c0, r0] = spanOf(tileOf(el), cols);
                       const wantC = Math.max(1, c0 + Math.round(dx / pitch));
                       const wantR = Math.max(1, r0 + Math.round(dy / pitch));
-                      return { ...d, dx, dy, size: nearestTile(el.type, wantC, wantR, cols) };
+                      // Fit height: a free-size tile's height as a share of the screen
+                      const hPct =
+                        fitTiles && freeSizeOf(el.type) && dragStartH.current > 0
+                          ? ((dragStartH.current + dy + TILE_GAP) / (availH + TILE_GAP)) * 100
+                          : undefined;
+                      let size = nearestTile(el.type, wantC, wantR, cols, hPct);
+                      // same number of columns as before: keep the share it had
+                      // (re-saving it from the columns would drift, e.g. 46 → 43 %)
+                      const was = parseSpec(tileOf(el));
+                      const now = parseSpec(size);
+                      if (was?.wPct && now && colsOfPct(was.w, cols) === colsOfPct(now.w, cols)) {
+                        size = customTile(was.w, now.h, now.hPct);
+                      }
+                      return { ...d, dx, dy, size };
                     })
                   }
                   onEnd={endTileDrag}
@@ -890,6 +1074,8 @@ export default function GridPage({
   return (
     <div class={styles.pageWrap}>
       {editing && (
+        // floats over the header like on a Tiles page (not on a phone)
+        <div class={narrow ? undefined : styles.toolbarFloat}>
         <div class={styles.toolbar}>
           <button class={styles.addBtn} onClick={() => setAdding(true)}>
             ＋ Add
@@ -921,6 +1107,7 @@ export default function GridPage({
           >
             Done
           </button>
+        </div>
         </div>
       )}
 
@@ -1052,52 +1239,96 @@ export default function GridPage({
 /** Size picker's "Custom" row: any width × height (for free-size widgets). */
 function CustomSizeRow({
   min,
-  current,
+  cols,
+  w: w0,
+  h: h0,
+  hPct,
   custom,
   onPick,
 }: {
+  /** the type's smallest footprint, [columns, rows] */
   min: [number, number];
-  current: [number, number];
+  /** the page's current column count */
+  cols: number;
+  /** start: width share, height (rows, or a share of the screen with hPct) */
+  w: number;
+  h: number;
+  /** Fit height page: heights are shares of the screen */
+  hPct: boolean;
   custom: boolean;
-  onPick: (c: number, r: number) => void;
+  onPick: (w: number, h: number, hPct: boolean) => void;
 }) {
-  const [c, setC] = useState(Math.min(current[0], 12));
-  const [r, setR] = useState(current[1]);
-  const step = (v: number, d: number, max: number, lo: number) =>
-    Math.max(lo, Math.min(max, v + d));
+  // the widths this screen can show: whole columns, as shares of the page
+  const widths: number[] = [];
+  for (let k = Math.min(min[0], cols); k <= cols; k++) {
+    const p = pctOfCols(k, cols);
+    if (!widths.includes(p)) widths.push(p);
+  }
+  const [w, setW] = useState(Math.max(widths[0], Math.min(100, w0)));
+  const [h, setH] = useState(h0);
+  const c = colsOfPct(w, cols);
+  const r = hPct ? rowsOfPct(h) : h;
+  const stepW = (d: number) => {
+    // the next share that is a different number of columns
+    const next = d > 0 ? widths.find((p) => colsOfPct(p, cols) > c) : [...widths].reverse().find((p) => colsOfPct(p, cols) < c);
+    if (next !== undefined) setW(next);
+  };
+  const stepH = (d: number) =>
+    setH((v) =>
+      hPct
+        ? Math.max(PCT_H_STEP, Math.min(100, v + d * PCT_H_STEP))
+        : Math.max(min[1], Math.min(MAX_CUSTOM_ROWS, v + d)),
+    );
+  const hLabel = hPct ? `${h}%` : `${h}`;
   return (
     <div class={styles.customSize} data-active={custom ? '' : undefined}>
       <span class={styles.customLabel}>Custom</span>
       <span class={styles.customStep}>
-        <button onClick={() => setC(step(c, -1, 12, min[0]))} aria-label="Narrower">
+        <button onClick={() => stepW(-1)} aria-label="Narrower">
           −
         </button>
-        <b>{c}</b>
-        <button onClick={() => setC(step(c, 1, 12, min[0]))} aria-label="Wider">
+        <b>{w}%</b>
+        <button onClick={() => stepW(1)} aria-label="Wider">
           +
         </button>
         <small>wide</small>
       </span>
       <span class={styles.customStep}>
-        <button onClick={() => setR(step(r, -1, MAX_CUSTOM_ROWS, min[1]))} aria-label="Shorter">
+        <button onClick={() => stepH(-1)} aria-label="Shorter">
           −
         </button>
-        <b>{r}</b>
-        <button onClick={() => setR(step(r, 1, MAX_CUSTOM_ROWS, min[1]))} aria-label="Taller">
+        <b>{hLabel}</b>
+        <button onClick={() => stepH(1)} aria-label="Taller">
           +
         </button>
-        <small>tall</small>
+        <small>{hPct ? 'high' : h === 1 ? 'row' : 'rows'}</small>
+      </span>
+      <span class={styles.customPresets}>
+        {[25, 33, 50, 67, 75, 100].map((p) => (
+          <button
+            key={p}
+            class={w === p ? styles.customPresetOn : undefined}
+            onClick={() => setW(Math.max(widths[0], p))}
+          >
+            {p}%
+          </button>
+        ))}
       </span>
       <span class={styles.sizePic} aria-hidden="true" style={{ '--pic-cols': String(c) }}>
-        {Array.from({ length: c * r }, (_, i) => (
+        {Array.from({ length: c * Math.min(r, MAX_CUSTOM_ROWS) }, (_, i) => (
           <i key={i} data-on="" />
         ))}
       </span>
-      <button class={styles.customUse} onClick={() => onPick(c, r)}>
-        Use {c}×{r}
+      <button class={styles.customUse} onClick={() => onPick(w, h, hPct)}>
+        Use {w}% × {hLabel}
       </button>
       <p class={styles.customHint}>
-        Or drag the tile's corner to any size while editing.
+        Width is a share of the page, the same share on every screen (here {c} of this
+        page's {cols} columns).{' '}
+        {hPct
+          ? 'Height is a share of the screen between the header and the dock (Fit height). '
+          : 'Height is in rows, so the tile keeps its shape on every screen. '}
+        Or drag the tile's corner while editing.
       </p>
     </div>
   );

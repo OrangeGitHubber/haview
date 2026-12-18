@@ -41,20 +41,77 @@ export const TILE_LABEL: Record<NamedTile, string> = {
 /** Largest custom footprint: columns are capped by the page, rows by this. */
 export const MAX_CUSTOM_ROWS = 6;
 
-/** "3x2" → [3, 2]; null for a named size or anything malformed. */
-export function parseCustom(size: string): [number, number] | null {
-  const m = /^(\d{1,2})x(\d{1,2})$/.exec(size);
+/**
+ * A custom footprint. Width is a share of the page ("50%": the same share on
+ * every screen, resolved to whole columns per screen) or, in sizes saved
+ * before shares existed, a column count ("13"). Height is in rows ("2": the
+ * tile keeps its shape) or, on Fit height pages, a share of the screen height
+ * between header and dock ("30%").
+ *   "50%x2"  half the width, 2 rows      "50%x30%"  half the width, 30 % high
+ *   "13x2"   (old) 13 columns, 2 rows
+ */
+export interface CustomSpec {
+  w: number;
+  wPct: boolean;
+  h: number;
+  hPct: boolean;
+}
+
+/** Height steps of a share-of-the-screen height while dragging. */
+export const PCT_H_STEP = 5;
+
+export function parseSpec(size: string | undefined): CustomSpec | null {
+  const m = size ? /^(\d{1,3})(%?)x(\d{1,3})(%?)$/.exec(size) : null;
   if (!m) return null;
-  const c = Number(m[1]);
-  const r = Number(m[2]);
-  if (c < 1 || r < 1 || c > GRID_COLS || r > MAX_CUSTOM_ROWS) return null;
+  const w = Number(m[1]);
+  const wPct = m[2] === '%';
+  const h = Number(m[3]);
+  const hPct = m[4] === '%';
+  if (w < 1 || h < 1) return null;
+  if (wPct ? w > 100 : w > GRID_COLS) return null;
+  if (hPct ? h > 100 : h > MAX_CUSTOM_ROWS) return null;
+  return { w, wPct, h, hPct };
+}
+
+/** Columns a share of the width takes on a `cols`-column grid (at least one). */
+export function colsOfPct(pct: number, cols: number): number {
+  return Math.max(1, Math.min(cols, Math.round((pct / 100) * cols)));
+}
+
+/** The share of the width `c` of `cols` columns is, as saved (whole percent). */
+export function pctOfCols(c: number, cols: number): number {
+  return Math.max(1, Math.min(100, Math.round((c / Math.max(cols, 1)) * 100)));
+}
+
+/**
+ * Share of the screen one grid row stands for, to turn a % height into rows
+ * where heights are rows (a page without Fit height, a collection panel).
+ * GridPage sets it from the page it lays out; 20 (five rows a screen) before.
+ */
+let pctPerRow = 20;
+export function setPctPerRow(v: number): void {
+  if (Number.isFinite(v) && v > 0) pctPerRow = v;
+}
+export function rowsOfPct(pct: number): number {
+  return Math.max(1, Math.min(MAX_CUSTOM_ROWS * 2, Math.round(pct / pctPerRow)));
+}
+
+/** A custom size, resolved to [columns, rows] on a `cols`-column grid; null for a named size. */
+export function parseCustom(size: string, cols = GRID_COLS): [number, number] | null {
+  const sp = parseSpec(size);
+  if (!sp) return null;
+  const c = sp.wPct ? colsOfPct(sp.w, cols) : Math.min(sp.w, cols);
+  const r = sp.hPct ? rowsOfPct(sp.h) : sp.h;
   return [c, r];
 }
 
-export function customTile(c: number, r: number): CustomTile {
-  const cc = Math.max(1, Math.min(GRID_COLS, Math.round(c)));
-  const rr = Math.max(1, Math.min(MAX_CUSTOM_ROWS, Math.round(r)));
-  return `${cc}x${rr}`;
+/** A custom size from a width share and a height in rows or (`hPct`) a share of the screen. */
+export function customTile(wPct: number, h: number, hPct = false): CustomTile {
+  const w = Math.max(1, Math.min(100, Math.round(wPct)));
+  const hh = hPct
+    ? Math.max(PCT_H_STEP, Math.min(100, Math.round(h)))
+    : Math.max(1, Math.min(MAX_CUSTOM_ROWS, Math.round(h)));
+  return `${w}%x${hh}${hPct ? '%' : ''}` as CustomTile;
 }
 
 /** Text-fit range for a type on a Tiles page (null: the widget sizes its own text). */
@@ -82,10 +139,14 @@ export function freeSizeOf(type: string): boolean {
   return elementDefs[type]?.freeSize === true;
 }
 
-/** Short label for a size: "2×1", "strip", "3×2". */
-export function tileShort(size: TileSize): string {
-  const cr = parseCustom(size);
-  if (cr) return `${cr[0]}×${cr[1]}`;
+/** Short label for a size: "2×1", "strip", "50%×2", "50%×30%". */
+export function tileShort(size: TileSize, cols = GRID_COLS): string {
+  const sp = parseSpec(size);
+  if (sp) {
+    // an old column count is shown as the share it is on this screen
+    const w = sp.wPct ? sp.w : pctOfCols(Math.min(sp.w, cols), cols);
+    return `${w}%×${sp.h}${sp.hPct ? '%' : ''}`;
+  }
   const [c, r] = TILE_SPAN[size as NamedTile] ?? [1, 1];
   if (size === 'bar' || size === 'line') return 'strip';
   if (size === 'full') return 'full';
@@ -112,18 +173,24 @@ export function tileSizesOf(type: string): TileSize[] {
 export function tileOf(el: GridElement): TileSize {
   const allowed = tileSizesOf(el.type);
   if (el.tile && allowed.includes(el.tile)) return el.tile;
-  const cr = el.tile && freeSizeOf(el.type) ? parseCustom(el.tile) : null;
-  if (cr) {
+  const sp = el.tile && freeSizeOf(el.type) ? parseSpec(el.tile) : null;
+  if (sp) {
+    // a share is checked against the type's minimum where it is laid out
     const [mc, mr] = minSpanOf(el.type);
-    if (cr[0] >= mc && cr[1] >= mr) return el.tile as TileSize;
+    if ((sp.wPct || sp.w >= mc) && (sp.hPct || sp.h >= mr)) return el.tile as TileSize;
   }
   return elementDefs[el.type]?.defaultTile ?? allowed[0];
 }
 
 /** Grid span of a tile size on a grid with `cols` columns. */
 export function spanOf(size: TileSize, cols: number): [number, number] {
-  const [c, r] = parseCustom(size) ?? TILE_SPAN[size as NamedTile] ?? [1, 1];
+  const [c, r] = parseCustom(size, cols) ?? TILE_SPAN[size as NamedTile] ?? [1, 1];
   return [c === 0 ? cols : Math.min(c, cols), r];
+}
+
+/** Does this size have a share-of-the-screen height? */
+export function hasPctHeight(size: TileSize): boolean {
+  return !!parseSpec(size)?.hPct;
 }
 
 /**
@@ -150,13 +217,25 @@ export function tileGeometry(
  * Nearest allowed tile size for a hand-placed element, given how big it is
  * on screen in tile cells (used by Convert to tiles and the resize handle).
  */
-export function nearestTile(type: string, wCells: number, hCells: number, cols: number): TileSize {
-  // free-size widgets take exactly what was dragged out
+export function nearestTile(
+  type: string,
+  wCells: number,
+  hCells: number,
+  cols: number,
+  /** Fit height page: the height as a share of the screen (snapped to PCT_H_STEP) */
+  hPct?: number,
+): TileSize {
+  // free-size widgets take exactly what was dragged out: whole columns, saved
+  // as a share of the width
   if (freeSizeOf(type)) {
     const [mc, mr] = minSpanOf(type);
     const c = Math.max(Math.min(mc, cols), Math.min(cols, Math.round(wCells)));
+    if (hPct !== undefined) {
+      const h = Math.max(PCT_H_STEP, Math.min(100, Math.round(hPct / PCT_H_STEP) * PCT_H_STEP));
+      return customTile(pctOfCols(c, cols), h, true);
+    }
     const r = Math.max(mr, Math.min(MAX_CUSTOM_ROWS, Math.round(hCells)));
-    return namedFor(c, r, cols) ?? customTile(c, r);
+    return namedFor(c, r, cols) ?? customTile(pctOfCols(c, cols), r);
   }
   const allowed = tileSizesOf(type);
   let best = allowed[0];
@@ -180,9 +259,9 @@ export function nearestTile(type: string, wCells: number, hCells: number, cols: 
  */
 export function layoutTile(size: TileSize, cols: number): NamedTile {
   // a custom footprint draws the named layout of the same shape
-  const cr = parseCustom(size);
+  const cr = parseCustom(size, cols);
   if (cr) {
-    const c = Math.min(cr[0], cols);
+    const c = cr[0];
     const r = cr[1];
     if (r >= 2) return c >= 4 ? 'xl' : c >= 2 ? 'l' : 's';
     return c >= 4 ? (cols < 4 ? 'm' : 'w') : c >= 2 ? 'm' : 's';
@@ -222,6 +301,8 @@ export function packedHeight(thin: boolean[], cell: number, gap: number): number
 export function packedLayout(
   sizes: TileSize[],
   cols: number,
+  /** rows a size takes, when not its span's (a Fit height page in 1 % rows) */
+  rowsOf?: (size: TileSize, index: number) => number,
 ): {
   thin: boolean[];
   /** per tile: first row, rows spanned, and whether no other tile shares those rows */
@@ -233,8 +314,9 @@ export function packedLayout(
   const count: number[] = [];
   const free = (r: number, c: number) => !used[r]?.[c];
   let rows = 0;
-  for (const size of sizes) {
-    const [w, h] = spanOf(size, cols);
+  for (const [index, size] of sizes.entries()) {
+    const [w, h0] = spanOf(size, cols);
+    const h = rowsOf ? Math.max(1, rowsOf(size, index)) : h0;
     for (let r = 0; ; r++) {
       let col = -1;
       for (let c = 0; c + w <= cols && col < 0; c++) {
@@ -315,12 +397,16 @@ export function fitTiles(
  * the width-based count (cells 80–125 % of the unit) it takes the count that
  * packs into the fewest rows; with `height` (Fit height) the biggest cells
  * that still fit the screen top to bottom. Phones keep the plain geometry.
+ * With `fineRowsOf` (a Fit height page with share-of-the-screen heights) rows
+ * are 1 % of the screen each and "fits" means at most 100 of them; it also
+ * picks the count where the width shares pack (two 50 % tiles: an even count).
  */
 export function packedGeometry(
   sizes: TileSize[],
   width: number,
   unit: number,
   height = 0,
+  fineRowsOf?: (size: TileSize, cols: number, cell: number, index: number) => number,
 ): { cols: number; cell: number; type: number } {
   const base = tileGeometry(width, unit);
   if (base.cols < 6 || !sizes.length) return base;
@@ -329,6 +415,11 @@ export function packedGeometry(
   for (let cols = base.cols - 2; cols <= base.cols + 3; cols++) {
     const cell = (width - TILE_GAP * (cols - 1)) / cols;
     if (cols < 6 || cell < unit * 0.8 || cell > unit * 1.25) continue;
+    if (fineRowsOf) {
+      const rows = packedLayout(sizes, cols, (sz, i) => fineRowsOf(sz, cols, cell, i)).thin.length;
+      cands.push({ cols, cell, rows, fits: rows <= 100 });
+      continue;
+    }
     const { thin } = packedLayout(sizes, cols);
     const rows = thin.length;
     const fits = height > 0 && packedHeight(thin, cell, TILE_GAP) <= height + 0.5;

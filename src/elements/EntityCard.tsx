@@ -112,10 +112,17 @@ function defaultIconNames(domain: string, entity: HassEntity): string[] {
       if (dc === 'illuminance') return ['mdi:brightness-5'];
       return [];
     case 'binary_sensor':
+      if (dc === 'garage_door' || dc === 'garage')
+        return on
+          ? ['mdi:garage-open-variant', 'mdi:garage-open']
+          : ['mdi:garage-variant', 'mdi:garage'];
+      if (dc === 'gate') return on ? ['mdi:gate-open'] : ['mdi:gate'];
       if (dc === 'door') return on ? ['mdi:door-open'] : ['mdi:door-closed'];
       if (dc === 'window')
         return on ? ['mdi:window-open-variant', 'mdi:window-open'] : ['mdi:window-closed-variant', 'mdi:window-closed'];
       if (dc === 'motion') return ['mdi:motion-sensor'];
+      // e.g. a garage door tilt sensor's "Garage door Vibration": not a door
+      if (dc === 'vibration') return ['mdi:vibrate'];
       if (dc === 'moisture') return ['mdi:water-alert'];
       return [];
     default:

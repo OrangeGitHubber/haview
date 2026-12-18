@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { pinPrompt, unlock } from '../lib/pin';
 import styles from './pinPad.module.css';
@@ -13,7 +13,13 @@ export function PinPad({
   onCancel: () => void;
   onUnlocked: () => void;
 }) {
-  const [pin, setPin] = useState('');
+  const [pin, setPinState] = useState('');
+  // the PIN as typed so far, read by keys pressed faster than a re-render
+  const pinRef = useRef('');
+  const setPin = (v: string) => {
+    pinRef.current = v;
+    setPinState(v);
+  };
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,18 +37,45 @@ export function PinPad({
     }
   };
 
+  // the key buttons, to flash the one pressed (by tap, click or keyboard)
+  const keyEls = useRef(new Map<string, HTMLButtonElement>());
+  const flash = (k: string) => {
+    const el = keyEls.current.get(k);
+    if (!el || typeof el.animate !== 'function') return;
+    el.animate(
+      [
+        { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#fff', transform: 'scale(0.94)' },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 260, easing: 'ease-out' },
+    );
+  };
+
   const press = (k: string) => {
+    flash(k);
     setErr(null);
-    if (k === '⌫') setPin((p) => p.slice(0, -1));
-    else if (k === 'OK') void submit(pin);
-    else if (pin.length < 12) setPin((p) => p + k);
+    const cur = pinRef.current;
+    if (k === '⌫') setPin(cur.slice(0, -1));
+    else if (k === 'OK') void submit(cur);
+    else if (cur.length < 12) setPin(cur + k);
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (/^[0-9]$/.test(e.key)) press(e.key);
-      else if (e.key === 'Backspace') press('⌫');
-      else if (e.key === 'Enter') press('OK');
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // the physical key, so the number pad works with NumLock off too (it
+      // then sends End, ArrowDown, PageDown… as e.key)
+      const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1] ?? (/^[0-9]$/.test(e.key) ? e.key : null);
+      let k: string | null = null;
+      if (digit) k = digit;
+      else if (e.key === 'Backspace' || e.key === 'Delete' || e.code === 'NumpadDecimal') k = '⌫';
+      else if (e.key === 'Enter' || e.code === 'NumpadEnter') k = 'OK';
+      if (!k) return;
+      // keeps Enter from also clicking the focused key button, and digits out
+      // of any text box behind the dialog
+      e.preventDefault();
+      if (k === 'OK' && !pinRef.current) return;
+      press(k);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -63,6 +96,10 @@ export function PinPad({
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map((k) => (
             <button
               key={k}
+              ref={(el) => {
+                if (el) keyEls.current.set(k, el);
+                else keyEls.current.delete(k);
+              }}
               class={`${styles.key}${k === 'OK' ? ` ${styles.ok}` : ''}`}
               disabled={busy || (k === 'OK' && !pin)}
               onClick={() => press(k)}

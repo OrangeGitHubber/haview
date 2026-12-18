@@ -42,6 +42,7 @@ export function GridItem({
   onSize,
   onEditInside,
   tile,
+  cols,
   tileId,
   fit,
   dropTarget,
@@ -68,6 +69,8 @@ export function GridItem({
   /** Tiles layout: the tile size (sets data-tile, which re-binds the type
       tokens) and the element id (for drop hit-testing while reordering) */
   tile?: string;
+  /** the Tiles page's current column count (the size badge shows real spans) */
+  cols?: number;
   tileId?: string;
   /** Tiles layout: text-fit range for the tile's type ramp (useTextFit) */
   fit?: FitRange | null;
@@ -105,7 +108,7 @@ export function GridItem({
     <div
       class={cls}
       style={style}
-      data-tile={tileShape(tile)}
+      data-tile={tileShape(tile, cols)}
       data-span={tile && parseCustom(tile) ? tile : undefined}
       data-tile-id={tileId}
     >
@@ -153,7 +156,7 @@ export function GridItem({
               <svg viewBox="0 0 24 24">
                 <path d={SIZE_ICON} fill="currentColor" />
               </svg>
-              <span>{tileShort(tile as TileSize)}</span>
+              <span>{tileShort(tile as TileSize, cols)}</span>
             </button>
           )}
           {onRelocate && (
@@ -201,8 +204,8 @@ export function GridItem({
 
 /** A custom "3x2" footprint takes the type step (--tk) of the named size of
     the same shape, so its text matches the tiles around it. */
-function tileShape(tile: string | undefined): string | undefined {
-  const cr = tile ? parseCustom(tile) : null;
+function tileShape(tile: string | undefined, cols?: number): string | undefined {
+  const cr = tile ? parseCustom(tile, cols) : null;
   if (!cr) return tile;
   const [c, r] = cr;
   return r >= 2 && c >= 2 ? 'l' : c >= 2 ? 'm' : 's';
