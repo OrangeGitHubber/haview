@@ -6,6 +6,7 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap; /* never wider than the screen: Done must stay reachable */
   align-items: center;
   gap: 12px;
   margin-bottom: 14px;
@@ -66,6 +67,29 @@
   color: var(--on-accent, #1d1206);
   font-weight: 650;
   cursor: pointer;
+}
+
+/* Phone: the page name and Done share the top row (Done always in reach,
+   top right), the buttons wrap below it in smaller rows */
+@media (max-width: 699px) {
+  .toolbar {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .toolbarTitle {
+    order: -1;
+    flex: 1 1 calc(100% - 100px);
+  }
+
+  .doneBtn {
+    order: -1;
+    flex: none;
+  }
+
+  .toolbar .addBtn {
+    padding: 7px 12px;
+  }
 }
 
 /* ---------- grid container ---------- */
