@@ -57,8 +57,9 @@ const feeds = new Map();
 const loading = new Map();
 const saveTimers = new Map();
 
-/** 2: alerts carry md (their formatting) */
-const STORE_V = 2;
+/** 2: alerts carry md (their formatting); 3: Slack posts built from blocks
+    (Home Assistant's reports) keep their whole body, not just the title */
+const STORE_V = 3;
 const fileOf = (key) => join(DIR, `${key.replace('/', '-')}.json`);
 
 async function atomicWrite(file, data) {
@@ -78,8 +79,9 @@ function feed(key) {
         try {
           const raw = JSON.parse(await readFile(fileOf(key), 'utf8'));
           if (Array.isArray(raw?.items)) f = { ...f, ...raw };
-          // saved before alerts kept their formatting: read the channel's recent
-          // messages again once (add() refreshes the ones already here)
+          // saved by an older reader (no formatting, block posts cut to their
+          // title): read the channel's recent messages again once (add()
+          // refreshes the ones already here)
           if (raw?.v !== STORE_V && !key.startsWith('webhook/')) f.cursor = null;
         } catch (e) {
           if (e.code !== 'ENOENT') console.warn(`alerts: can't read ${key}:`, e.message);
@@ -386,11 +388,53 @@ async function slackChannel(token, value) {
   return ch;
 }
 
+/**
+ * Slack Block Kit → { title, body }: a header block is the title, sections
+ * (and their fields) and context lines (a footer) the body, one paragraph per
+ * block as Slack shows them. rich_text blocks are skipped: Slack adds them to
+ * typed messages, whose text already says the same.
+ */
+export function slackBlocks(blocks) {
+  let title = '';
+  const paras = [];
+  for (const b of Array.isArray(blocks) ? blocks : []) {
+    if (!b || typeof b !== 'object') continue;
+    if (b.type === 'header') {
+      const t = slackText(b.text?.text);
+      if (!t) continue;
+      if (!title) title = t;
+      else paras.push(`*${t}*`);
+    } else if (b.type === 'section') {
+      const p = [slackMd(b.text?.text)];
+      for (const f of Array.isArray(b.fields) ? b.fields : []) p.push(slackMd(f?.text));
+      const t = p.filter(Boolean).join('\n');
+      if (t) paras.push(t);
+    } else if (b.type === 'context') {
+      const t = (Array.isArray(b.elements) ? b.elements : [])
+        .map((e) => (e?.type === 'image' ? '' : slackMd(e?.text)))
+        .filter(Boolean)
+        .join('  ');
+      if (t) paras.push(t);
+    }
+  }
+  return { title, body: paras.join('\n\n') };
+}
+
+/** a message's own text, unless blocks carry the message: then it is only the
+    notification fallback (Home Assistant sends the header there) */
+function textBesideBlocks(text, blk) {
+  if (blk.body) return '';
+  const t = slackMd(text);
+  const bare = (s) => stripMd(s).replace(/@(here|channel|everyone)\s*/g, '').trim();
+  return blk.title && bare(t) === bare(blk.title) ? '' : t;
+}
+
 export function slackAlert(m) {
   if (!m?.ts || (m.subtype && SKIP_SUBTYPES.has(m.subtype))) return null;
   const att = Array.isArray(m.attachments) ? m.attachments : [];
-  const parts = [slackMd(m.text)];
-  let title = '';
+  const blk = slackBlocks(m.blocks);
+  const parts = [blk.body, textBesideBlocks(m.text, blk)];
+  let title = blk.title;
   let color;
   for (const a of att) {
     if (!title && a.title) title = slackText(a.title);
@@ -402,12 +446,6 @@ export function slackAlert(m) {
         parts.push(f.title ? `*${slackText(f.title)}*: ${slackMd(f.value)}` : slackMd(f.value));
     parts.push(t, body);
   }
-  // blocks only when there is no text at all (Slack's text is then usually the fallback)
-  if (!parts.some(Boolean) && Array.isArray(m.blocks))
-    for (const b of m.blocks) {
-      if (b?.text?.text) parts.push(slackMd(b.text.text));
-      for (const f of Array.isArray(b?.fields) ? b.fields : []) if (f?.text) parts.push(slackMd(f.text));
-    }
   const text = [...new Set(parts.filter(Boolean))].join('\n');
   return makeAlert({
     id: m.ts,
@@ -625,10 +663,13 @@ export function hookAlert(body) {
     return makeAlert({ id, at: Date.now(), text: body, level: null });
   if (!body || typeof body !== 'object') return null;
   const parts = [];
+  const blk = slackBlocks(body.blocks);
   let title = body.title ?? body.subject ?? body.event ?? '';
+  if (!title) title = blk.title;
   let color = body.color;
   const fmt = body.content !== undefined || body.embeds ? discordMd : slackMd;
-  parts.push(fmt(body.text ?? body.content ?? body.message ?? body.body ?? body.description ?? ''));
+  const own = body.text ?? body.content ?? body.message ?? body.body ?? body.description ?? '';
+  parts.push(blk.body, fmt === slackMd ? textBesideBlocks(own, blk) : fmt(own));
   for (const a of Array.isArray(body.attachments) ? body.attachments : []) {
     if (!title && a?.title) title = slackText(a.title);
     color ??= a?.color;
@@ -639,8 +680,6 @@ export function hookAlert(body) {
     color ??= e?.color;
     parts.push(discordMd(e?.description));
   }
-  if (!parts.some(Boolean) && Array.isArray(body.blocks))
-    for (const b of body.blocks) if (b?.text?.text) parts.push(slackMd(b.text.text));
   return makeAlert({
     id,
     at: Date.now(),
