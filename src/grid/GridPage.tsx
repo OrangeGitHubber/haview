@@ -758,10 +758,11 @@ export default function GridPage({
     return (
       <div class={styles.pageWrap}>
         {editing && (
-          // with Fit height the bar floats over the header, so the tiles keep
-          // the exact place and size they have outside edit mode (in the flow
-          // it pushed them down, and the page grew a scrollbar and narrowed)
-          <div class={fitTiles ? styles.toolbarFloat : undefined}>
+          // the bar floats over the header, so the tiles keep the exact place
+          // and size they have outside edit mode (in the flow it pushed them
+          // down, and the page grew a scrollbar and narrowed); a phone keeps
+          // it in the flow, as floating it would cover the top tiles
+          <div class={narrow ? undefined : styles.toolbarFloat}>
             <div class={styles.toolbar}>
             <button class={styles.addBtn} onClick={() => setAdding(true)}>
               ＋ Add
@@ -1073,6 +1074,8 @@ export default function GridPage({
   return (
     <div class={styles.pageWrap}>
       {editing && (
+        // floats over the header like on a Tiles page (not on a phone)
+        <div class={narrow ? undefined : styles.toolbarFloat}>
         <div class={styles.toolbar}>
           <button class={styles.addBtn} onClick={() => setAdding(true)}>
             ＋ Add
@@ -1104,6 +1107,7 @@ export default function GridPage({
           >
             Done
           </button>
+        </div>
         </div>
       )}
 
