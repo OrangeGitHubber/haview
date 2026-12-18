@@ -4,49 +4,12 @@ import { displayName } from '../lib/names';
 import { MdiIcon } from '../components/MdiIcon';
 import { entityIcon, stateTone } from './EntityCard';
 import { alertActive, alertReason, type AlertItem } from './alertRules';
-import { DevicePopup } from './DevicePopup';
-import { PlexPopup } from '../components/PlexPopup';
-import { TvPopup } from '../components/TvPopup';
-import type { HassEntity } from '../lib/types';
+import { PopupFor, plexOn } from './PopupFor';
 import styles from './alertPill.module.css';
 
 /** the colour an alert takes: its state colour, red when it has none */
 function toneOf(t: ReturnType<typeof stateTone>): string {
   return t && t !== 'off' ? t : 'alert';
-}
-
-/**
- * One triggered "show while…" rule: a soft tinted pill with a round icon,
- * the device's name and why it shows ("Open", "63 °F · over 60 °F"). Used by
- * the page header and the alert ribbon alike. Red alerts breathe a little
- * so they're noticed; tap opens the device's card.
- */
-/**
- * A TV showing the Plex app: a "now playing" sensor reading "Plex - …", or a
- * media_player (Shield, Fire TV) whose app is Plex. Tapping its pill opens
- * the Plex popup for the stream on that TV, with its remote buttons.
- */
-function plexOn(e: HassEntity): boolean {
-  if (/^plex\b/i.test(e.state)) return true;
-  if (!e.entity_id.startsWith('media_player.') || !['playing', 'paused'].includes(e.state))
-    return false;
-  const a = e.attributes;
-  return [a.app_name, a.app_id, a.source].some((v) => typeof v === 'string' && /plex/i.test(v));
-}
-
-/**
- * A TV's "now playing" sensor ("Tennis Channel", "Spotify - Song (paused)")
- * or a Fire TV / Android TV player: its pill opens the TV popup with the
- * screen and remote (TvPopup falls back to the device card when HA has no
- * remote for it).
- */
-function tvNowPlaying(e: HassEntity): boolean {
-  if (e.entity_id.startsWith('sensor.')) return /now_playing$/.test(e.entity_id);
-  return (
-    e.entity_id.startsWith('media_player.') &&
-    ['playing', 'paused'].includes(e.state) &&
-    typeof e.attributes.adb_response !== 'undefined'
-  );
 }
 
 /**
@@ -69,6 +32,12 @@ export function samePlexStream(tvText: string, plexTitles: string[]): boolean {
   );
 }
 
+/**
+ * One triggered "show while…" rule: a soft tinted pill with a round icon,
+ * the device's name and why it shows ("Open", "63 °F · over 60 °F"). Used by
+ * the page header and the alert ribbon alike. Red alerts breathe a little
+ * so they're noticed; tap opens the device's popup (PopupFor).
+ */
 export function AlertPill({
   item,
   fill,
@@ -110,21 +79,7 @@ export function AlertPill({
           <span class={styles.why}>{why}</span>
         </span>
       </button>
-      {open &&
-        (plexOn(entity) ? (
-          <PlexPopup
-            user=""
-            player=""
-            title={String(entity.attributes.media_title ?? entity.state)}
-            entityId={item.entityId}
-            device
-            onClose={() => setOpen(false)}
-          />
-        ) : tvNowPlaying(entity) ? (
-          <TvPopup entityId={item.entityId} onClose={() => setOpen(false)} />
-        ) : (
-          <DevicePopup entityId={item.entityId} onClose={() => setOpen(false)} />
-        ))}
+      {open && <PopupFor entityId={item.entityId} onClose={() => setOpen(false)} />}
     </>
   );
 }

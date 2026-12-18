@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'preact/hooks';
 import { haFetch } from './rest';
 
 export interface EntityPlace {
@@ -33,4 +34,24 @@ export async function placesOf(ids: string[]): Promise<Record<string, EntityPlac
   const out: Record<string, EntityPlace> = {};
   for (const id of ids) out[id] = cache.get(id) ?? { area: null, floor: null };
   return out;
+}
+
+/** An entity's room and floor for a popup header, once it has loaded. */
+export function usePlace(entityId: string): EntityPlace | null {
+  const [place, setPlace] = useState<EntityPlace | null>(null);
+  useEffect(() => {
+    let alive = true;
+    placesOf([entityId])
+      .then((p) => alive && setPlace(p[entityId] ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [entityId]);
+  return place;
+}
+
+/** "Kitchen · Ground", said once when the room is named after its floor. */
+export function whereText(place: EntityPlace | null): string {
+  return [...new Set([place?.area, place?.floor].filter(Boolean))].join(' · ');
 }

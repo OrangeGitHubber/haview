@@ -1,47 +1,16 @@
 import { useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
-import { Modal } from '../components/Modal';
-import { useEntity } from '../lib/ha/entities';
 import { callSvc } from '../lib/ha/service';
 import { lightCaps } from './lightCaps';
-import { displayName } from '../lib/names';
 import { modeLabel } from './thermostatModel';
 import styles from './elements.module.css';
 
 /**
- * Rich controls for entities whose card can't fit them: light brightness /
- * color temp / color, climate target + mode, media volume + transport.
- * Sliders commit on change (not input) to avoid flooding HA with calls.
+ * The extra controls a device popup shows (DevicePopup, DeviceDetails,
+ * ThermostatPopup): light brightness / colour temperature / colour, climate
+ * set points + mode, media volume + transport. Sliders commit on change (not
+ * input) so HA isn't flooded with calls.
  */
-export function EntityDetailsModal({
-  entityId,
-  onClose,
-}: {
-  entityId: string;
-  onClose: () => void;
-}) {
-  const entity = useEntity(entityId).value;
-  const domain = entityId.split('.')[0];
-
-  return (
-    <Modal onClose={onClose} maxWidth={420}>
-      <header class={styles.detailHeader}>
-        <span>
-          {displayName(entity, entityId)}
-        </span>
-        <button class={styles.closeBtn} onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-      </header>
-      <div class={styles.detailBody}>
-        {!entity && <p class={styles.detailDim}>Entity unavailable.</p>}
-        {entity && domain === 'light' && <LightControls entity={entity} />}
-        {entity && domain === 'climate' && <ClimateControls entity={entity} />}
-        {entity && domain === 'media_player' && <MediaControls entity={entity} />}
-      </div>
-    </Modal>
-  );
-}
 
 /** 10 hue/saturation presets for color lights. */
 const SWATCHES: [number, number][] = [

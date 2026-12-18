@@ -9,7 +9,7 @@ import { MdiIcon } from '../components/MdiIcon';
 import { HistoryStrip } from '../components/HistoryStrip';
 import { stripFacts, stripKindOf, useStripHistory } from '../lib/ha/stripHistory';
 import { entityIcon, stateText, stateTone } from './EntityCard';
-import { LightControls, MediaControls } from './EntityDetailsModal';
+import { LightControls, MediaControls } from './DeviceControls';
 import { ThermostatControls } from './ThermostatPopup';
 import { hasExtraControls } from './lightCaps';
 import { reading, relativeTime } from './roomFace';

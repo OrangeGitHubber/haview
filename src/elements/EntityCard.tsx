@@ -3,7 +3,6 @@ import type { HassEntity } from '../lib/types';
 import { useEntity } from '../lib/ha/entities';
 import { callSvc } from '../lib/ha/service';
 import { hasExtraControls } from './lightCaps';
-import { EntityDetailsModal } from './EntityDetailsModal';
 import { GraphPopup } from './GraphPopup';
 import { Sparkline } from './Sparkline';
 import { NameDialog } from './NameDialog';
@@ -18,7 +17,7 @@ import { isLightSwitch } from '../lib/lightish';
 import { useArtwork } from './MediaCard';
 import { settings } from '../lib/settings';
 import { HistoryStrip } from '../components/HistoryStrip';
-import { DevicePopup } from './DevicePopup';
+import { PopupFor } from './PopupFor';
 import { currentOf, deg, modeLabel, targetText } from './thermostatModel';
 import { historySpan, kindColor, momentText, namedIcon, reading, roomName } from './roomFace';
 import styles from './elements.module.css';
@@ -275,7 +274,6 @@ export default function EntityCard({ element, editing }: ElementProps) {
   const rawId = element.options?.entityId;
   const entityId = typeof rawId === 'string' ? rawId : '';
   const entity = useEntity(entityId).value;
-  const [details, setDetails] = useState(false);
   const [naming, setNaming] = useState(false);
   const [graph, setGraph] = useState(false);
   const [devicePop, setDevicePop] = useState(false);
@@ -407,11 +405,10 @@ export default function EntityCard({ element, editing }: ElementProps) {
       };
     } else if (span !== null) {
       onTap = () => setGraph(true);
-    } else if (domain === 'climate') {
-      // the thermostat popup, as from the Thermostats widget and the header
-      onTap = () => setDevicePop(true);
     } else if (hasDetails) {
-      onTap = () => setDetails(true);
+      // the device popup the header pills open (a thermostat gets the
+      // thermostat popup, as from the Thermostats widget)
+      onTap = () => setDevicePop(true);
     }
   }
 
@@ -495,8 +492,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
 
   const popups = (
     <>
-      {details && <EntityDetailsModal entityId={entityId} onClose={() => setDetails(false)} />}
-      {devicePop && <DevicePopup entityId={entityId} onClose={() => setDevicePop(false)} />}
+      {devicePop && <PopupFor entityId={entityId} onClose={() => setDevicePop(false)} />}
       {graph && <GraphPopup entityId={entityId} onClose={() => setGraph(false)} />}
       {naming && <NameDialog entityId={entityId} onClose={() => setNaming(false)} />}
     </>
@@ -576,7 +572,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
                 class={styles.rowBtn}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setDetails(true);
+                  setDevicePop(true);
                 }}
                 aria-label={`More controls: ${name}`}
               >
@@ -683,7 +679,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
                 class={face.btn}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setDetails(true);
+                  setDevicePop(true);
                 }}
                 aria-label={`More controls: ${name}`}
               >
@@ -794,7 +790,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
               class={styles.chevron}
               onClick={(e) => {
                 e.stopPropagation();
-                setDetails(true);
+                setDevicePop(true);
               }}
               aria-label={`More controls: ${name}`}
             >

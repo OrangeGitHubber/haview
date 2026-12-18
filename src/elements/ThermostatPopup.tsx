@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { useEntity } from '../lib/ha/entities';
 import { devices, entityEntries, ensureRegistries } from '../lib/ha/registries';
-import { placesOf, type EntityPlace } from '../lib/ha/areaOf';
+import { usePlace, whereText } from '../lib/ha/areaOf';
 import { displayName } from '../lib/names';
 import { MdiIcon } from '../components/MdiIcon';
 import { Modal } from '../components/Modal';
-import { ClimateControls } from './EntityDetailsModal';
+import { ClimateControls } from './DeviceControls';
 import {
   ACTION_ICON,
   ACTION_LABEL,
@@ -220,20 +220,8 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
   const entity = useEntity(entityId).value;
   const parts = useThermostatParts(entityId);
   const comfort = parts.comfortSelect ? useEntity(parts.comfortSelect).value : undefined;
-  const [place, setPlace] = useState<EntityPlace | null>(null);
-  useEffect(() => {
-    let alive = true;
-    placesOf([entityId])
-      .then((p) => alive && setPlace(p[entityId] ?? null))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [entityId]);
-
+  const where = whereText(usePlace(entityId));
   const name = displayName(entity, entityId);
-  // "Basement · Basement" when the room is named after its floor: say it once
-  const where = [...new Set([place?.area, place?.floor].filter(Boolean))].join(' · ');
   const action = actionOf(entity);
   const tone = actionTone(action);
   const target = entity ? targetText(entity) : null;

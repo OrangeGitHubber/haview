@@ -124,16 +124,11 @@ video {
 @media (min-width: 768px) {
   .shell {
     flex-direction: row;
-    /* on mobile, min-height:100dvh (above) makes the page fill the screen
-       above the bottom nav bar — on wide screens it also forced the
-       sidebar (which stretches to match .shell's own height, flexbox
-       default) to always be full-viewport tall, regardless of how much
-       shorter the actual page content was. Sizing to content instead
-       makes the sidebar match "as far down as the lowest widget goes",
-       floored by its own natural height (still enough to fit every page
-       button plus refresh/settings, since a stretched flex item never
-       shrinks below its own min-content size). */
-    min-height: 0;
+    /* .shell keeps min-height:100dvh (above), and the sidebar stretches to
+       .shell's height (flexbox default): it always runs to the bottom of
+       the screen, and on a page whose cards go further down (Fit height
+       off) it runs on to the bottom of the cards. It used to size to the
+       content alone (July), which stopped it halfway down short pages. */
   }
 
   .nav {

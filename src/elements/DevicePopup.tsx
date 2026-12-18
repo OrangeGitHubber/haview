@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Modal } from '../components/Modal';
 import { useEntity } from '../lib/ha/entities';
-import { placesOf, type EntityPlace } from '../lib/ha/areaOf';
+import { usePlace, whereText } from '../lib/ha/areaOf';
 import { displayName } from '../lib/names';
 import { fmtTime } from '../lib/datetime';
 import { MdiIcon } from '../components/MdiIcon';
@@ -9,7 +9,7 @@ import { HistoryStrip } from '../components/HistoryStrip';
 import { stripFacts, stripKindOf, useStripHistory } from '../lib/ha/stripHistory';
 import { entityIcon, stateText, stateTone } from './EntityCard';
 import { reading, relativeTime } from './roomFace';
-import { LightControls, MediaControls } from './EntityDetailsModal';
+import { LightControls, MediaControls } from './DeviceControls';
 import { hasExtraControls } from './lightCaps';
 import { settings } from '../lib/settings';
 import { DeviceDetails, mainAction } from './DeviceDetails';
@@ -43,26 +43,16 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
 
 function DeviceCardPopup({ entityId, onClose }: { entityId: string; onClose: () => void }) {
   const entity = useEntity(entityId).value;
-  const [place, setPlace] = useState<EntityPlace | null>(null);
+  const place = usePlace(entityId);
   // re-render each 30 s so "Open for 4 min" stays true
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 30_000);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => {
-    let alive = true;
-    placesOf([entityId])
-      .then((p) => alive && setPlace(p[entityId] ?? null))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [entityId]);
 
   const domain = entityId.split('.')[0];
-  // "Basement · Basement" when the room is named after its floor: say it once
-  const where = [...new Set([place?.area, place?.floor].filter(Boolean))].join(' · ');
+  const where = whereText(place);
   const strip = settings.value.historyStrip !== 'off' && !!entity && stripKindOf(entity) !== null;
   const changes = useStripHistory(strip ? entityId : null);
   // a lock or cover asks "tap again" before it unlocks/opens
