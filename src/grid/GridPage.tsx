@@ -730,8 +730,9 @@ export default function GridPage({
       if (want === undefined || !p?.alone || tdrag?.id === el.id || thin[p.row]) return;
       const max = p.rows * stretched + (p.rows - 1) * TILE_GAP;
       // needs its full size anyway: stays a normal tile, so with Fit height it
-      // also shares what other fitted tiles free up
-      if (want.px >= max) return;
+      // also shares what other fitted tiles free up. On a phone, where the
+      // page scrolls, it may also grow (a calendar's day list)
+      if (want.px >= max && !narrow) return;
       const h = Math.max(want.thin ? thinPx : cell, want.px);
       rowList[p.row] = `${Math.round(h - (p.rows - 1) * TILE_GAP)}px`;
       for (let r = 1; r < p.rows; r++) rowList[p.row + r] = '0px';

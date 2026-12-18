@@ -195,6 +195,49 @@ function agendaDateLabel(ev: CalendarEvent): string {
   return `${label} · ${fmtTime(ev.start)} – ${fmtTime(ev.end)}`;
 }
 
+/**
+ * A phone's day board (days stacked, one open at a time): tell the page how
+ * tall the tile must be to show every day's header and all of the open
+ * day's entries. Headers are measured, not the days, which a short list
+ * stretches. Returns the clean-up.
+ */
+function fitDayList(sec: HTMLElement, fit: (px: number | null) => void): () => void {
+  const tileEl = (sec.closest('[data-tile-id]') as HTMLElement | null) ?? sec;
+  const ro = new ResizeObserver(() => measure());
+  const measure = () => {
+    const grid = sec.querySelector(`.${styles.weekGridV}`) as HTMLElement | null;
+    const stack = grid?.parentElement;
+    if (!grid || !stack) return;
+    const f = fitOf(sec);
+    const days = Array.from(grid.children) as HTMLElement[];
+    let need = (parseFloat(getComputedStyle(grid).rowGap) || 0) * Math.max(0, days.length - 1);
+    for (const d of days) {
+      const head = d.firstElementChild as HTMLElement | null;
+      need += (head?.offsetHeight ?? 0) + (d.offsetHeight - d.clientHeight);
+      if (head) ro.observe(head);
+      const list = d.querySelector(`.${styles.dayEvents}`) as HTMLElement | null;
+      if (!list) continue;
+      const items = (Array.from(list.children) as HTMLElement[]).filter((n) => n.tagName !== 'BUTTON');
+      const cs = getComputedStyle(list);
+      const gap = parseFloat(cs.rowGap) || 0;
+      const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      for (const n of items) ro.observe(n);
+      // entries at the tile's normal text size (the text fit may have shrunk them)
+      need += (items.reduce((t, n) => t + n.offsetHeight, 0) + gap * Math.max(0, items.length - 1)) / f + pad;
+    }
+    fit(tileEl.offsetHeight - stack.clientHeight + need);
+  };
+  ro.observe(tileEl);
+  // a day opened or closed, entries loaded: measure again
+  const mo = new MutationObserver(measure);
+  mo.observe(sec, { childList: true, subtree: true });
+  measure();
+  return () => {
+    ro.disconnect();
+    mo.disconnect();
+  };
+}
+
 function agoLabel(lastFetched: number): string {
   const m = Math.floor((Date.now() - lastFetched) / 60_000);
   return m <= 0 ? 'just now' : `${m} min ago`;
@@ -209,7 +252,10 @@ export function WeekCalendar({ element }: ElementProps) {
   // board, so it lists what's next; a 4x2 shows 3 days; full width the week.
   // Text is a fraction of the tile unit instead of a size step.
   const tile = useTile();
-  const mode = tile === 'l' || (tile === 'xl' && narrow) ? 'agenda' : opt.mode;
+  // a phone keeps a Day board as its collapsed day list (tap a day to open
+  // it), with the tile as tall as the list: the page scrolls there anyway
+  const phoneBoard = narrow && opt.mode === 'week';
+  const mode = !phoneBoard && (tile === 'l' || (tile === 'xl' && narrow)) ? 'agenda' : opt.mode;
   // the 3-day cap is for a real 4x2. A custom size wider than that (e.g. a
   // full-width tile made shorter by hand, which also draws the 4x2 layout)
   // gets about 3 days per 4 columns, so its configured days still show.
@@ -230,11 +276,14 @@ export function WeekCalendar({ element }: ElementProps) {
   // Fit to entries: tell the page how tall this tile needs to be
   const fit = useTileFit();
   const fitOn = !!fit && opt.fitEntries && !(mode === 'week' && (opt.vertical || narrow));
+  // a phone's day board: the tile is as tall as its day list (Tiles page)
+  const stackFit = !!fit && phoneBoard && !!tile;
   const secRef = useRef<HTMLElement>(null);
   const ready = !loading || events.length > 0;
   useLayoutEffect(() => {
     if (!fit) return;
     const sec = secRef.current;
+    if (stackFit && sec) return fitDayList(sec, fit);
     if (!fitOn || !sec) {
       fit(null);
       return;
@@ -270,7 +319,7 @@ export function WeekCalendar({ element }: ElementProps) {
       for (const n of Array.from(l.children)) ro.observe(n);
     }
     return () => ro.disconnect();
-  }, [fit, fitOn, ready, events, days, mode]);
+  }, [fit, fitOn, stackFit, ready, events, days, mode]);
   // back to the normal height when this calendar goes away
   useLayoutEffect(() => () => fit?.(null), [fit]);
 
