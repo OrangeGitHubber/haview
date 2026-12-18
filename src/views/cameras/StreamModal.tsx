@@ -8,11 +8,14 @@ import { Spinner } from '../../components/Spinner';
 import { useSnapshot } from './useSnapshot';
 import styles from './cameras.module.css';
 
-const START_TIMEOUT_MS = 22_000;
-/** WebRTC connected but no picture within this → try HLS instead */
-const FIRST_FRAME_MS = 6_000;
-/** no new video frame for this long → show the refreshing snapshot again */
-const STALL_MS = 4_000;
+const START_TIMEOUT_MS = 30_000;
+/** WebRTC connected but no picture within this → try HLS instead. Generous:
+    a screen without hardware H.264 decoding (Raspberry Pi 5) can take a
+    while over a 4K camera, and HLS is slower still once it gets going */
+const FIRST_FRAME_MS = 15_000;
+/** no new video frame for this long → show the refreshing snapshot again
+    (a slow decoder's hiccups shouldn't swap the live video for stills) */
+const STALL_MS = 8_000;
 /** snapshot refresh while there is no moving picture */
 const SNAP_FAST_MS = 2_000;
 
