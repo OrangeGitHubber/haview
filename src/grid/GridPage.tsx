@@ -168,6 +168,13 @@ export default function GridPage({
   const pendingConvert = useRef<Record<string, TileSize> | null>(null);
   // resize drag on a Fit height page: the tile's height when the drag began
   const dragStartH = useRef(0);
+  // Tiles page: recent column-count changes, to stop a layout that flips
+  const flips = useRef<{ key: string; cols: number; times: number[]; held: number }>({
+    key: '',
+    cols: 0,
+    times: [],
+    held: 0,
+  });
   // Tiles page: heights tiles asked for (TileFitContext), by element id
   const [fitPx, setFitPx] = useState<Record<string, { px: number; thin: boolean }>>({});
   const fitSetters = useRef(new Map<string, TileFit>());
@@ -195,7 +202,11 @@ export default function GridPage({
     if (!el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
-      setWidth(r.width);
+      // as wide as it would be without the page's scrollbar: a scrollbar that
+      // comes and goes must not change the layout (it re-packed the tiles,
+      // which made the page fit, which took the scrollbar away, and so on)
+      const sb = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+      setWidth(r.width + sb);
       // space from the grid's top to the bottom of the viewport (for fit
       // mode), less what the page keeps below the grid (padding, room for
       // the dock): measured, as it is in rem and grows with the text scale
@@ -596,14 +607,34 @@ export default function GridPage({
       fine
         ? (sz, c, cl, i) => {
             const n = fineRowsOf(sz, c, cl, cl);
-            // a tile shrunk to its content (calendar Fit to entries) counts as that
-            const want = fitPx[shown[i]?.id];
-            return want === undefined
-              ? n
-              : Math.min(n, Math.ceil((Math.max(want.thin ? thinRowPx(cl) : cl, want.px) + TILE_GAP) / pctPx));
+            // a tile that sizes itself to its content (calendar Fit to entries)
+            // counts as its smallest, never as what it asks for: that depends
+            // on its width, i.e. on this choice, and fed back into it
+            if (fitPx[shown[i]?.id] === undefined) return n;
+            return Math.min(n, Math.ceil(((sz === 'line' ? thinRowPx(cl) : cl) + TILE_GAP) / pctPx));
           }
         : undefined,
     );
+    // guard: a column count that keeps flipping (4 changes within 3 s) is held
+    // at the last one until the screen or the tiles change
+    const flipKey = `${Math.round(width)}x${Math.round(availH)}|${shown.map((el) => tileOf(el)).join(',')}`;
+    const fl = flips.current;
+    if (fl.key !== flipKey) {
+      flips.current = { key: flipKey, cols: geo.cols, times: [], held: 0 };
+    } else if (fl.held) {
+      if (geo.cols !== fl.held) {
+        const c = fl.held;
+        const cl = (width - TILE_GAP * (c - 1)) / c;
+        geo.cols = c;
+        geo.cell = cl;
+        geo.type = Math.min(cl, unit * 1.15);
+      }
+    } else if (geo.cols !== fl.cols) {
+      const now = performance.now();
+      fl.times = [...fl.times.filter((t) => now - t < 3000), now];
+      fl.cols = geo.cols;
+      if (fl.times.length >= 4) fl.held = geo.cols;
+    }
     const { cols, cell, type } = geo;
     colsRef.current = cols;
     const pitch = cell + TILE_GAP;
@@ -642,22 +673,25 @@ export default function GridPage({
       const alone = packedLayout(shownSizes, cols, (sz) => fineRowsOf(sz, cols, cell, cell)).place.map(
         (p) => !!p?.alone,
       );
-      const rowsAt = (rowPx: number) =>
+      // `cap`: the most a tile that sizes itself to its content may take
+      const rowsAt = (rowPx: number, cap = Infinity) =>
         shown.map((el, i) => {
           let n = fineRowsOf(shownSizes[i], cols, cell, rowPx);
           const want = fitPx[el.id];
           if (want !== undefined && alone[i] && tdrag?.id !== el.id) {
             // as without shares: at least a cell (a thin strip's floor: a thin row)
-            const px = Math.max(want.thin ? thinRowPx(cell) : cell, want.px);
+            const floor = want.thin ? thinRowPx(cell) : cell;
+            const px = Math.max(floor, Math.min(want.px, cap));
             n = Math.min(n, Math.max(1, Math.ceil((px + TILE_GAP) / pctPx)));
           }
           return n;
         });
-      const total = (rowPx: number) => {
-        const rs = rowsAt(rowPx);
+      const total = (rowPx: number, cap = Infinity) => {
+        const rs = rowsAt(rowPx, cap);
         return packedLayout(shownSizes, cols, (_sz, i) => rs[i]).thin.length;
       };
       let lo = cell;
+      let cap = Infinity;
       if (total(cell) <= 100) {
         let hi = availH;
         for (let k = 0; k < 10; k++) {
@@ -665,8 +699,20 @@ export default function GridPage({
           if (total(mid) <= 100) lo = mid;
           else hi = mid;
         }
+      } else {
+        // too tall even with normal rows: a tile that sizes itself to its
+        // content gives way first (the calendar shrinks its text, then shows
+        // "+N more"), as it does without shares; only then does the page scroll
+        let a = 0;
+        let b = availH;
+        for (let k = 0; k < 10; k++) {
+          const mid = (a + b) / 2;
+          if (total(cell, mid) <= 100) a = mid;
+          else b = mid;
+        }
+        cap = a;
       }
-      fineRows.push(...rowsAt(lo));
+      fineRows.push(...rowsAt(lo, cap));
     } else
     shown.forEach((el, i) => {
       const want = fitPx[el.id];
