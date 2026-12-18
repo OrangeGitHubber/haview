@@ -608,7 +608,11 @@ export default function GridPage({
     return (
       <div class={styles.pageWrap}>
         {editing && (
-          <div class={styles.toolbar}>
+          // with Fit height the bar floats over the header, so the tiles keep
+          // the exact place and size they have outside edit mode (in the flow
+          // it pushed them down, and the page grew a scrollbar and narrowed)
+          <div class={fitTiles ? styles.toolbarFloat : undefined}>
+            <div class={styles.toolbar}>
             <button class={styles.addBtn} onClick={() => setAdding(true)}>
               ＋ Add
             </button>
@@ -640,11 +644,10 @@ export default function GridPage({
               Done
             </button>
           </div>
-        )}
-        {editing && (
           <p class={styles.tileHint}>
             Drag a tile to move it. To resize, drag its corner or tap the size button (bottom left). Tap ⚙ for its settings.
           </p>
+          </div>
         )}
 
         <div
