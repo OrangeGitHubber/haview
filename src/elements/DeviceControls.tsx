@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { callSvc } from '../lib/ha/service';
 import { lightCaps } from './lightCaps';
@@ -208,11 +208,6 @@ export function ClimateControls({
     const t = setTimeout(() => setResumed(false), 4000);
     return () => clearTimeout(t);
   }, [resumed]);
-  const resume = async () => {
-    if (clearHold) await callSvc('button', 'press', undefined, { entity_id: clearHold });
-    else await callSvc('climate', 'set_preset_mode', { preset_mode: 'none' }, { entity_id: id });
-    setResumed(true);
-  };
 
   // ecobee comfort setting (Home / Sleep / Away). The ecobee doesn't announce
   // it over HomeKit; HA reads it once a minute. So a tap lights the button
@@ -221,6 +216,14 @@ export function ClimateControls({
   // Picking one is a hold; when the ecobee is on a hand-set hold or a custom
   // comfort setting, the select reads "unknown" and no button is lit.
   const comfortState = comfort?.state ?? '';
+  const comfortName = (m: string) => cap(m.replace(/_/g, ' '));
+  const rereadComfort = () => {
+    if (!comfort) return;
+    const sel = comfort.entity_id;
+    const reread = () => callSvc('homeassistant', 'update_entity', undefined, { entity_id: sel });
+    void reread();
+    setTimeout(reread, 12_000);
+  };
   const [pendingComfort, setPendingComfort] = useState<string | null>(null);
   useEffect(() => {
     if (pendingComfort && comfortState === pendingComfort) setPendingComfort(null);
@@ -230,24 +233,59 @@ export function ClimateControls({
     const t = setTimeout(() => setPendingComfort(null), 90_000);
     return () => clearTimeout(t);
   }, [pendingComfort]);
+
+  // After Resume schedule the comfort setting shown is the schedule's, but
+  // HomeKit reports "Sleep" the same for a hold and for the schedule. So the
+  // note says what the schedule runs for a minute: "checking" until the
+  // fresh read is in (the setting changes, or 12 s pass), then "it runs
+  // Sleep now".
+  const [resumeStage, setResumeStage] = useState<'checking' | 'known' | null>(null);
+  const resumeFrom = useRef<string | null>(null);
+  useEffect(() => {
+    if (resumeStage === 'checking' && comfortState !== resumeFrom.current) setResumeStage('known');
+  }, [comfortState, resumeStage]);
+  useEffect(() => {
+    if (!resumeStage) return;
+    const t = setTimeout(
+      () => setResumeStage(resumeStage === 'checking' ? 'known' : null),
+      resumeStage === 'checking' ? 12_000 : 48_000,
+    );
+    return () => clearTimeout(t);
+  }, [resumeStage]);
+
+  const resume = async () => {
+    if (clearHold) await callSvc('button', 'press', undefined, { entity_id: clearHold });
+    else await callSvc('climate', 'set_preset_mode', { preset_mode: 'none' }, { entity_id: id });
+    setResumed(true);
+    if (comfort) {
+      setPendingComfort(null);
+      resumeFrom.current = comfortState;
+      setResumeStage('checking');
+      rereadComfort();
+    }
+  };
   const pickComfort = async (m: string) => {
     if (!comfort) return;
-    const sel = comfort.entity_id;
+    setResumeStage(null);
     setPendingComfort(m);
-    await callSvc('select', 'select_option', { option: m }, { entity_id: sel });
-    const reread = () => callSvc('homeassistant', 'update_entity', undefined, { entity_id: sel });
-    void reread();
-    setTimeout(reread, 12_000);
+    await callSvc('select', 'select_option', { option: m }, { entity_id: comfort.entity_id });
+    rereadComfort();
   };
   const comfortNote = pendingComfort
-    ? `Setting ${cap(pendingComfort.replace(/_/g, ' '))}…`
+    ? `Setting ${comfortName(pendingComfort)}…`
     : comfortState === 'unavailable'
       ? 'Not reachable right now'
-      : !comfortOpts.includes(comfortState)
-        ? 'Now on a hold or a custom setting · picking one holds it'
-        : clearHold
-          ? 'Picking one holds it · Resume schedule ends a hold'
-          : 'Picking one holds it';
+      : resumeStage === 'checking'
+        ? 'Back on schedule · checking what it runs…'
+        : resumeStage === 'known'
+          ? comfortOpts.includes(comfortState)
+            ? `Back on schedule · it runs ${comfortName(comfortState)} now`
+            : 'Back on schedule · it runs a custom setting now'
+          : !comfortOpts.includes(comfortState)
+            ? 'Now on a hold or a custom setting · picking one holds it'
+            : clearHold
+              ? 'Picking one holds it · Resume schedule ends a hold'
+              : 'Picking one holds it';
 
   const setTarget = (t: number) =>
     callSvc('climate', 'set_temperature', { temperature: round(t) }, { entity_id: id });
