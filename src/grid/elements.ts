@@ -218,6 +218,18 @@ export const elementDefs: Record<string, ElementDef> = {
     freeSize: true,
     fit: { min: 0.72, max: 1.25 },
   },
+  vacuums: {
+    type: 'vacuums',
+    title: 'Robot vacuums',
+    load: () => import('../elements/Vacuums'),
+    optionsLoader: () => import('../elements/VacuumsOptionsEditor'),
+    defaultSize: { w: 8, h: 6 },
+    minSize: { w: 3, h: 3 },
+    tiles: ['m', 'l', 'w', 'xl', 'full'],
+    defaultTile: 'xl',
+    freeSize: true,
+    fit: { min: 0.72, max: 1.25 },
+  },
   server: {
     type: 'server',
     title: 'Server card',

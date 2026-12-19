@@ -15,6 +15,7 @@ import { settings } from '../lib/settings';
 import { DeviceDetails, mainAction } from './DeviceDetails';
 import { useAutoClose } from '../lib/useAutoClose';
 import { CloseTimer, ThermostatPopup } from './ThermostatPopup';
+import { VacuumPopup } from './VacuumPopup';
 import styles from './elements.module.css';
 
 /** "2 h 5 min", "40 min", "3 days" */
@@ -39,6 +40,9 @@ export function DevicePopup({ entityId, onClose }: { entityId: string; onClose: 
   // widget opens), in this card style; the details style keeps its own
   if (entityId.startsWith('climate.') && settings.value.devicePopup !== 'details')
     return <ThermostatPopup entityId={entityId} onClose={onClose} />;
+  // the same for a robot vacuum: the popup the Robot vacuums widget opens
+  if (entityId.startsWith('vacuum.') && settings.value.devicePopup !== 'details')
+    return <VacuumPopup entityId={entityId} onClose={onClose} />;
   return <DeviceCardPopup entityId={entityId} onClose={onClose} />;
 }
 
@@ -64,8 +68,9 @@ function DeviceCardPopup({ entityId, onClose }: { entityId: string; onClose: () 
     return () => clearTimeout(t);
   }, [armed]);
   useEffect(() => setArmed(false), [entity?.state]);
-  // a thermostat in the details style closes by itself like ThermostatPopup
-  const secs = domain === 'climate' ? settings.value.header.weatherClose : 0;
+  // a thermostat or vacuum in the details style closes by itself like its own popup
+  const secs =
+    domain === 'climate' || domain === 'vacuum' ? settings.value.header.weatherClose : 0;
   const round = useAutoClose(secs, onClose);
 
   if (settings.value.devicePopup === 'details')

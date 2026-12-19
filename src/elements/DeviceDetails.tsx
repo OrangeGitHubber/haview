@@ -13,6 +13,7 @@ import { LightControls, MediaControls } from './DeviceControls';
 import { StripBar, ThermostatControls, totalsList } from './ThermostatPopup';
 import { ACTION_LABEL } from './thermostatModel';
 import { useActionHistory } from './useActionHistory';
+import { VacuumDetailControls } from './VacuumPopup';
 import { hasExtraControls } from './lightCaps';
 import { reading, relativeTime } from './roomFace';
 import styles from './deviceDetails.module.css';
@@ -209,6 +210,7 @@ export function DeviceDetails({
       {domain === 'light' && hasExtraControls(entity) && <LightControls entity={entity} />}
       {domain === 'climate' && <ThermostatControls entity={entity} />}
       {domain === 'media_player' && <MediaControls entity={entity} />}
+      {domain === 'vacuum' && <VacuumDetailControls entityId={entityId} />}
 
       {strip && hasStrip && (
         <div>

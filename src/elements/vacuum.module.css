@@ -1,0 +1,626 @@
+/* ---------- Robot vacuums widget + popup ---------- */
+
+.card {
+  gap: 8px;
+  min-height: 0;
+  justify-content: flex-start;
+}
+
+.note {
+  margin: auto 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+/* Vacuums.tsx picks the columns and the panel layout from the card's size */
+.grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-y: contain;
+}
+
+/* the state's colour drives the chip, the robot and the panel's wash */
+[data-doing] {
+  --act: var(--text-3);
+}
+[data-doing='cleaning'] {
+  --act: var(--accent);
+}
+[data-doing='returning'],
+[data-doing='charging'] {
+  --act: var(--green);
+}
+[data-doing='paused'] {
+  --act: var(--yellow);
+}
+[data-doing='error'],
+[data-doing='offline'] {
+  --act: var(--red);
+}
+
+.panel {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  overflow: hidden;
+  transition: border-color 0.3s ease;
+}
+
+/* one vacuum: the panel is the card, no inner frame */
+.card > .grid > .panel:only-child {
+  border-color: transparent;
+  background: none;
+  padding: 0;
+}
+
+.open {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+.open:disabled {
+  cursor: default;
+}
+
+.open:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* everything on the panel lets the tap through, except the buttons */
+.top,
+.main {
+  position: relative;
+  pointer-events: none;
+}
+
+/* several vacuums: a panel takes its colour the way a device card does
+   (Settings → Look → State colours). One: the card itself has data-tone. */
+:global(html[data-state-cards='soft']) .panel:is([data-doing='cleaning'], [data-doing='error']),
+:global(html[data-state-cards='strong']) .panel:is([data-doing='cleaning'], [data-doing='error']) {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--act) var(--tone-wash), transparent),
+      color-mix(in srgb, var(--act) calc(var(--tone-wash) * 0.45), transparent)
+    ),
+    var(--surface-2);
+  border-color: color-mix(in srgb, var(--act) var(--tone-edge), var(--border));
+}
+
+:global(html[data-state-cards='soft']) .panel {
+  --tone-wash: 16%;
+  --tone-edge: 40%;
+}
+
+:global(html[data-state-cards='strong']) .panel {
+  --tone-wash: 40%;
+  --tone-edge: 90%;
+}
+
+.card > .grid > .panel:only-child:is([data-doing='cleaning'], [data-doing='error']) {
+  background: none;
+  border-color: transparent;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  font-size: var(--fs-base);
+}
+
+.card > .grid > .panel:only-child .name {
+  font-size: calc(var(--fs-head) * var(--card-scale, 1));
+}
+
+.chip {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--act) 60%, transparent);
+  background: color-mix(in srgb, var(--act) 16%, transparent);
+  color: var(--act);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chip:is([data-doing='docked'], [data-doing='idle']) {
+  border-color: var(--border);
+  background: none;
+  color: var(--text-dim);
+}
+
+.chipIcon {
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+}
+
+.main {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ---------- the robot in its battery ring ---------- */
+
+.ring {
+  --ring: calc(var(--fs-2xl) * 1.75);
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--ring);
+  height: var(--ring);
+  margin-bottom: calc(var(--ring) * 0.12);
+}
+
+.card > .grid > .panel:only-child .ring {
+  --ring: calc(var(--fs-2xl) * 2.1);
+}
+
+.ringSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ringTrack,
+.ringFill {
+  fill: none;
+  stroke-width: 8;
+}
+
+.ringTrack {
+  stroke: color-mix(in srgb, var(--text-3) 26%, transparent);
+}
+
+.ringFill {
+  stroke: var(--green);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.6s ease;
+}
+
+.ringFill[data-level='mid'] {
+  stroke: var(--yellow);
+}
+
+.ringFill[data-level='low'] {
+  stroke: var(--red);
+}
+
+.ringIcon {
+  width: 46%;
+  height: 46%;
+  fill: var(--act);
+}
+
+.ring:is([data-doing='docked'], [data-doing='idle']) .ringIcon {
+  fill: var(--text-dim);
+}
+
+.ring[data-doing='offline'] .ringIcon {
+  fill: var(--text-3);
+}
+
+/* cleaning: the robot sweeps left and right */
+.ring[data-doing='cleaning'] .ringIcon {
+  animation: vacSweep 3.2s ease-in-out infinite;
+}
+
+@keyframes vacSweep {
+  0%,
+  100% {
+    transform: translateX(-9%) rotate(-14deg);
+  }
+  50% {
+    transform: translateX(9%) rotate(14deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring[data-doing='cleaning'] .ringIcon {
+    animation: none;
+  }
+}
+
+/* the percentage sits on the bottom of the ring */
+.pct {
+  position: absolute;
+  bottom: calc(var(--ring) * -0.1);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pct[data-level='low'] {
+  color: var(--red);
+}
+
+.pctBolt {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  margin-left: -0.2em;
+  fill: var(--green);
+}
+
+/* ---------- text beside it ---------- */
+
+.side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  /* a word wider than this shrinks the tile's text (useTextFit) */
+  overflow: hidden;
+}
+
+.line {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  line-height: 1.3;
+}
+
+.line[data-problem] {
+  color: var(--red);
+  font-weight: 650;
+}
+
+.needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.need {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--yellow) 18%, transparent);
+  color: color-mix(in srgb, var(--yellow) 70%, var(--text));
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+
+.needIcon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+}
+
+/* ---------- the last 7 days ---------- */
+
+.week {
+  flex: 0 0 auto;
+  align-self: stretch;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  max-height: calc(var(--fs-2xl) * 2.6);
+  margin-block: auto;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: calc(var(--fs-2xl) * 1.5);
+}
+
+.dayTrack {
+  flex: 1;
+  width: calc(var(--fs-xs) * 0.8);
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text-3) 18%, transparent);
+  overflow: hidden;
+}
+
+.dayBar {
+  width: 100%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.day[data-today] .dayBar {
+  background: var(--accent);
+}
+
+.dayName {
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.day[data-today] .dayName {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.weekBig {
+  height: 7.5rem;
+  max-height: none;
+  gap: 0.5rem;
+}
+
+.weekBig .day {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.weekBig .dayTrack {
+  width: 100%;
+  border-radius: 6px;
+}
+
+.weekBig .dayBar {
+  border-radius: 6px;
+}
+
+.weekBig .dayMin {
+  height: 1.1em;
+  font-size: 0.72rem;
+  line-height: 1.1;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.weekBig .dayName {
+  font-size: 0.75rem;
+}
+
+/* ---------- buttons ---------- */
+
+.buttons {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  /* gaps between the buttons still open the popup */
+  pointer-events: none;
+}
+
+.cmd {
+  pointer-events: auto;
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cmd:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.cmd:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.cmd[data-cmd='start'] {
+  border-color: transparent;
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.cmd:disabled {
+  cursor: default;
+}
+
+/* tapped, waiting for the vacuum to confirm */
+.cmd[data-busy] {
+  color: var(--accent);
+  animation: vacBusy 1.2s ease-in-out infinite;
+}
+
+@keyframes vacBusy {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cmd[data-busy] {
+    animation: none;
+  }
+}
+
+.cmdIcon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: currentColor;
+}
+
+.buttonsBig .cmd {
+  flex: 1 1 8rem;
+  min-height: 3rem;
+  border-radius: 14px;
+  font-size: 1rem;
+}
+
+/* ---------- small cards (Vacuums.tsx layoutFor) ---------- */
+
+/* a tall narrow panel: the week on a line of its own */
+.grid[data-week='below'] {
+  & .main {
+    flex-wrap: wrap;
+    align-content: space-evenly;
+  }
+  & .week {
+    flex: 1 0 100%;
+    height: calc(var(--fs-2xl) * 2.2);
+    margin-block: 0;
+  }
+  & .day {
+    flex: 1 1 0;
+  }
+  & .dayTrack {
+    width: 100%;
+  }
+}
+
+/* a row: the ring, the name over the words, the state, round icon buttons */
+.grid[data-panel='row'] {
+  & .panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      'ring name chip buttons'
+      'ring side side buttons';
+    align-content: center;
+    align-items: center;
+    gap: 1px 10px;
+    padding-block: 4px;
+  }
+  & .top,
+  & .main {
+    display: contents;
+  }
+  & .ring {
+    grid-area: ring;
+    --ring: calc(var(--fs-2xl) * 1.3);
+  }
+  & .name {
+    grid-area: name;
+    align-self: end;
+  }
+  & .chip {
+    grid-area: chip;
+    margin-left: 0;
+  }
+  & .side {
+    grid-area: side;
+    align-self: start;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  & .buttons {
+    grid-area: buttons;
+    flex-wrap: nowrap;
+  }
+  & .cmd {
+    flex: none;
+    width: 2.5rem;
+    padding: 0;
+  }
+  & .cmdText {
+    display: none;
+  }
+}
+
+.grid[data-tight] {
+  gap: 6px;
+  & .panel {
+    padding-block: 2px;
+  }
+  & .ring {
+    --ring: calc(var(--fs-2xl) * 1.12);
+  }
+}
+
+/* a narrow row: the ring's colour and the words say the state; one button */
+.grid[data-panel='row']:not([data-width='wide']) {
+  & .chip,
+  & .more,
+  & .cmd:not(:first-child) {
+    display: none;
+  }
+}
+
+/* narrow and low (three in a 2×2 tile): the name and one line; what it needs
+   comes before when it last cleaned. Slim (columns in a strip): no buttons.
+   Tap for the rest */
+.grid[data-tight]:not([data-width='wide']) .buttons,
+.grid[data-tight]:not([data-width='wide']) .side:has(.needs) .line:not([data-problem]),
+.grid[data-panel='row'][data-width='slim'] .buttons {
+  display: none;
+}
+
+/* ---------- popup (VacuumPopup: the device popup's frame) ---------- */
+
+.hero {
+  cursor: default;
+}
+
+.hero .ring {
+  --ring: 5rem;
+}
+
+.hero .pct {
+  font-size: 0.75rem;
+}
+
+/* room names keep their own capitals */
+.plain {
+  text-transform: none;
+}

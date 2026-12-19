@@ -46,6 +46,8 @@ export interface EntityEntry {
   platform?: string;
   /** the integration's own key for this kind of entity, e.g. 'clear_hold' */
   translation_key?: string | null;
+  /** per-domain settings, e.g. vacuum.area_mapping (which HA area is which of its rooms) */
+  options?: Record<string, unknown>;
 }
 
 export interface LabelEntry {

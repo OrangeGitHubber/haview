@@ -47,6 +47,8 @@ const LOCK_OPEN =
 
 const CHEVRON = 'M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z';
 
+/** a tap on the card already opens their popup, so no extra › button */
+const TAP_OPENS = new Set(['climate', 'media_player', 'vacuum']);
 const TOGGLE_DOMAINS = new Set(['light', 'switch', 'input_boolean']);
 const ACTIVATE: Record<string, [string, string]> = {
   scene: ['scene', 'turn_on'],
@@ -253,6 +255,8 @@ export function stateTone(entity: HassEntity): StateTone | null {
     }
     case 'media_player':
       return state === 'playing' ? 'on' : 'off';
+    case 'vacuum':
+      return state === 'cleaning' ? 'on' : state === 'error' ? 'alert' : 'off';
     case 'alarm_control_panel':
       return state === 'triggered' ? 'alert' : state.startsWith('armed') ? 'safe' : null;
     default:
@@ -373,6 +377,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
   const hasDetails =
     domain === 'climate' ||
     domain === 'media_player' ||
+    domain === 'vacuum' ||
     (domain === 'light' && hasExtraControls(entity));
 
   // room pages: a numeric sensor gets a 24 h line, and a tap opens its graph
@@ -567,7 +572,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
                 {armed ? `Tap again to ${domain === 'lock' ? 'unlock' : 'open'}` : line}
               </span>
             </span>
-            {hasDetails && domain !== 'climate' && domain !== 'media_player' && !unavailable && (
+            {hasDetails && !TAP_OPENS.has(domain) && !unavailable && (
               <button
                 class={styles.rowBtn}
                 onClick={(e) => {
@@ -785,7 +790,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
             // with state colours on, small cards say the state too
             <span class={`${styles.state} ${styles.toneWord}`}>{stateWord}</span>
           )}
-          {hasDetails && domain !== 'climate' && domain !== 'media_player' && (
+          {hasDetails && !TAP_OPENS.has(domain) && (
             <button
               class={styles.chevron}
               onClick={(e) => {
