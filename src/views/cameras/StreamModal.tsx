@@ -3,9 +3,11 @@ import { createPortal } from 'preact/compat';
 import type { HassEntity } from 'home-assistant-js-websocket';
 import type HlsType from 'hls.js';
 import { getConnection } from '../../lib/ha/connection';
+import { useEntity } from '../../lib/ha/entities';
 import { haBase } from '../../lib/config';
 import { Spinner } from '../../components/Spinner';
 import { useSnapshot } from './useSnapshot';
+import { cameraName, mediumChannelOf } from './channels';
 import styles from './cameras.module.css';
 
 const START_TIMEOUT_MS = 30_000;
@@ -365,10 +367,16 @@ export function LiveVideo({ entity, label }: { entity: HassEntity; label?: strin
   );
 }
 
-/** a camera's live view in a dialog (camera tiles) */
+/** a camera's live view in a dialog (camera tiles). Plays the camera's medium
+    resolution channel when Home Assistant has it (see mediumChannelOf), so
+    a tile set up with a 4K high channel still plays smoothly on a Pi. */
 export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: () => void }) {
   const pressedBackdrop = useRef(false);
-  const name = (entity.attributes.friendly_name as string | undefined) ?? entity.entity_id;
+  const mediumId = mediumChannelOf(entity.entity_id);
+  const medium = useEntity(mediumId ?? entity.entity_id).value;
+  const live = mediumId && medium && medium.state !== 'unavailable' ? medium : entity;
+  // the channel shown can differ from the tile's, so no "High resolution channel" in the title
+  const name = cameraName(entity.attributes.friendly_name as string | undefined, entity.entity_id);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -395,7 +403,7 @@ export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: 
             ✕
           </button>
         </header>
-        <LiveVideo entity={entity} />
+        <LiveVideo key={live.entity_id} entity={live} />
       </div>
     </div>,
     document.body,

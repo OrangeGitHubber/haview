@@ -904,8 +904,8 @@ function WaterSensorRows() {
 
 /** Camera pop-ups (src/components/DoorCam.tsx): on/off, the cameras as pills
     (every camera Home Assistant has a UniFi Protect person sensor for; tap
-    to choose), and one Keep open time. Each camera's high resolution channel
-    is picked by itself. Only offered when such sensors exist. */
+    to choose), and one Keep open time. Each camera's medium resolution
+    channel (else high) is picked by itself (cameraFor). Only offered when such sensors exist. */
 function DoorCamRows() {
   const o = settings.value.doorCam;
   const sensors = useEntitiesByDomain('binary_sensor').value.filter((e) =>

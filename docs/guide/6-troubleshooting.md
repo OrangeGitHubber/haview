@@ -32,6 +32,7 @@ code.
 | What you see | What to do |
 | --- | --- |
 | Snapshots work, live video doesn't | Live video goes straight from Home Assistant to the screen, so the screen must reach Home Assistant. For UniFi Protect, turn on an **RTSPS** stream for the camera |
+| Live video stutters, or shows "a picture every 2 seconds" | The screen can't decode the video fast enough (a Raspberry Pi has no hardware decoder for it) or its Wi-Fi is weak. Enable the camera's *medium resolution channel* entity in Home Assistant: live video then uses it by itself |
 | Live video spins on "Connecting" | The screen can't reach Home Assistant's WebRTC; on a different network (phone on mobile data), only snapshots work unless Home Assistant is reachable from there |
 | Camera pop-ups never open | The camera needs a *person detected* sensor in Home Assistant, the camera must be ticked under Settings → Alarms → Cameras, and pop-ups must be on |
 

@@ -6,18 +6,14 @@ import { useWetSensors } from '../lib/ha/water';
 import { placesOf } from '../lib/ha/areaOf';
 import { settings } from '../lib/settings';
 import { LiveVideo } from '../views/cameras/StreamModal';
+import { cameraName } from '../views/cameras/channels';
 import styles from '../views/cameras/cameras.module.css';
+
+export { cameraName };
 
 /** true while the door camera view is open: Shell keeps the screen awake
     (no night dim, no screensaver) meanwhile */
 export const doorCamOpen = signal(false);
-
-/** the camera's own name when it has no area: "Doorbell Pro High resolution
-    channel" → "Doorbell Pro" */
-export function cameraName(friendly: string | undefined, id: string): string {
-  const n = friendly ?? id.replace(/^camera\./, '').replace(/_/g, ' ');
-  return n.replace(/\s+(high|medium|low)\s+resolution\s+channel$/i, '').trim() || n;
-}
 
 /** UniFi Protect smart detection sensors: on while the camera sees a person */
 export const PERSON_DETECTED = /^binary_sensor\.[a-z0-9_]+_person_detected$/;

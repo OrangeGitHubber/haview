@@ -140,7 +140,10 @@ on.
 ![The cameras tile](../images/w-cameras.png)
 
 The tile shows snapshots that refresh every 10 seconds while the page is open. Tap one for **live
-video**. Live video goes from Home Assistant to the screen over WebRTC (the same way Home
+video**. When the camera also has a **medium resolution channel** in Home Assistant (UniFi Protect
+makes one entity per channel), live video plays that one: it starts faster and plays smoothly on a
+Raspberry Pi, which can't decode 4K video in hardware. The snapshots keep the channel you added.
+Live video goes from Home Assistant to the screen over WebRTC (the same way Home
 Assistant's own app does it), with HLS as a fallback, so:
 
 - the screen must reach Home Assistant on your network;
