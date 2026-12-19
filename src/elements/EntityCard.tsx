@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { useEntity } from '../lib/ha/entities';
 import { callSvc } from '../lib/ha/service';
+import { helpOf } from '../lib/ha/vacuumHelp';
 import { hasExtraControls } from './lightCaps';
 import { GraphPopup } from './GraphPopup';
 import { Sparkline } from './Sparkline';
@@ -256,7 +257,7 @@ export function stateTone(entity: HassEntity): StateTone | null {
     case 'media_player':
       return state === 'playing' ? 'on' : 'off';
     case 'vacuum':
-      return state === 'cleaning' ? 'on' : state === 'error' ? 'alert' : 'off';
+      return helpOf(entity) ? 'alert' : state === 'cleaning' ? 'on' : 'off';
     case 'alarm_control_panel':
       return state === 'triggered' ? 'alert' : state.startsWith('armed') ? 'safe' : null;
     default:

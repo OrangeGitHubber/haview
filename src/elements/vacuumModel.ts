@@ -1,5 +1,6 @@
 import type { HassEntity } from '../lib/types';
 import type { AreaEntry, EntityEntry } from '../lib/ha/registries';
+import { complaintOf, type VacuumHelp } from '../lib/ha/vacuumHelp';
 
 /**
  * Robot vacuum model: what a vacuum is doing right now, what it can be told to
@@ -18,7 +19,13 @@ export type Doing =
   | 'error'
   | 'offline';
 
-export function doingOf(e: HassEntity | undefined, charging = false): Doing {
+/** `help` = it needs a hand (vacuumHelp.ts): a stuck Shark still says it is cleaning */
+export function doingOf(
+  e: HassEntity | undefined,
+  charging = false,
+  help: VacuumHelp | null = null,
+): Doing {
+  if (help) return 'error';
   switch (e?.state) {
     case 'cleaning':
     case 'on':
@@ -284,20 +291,13 @@ export function batteryOf(e: HassEntity, sensor: HassEntity | undefined): number
 
 /**
  * What is wrong, in the vacuum's own words. Shark keeps its last error around
- * long after it was solved ("last_error_message"), so that one only counts
- * while the vacuum says it is in trouble.
+ * long after it was solved, so without a need for help only a problem the
+ * vacuum reports right now (`error`, Roomba) counts.
  */
-export function problemOf(e: HassEntity): string | null {
-  const a = e.attributes;
-  const word = (v: unknown) =>
-    typeof v === 'string' && v.trim() && !/^(none|no error|ok|ready)$/i.test(v.trim())
-      ? v.trim()
-      : null;
+export function problemOf(e: HassEntity, help: VacuumHelp | null): string | null {
+  if (help) return help.problem;
   if (e.state === 'unavailable' || e.state === 'unknown') return null;
-  const now = word(a.error);
-  if (now) return now;
-  if (e.state !== 'error') return null;
-  return word(a.error_message) ?? word(a.last_error_message) ?? word(a.status);
+  return complaintOf({ error: e.attributes.error });
 }
 
 /* ---------- the cleans of the last week ---------- */

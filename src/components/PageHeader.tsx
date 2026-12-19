@@ -23,6 +23,8 @@ import { useUsenetBlock, fmtGb, type UsenetBlock } from '../lib/ha/usenet';
 import { SystemAlertPill } from './SystemAlertPill';
 import { BatteryReplacedDialog } from './BatteryReplacedDialog';
 import { useReplacedQuestions, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
+import { VacuumHelpDialog } from './VacuumHelpDialog';
+import { useStuckVacuums, type StuckVacuum } from '../lib/ha/vacuumHelp';
 import styles from './pageHeader.module.css';
 
 /** re-render on each minute boundary (the shared minuteTick drifts up to 59 s) */
@@ -74,6 +76,8 @@ interface Chip {
   usenet?: boolean;
   /** the "new batteries?" pill: tapping asks per device */
   batteryNew?: boolean;
+  /** the stuck-vacuum pill: tapping opens the vacuums that need a hand */
+  vacuums?: boolean;
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
@@ -286,6 +290,28 @@ function batteryNewChip(qs: ReplacedQuestion[]): Chip | null {
   };
 }
 
+/** the pill stays one line: a long story is for the dialog */
+const SHORT_PROBLEM = 34;
+
+function vacuumChip(stuck: StuckVacuum[]): Chip | null {
+  if (!stuck.length) return null;
+  const [v] = stuck;
+  const what = v.problem && v.problem.length <= SHORT_PROBLEM ? v.problem : null;
+  return {
+    key: 'vacuums',
+    text:
+      stuck.length > 1
+        ? `${stuck.length} vacuums need help`
+        : what
+          ? `${v.name}: ${what}`
+          : `${v.name} needs help`,
+    hint: stuck.map((x) => `${x.name}: ${x.problem ?? 'needs help'}`).join(', '),
+    icon: 'mdi:robot-vacuum-alert',
+    tone: 'warn',
+    vacuums: true,
+  };
+}
+
 function WeatherChip() {
   const all = useEntitiesByDomain('weather').value;
   const id = settings.value.weather.entityId ?? all[0]?.entity_id ?? '__none__';
@@ -315,7 +341,10 @@ export function PageHeader({ title }: { title: string }) {
   const netChip = h.usenet ? usenetChip(usenet) : null;
   const questions = useReplacedQuestions();
   const newChip = h.batteryNew ? batteryNewChip(questions) : null;
+  const stuck = useStuckVacuums();
+  const vacChip = h.vacuums ? vacuumChip(stuck) : null;
   const chips = [
+    ...(vacChip ? [vacChip] : []),
     ...useHouseChips(h),
     ...(batChip ? [batChip] : []),
     ...(newChip ? [newChip] : []),
@@ -341,6 +370,7 @@ export function PageHeader({ title }: { title: string }) {
   const [batOpen, setBatOpen] = useState(false);
   const [netOpen, setNetOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [vacOpen, setVacOpen] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
   return (
@@ -370,6 +400,8 @@ export function PageHeader({ title }: { title: string }) {
               ? () => setNetOpen(true)
               : c.batteryNew
               ? () => setNewOpen(true)
+              : c.vacuums
+              ? () => setVacOpen(true)
               : c.list
               ? () => setList(c.list ?? null)
               : c.plex && c.entityId
@@ -424,6 +456,7 @@ export function PageHeader({ title }: { title: string }) {
       {newOpen && questions.length > 0 && (
         <BatteryReplacedDialog questions={questions} onClose={() => setNewOpen(false)} />
       )}
+      {vacOpen && <VacuumHelpDialog stuck={stuck} onClose={() => setVacOpen(false)} />}
       {plex && (
         <PlexPopup
           user={plex.user}

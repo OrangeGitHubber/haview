@@ -196,6 +196,9 @@ export interface HeaderOptions {
   /** "new batteries?" questions (HA sensor.battery_replaced_questions):
       Yes presses the device's Battery Notes "Battery replaced" button */
   batteryNew: boolean;
+  /** a robot vacuum is stuck or needs a hand; goes away once it is moving
+      again or on its dock, clearing hides it on that screen until then */
+  vacuums: boolean;
   /** bell pill while a System alert (Slack, Discord, webhook) is unread on
       this profile; tap to read and mark read */
   systemAlerts: boolean;
@@ -241,6 +244,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   battery: true,
   usenet: true,
   batteryNew: true,
+  vacuums: true,
   systemAlerts: true,
   lightCount: {},
   lightLabel: 'lights',
@@ -287,6 +291,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     battery: r.battery !== false,
     usenet: r.usenet !== false,
     batteryNew: r.batteryNew !== false,
+    vacuums: r.vacuums !== false,
     systemAlerts: r.systemAlerts !== false,
     lightCount: Object.fromEntries(
       Object.entries(

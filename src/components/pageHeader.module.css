@@ -558,6 +558,21 @@
   white-space: normal;
 }
 
+/* ---------- stuck robot vacuum (pill + VacuumHelpDialog) ---------- */
+
+.vacRow {
+  grid-template-areas: 'icon name level' 'icon problem problem';
+}
+
+.vacRow .batIcon {
+  color: var(--red);
+}
+
+.vacProblem {
+  grid-area: problem;
+  color: color-mix(in srgb, var(--red) 70%, var(--text));
+}
+
 /* ---------- system alerts (SystemAlertPill: Slack, Discord, webhooks) ---------- */
 
 .sysAlert {

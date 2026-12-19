@@ -271,7 +271,7 @@ export function HeaderOptions() {
   };
 
   const pill = (
-    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'systemAlerts',
+    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'vacuums' | 'systemAlerts',
     label: string,
     info: string,
   ) => (
@@ -440,6 +440,11 @@ export function HeaderOptions() {
           'batteryNew',
           'New batteries?',
           'When Battery Notes sees a battery jump up (e.g. 59 % → 97 %), a green pill asks whether you replaced it. “Yes” (PIN) presses that device’s Battery replaced button, so its replaced date becomes today; “No” drops the question. Needs Home Assistant’s battery_replaced package (sensor.battery_replaced_questions).',
+        )}
+        {pill(
+          'vacuums',
+          'Robot vacuum needs help',
+          'A red pill while a robot vacuum is stuck or stopped with a problem: which one, and what it says is wrong. Tap it to start it again, send it home or let it beep. It goes away by itself once the vacuum is moving again or back on its dock; “Clear” hides it on that screen until then. A vacuum that is just cleaning never shows here.',
         )}
         {pill(
           'systemAlerts',
