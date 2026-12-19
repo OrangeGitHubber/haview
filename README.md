@@ -37,7 +37,7 @@ it needs in Home Assistant, the settings, and troubleshooting, with screenshots.
 
 - A page header with clock, weather, and pills for lights on, unlocked locks, open doors and your
   own alert rules ([more](docs/page-header.md)).
-- A water leak alarm that takes over the whole screen until the sensor is dry
+- A water leak alarm that takes over the whole screen until someone clears it
   ([more](docs/water-alarm.md)), and an alarm for packages at the door.
 
 **Looks**

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useEntity } from '../lib/ha/entities';
-import { useWetSensors } from '../lib/ha/water';
+import { useWaterAlarmOn } from '../lib/ha/water';
 import { callSvc } from '../lib/ha/service';
 import { fmtTime } from '../lib/datetime';
 import { settings } from '../lib/settings';
@@ -19,9 +19,9 @@ import styles from './packageAlarm.module.css';
 export function PackageAlarm() {
   const s = settings.value;
   const e = useEntity(s.packageEntity).value;
-  const wet = useWetSensors().length > 0;
+  const water = useWaterAlarmOn();
   const [armed, setArmed] = useState(false);
-  if (!s.packageAlarm || wet || e?.state !== 'on') return null;
+  if (!s.packageAlarm || water || e?.state !== 'on') return null;
   const since = new Date(e.last_changed);
   const clear = () => {
     if (!armed) {

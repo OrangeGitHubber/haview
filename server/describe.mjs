@@ -73,6 +73,7 @@ const LABEL = {
   weatherLook: 'weather effects',
   waterAlarm: 'water alarm',
   waterSensors: 'water alarm sensors',
+  waterAlertEntity: 'water alert entity',
   packageAlarm: 'package alarm',
   packageEntity: 'package alarm entity',
   doorCam: 'camera pop-ups',

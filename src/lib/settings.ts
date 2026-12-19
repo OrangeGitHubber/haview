@@ -441,13 +441,19 @@ export interface AppSettings {
       first (primary) one, or on Settings, goes back to the primary page;
       0 = never */
   returnHomeMinutes: number;
-  /** water leak alarm: while a moisture sensor reads wet the screen glows
-      red with a banner (over the night dim and screensaver) and the page
-      header gets its pill, until the sensor is dry again */
+  /** water leak alarm: while waterAlertEntity is on a big red alert covers the
+      screen (over the night dim and screensaver) until someone clears it.
+      While a moisture sensor reads wet without it the screen glows red with a
+      banner, until dry. The page header gets the wet sensor's pill */
   waterAlarm: boolean;
   /** per moisture sensor: true = watch, false = ignore; unset = watch unless
       it's a rain sensor (src/lib/ha/water.ts) */
   waterSensors: Record<string, boolean>;
+  /** the helper that means "water was detected and nobody cleared it yet":
+      Home Assistant turns it on, haview's Clear turns it off. Only an
+      input_boolean, so Clear can never switch a valve. The sentence on the
+      alert is input_text.<same name>_info (src/lib/ha/water.ts) */
+  waterAlertEntity: string;
   /** package alarm: while packageEntity is on the screen glows brown with a
       banner whose "Picked up" button turns it off (src/components/PackageAlarm.tsx) */
   packageAlarm: boolean;
@@ -559,6 +565,7 @@ function defaults(): AppSettings {
     returnHomeMinutes: 1,
     waterAlarm: true,
     waterSensors: {},
+    waterAlertEntity: 'input_boolean.water_detected',
     packageAlarm: true,
     packageEntity: 'input_boolean.package_at_front_door',
     doorCam: { ...DOOR_CAM_DEFAULT, triggers: [...DOOR_CAM_DEFAULT.triggers] },
@@ -887,6 +894,11 @@ function normalize(raw: unknown): AppSettings {
         ? Math.min(Math.max(Math.round(r.returnHomeMinutes), 0), 120)
         : base.returnHomeMinutes,
     waterAlarm: r.waterAlarm !== false,
+    waterAlertEntity:
+      typeof r.waterAlertEntity === 'string' &&
+      /^input_boolean\.[a-z0-9_]+$/.test(r.waterAlertEntity)
+        ? r.waterAlertEntity
+        : base.waterAlertEntity,
     packageAlarm: r.packageAlarm !== false,
     packageEntity:
       typeof r.packageEntity === 'string' &&

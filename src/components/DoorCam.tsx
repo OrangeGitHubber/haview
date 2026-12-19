@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { signal } from '@preact/signals';
 import { useEntitiesByDomain, useEntity } from '../lib/ha/entities';
-import { useWetSensors } from '../lib/ha/water';
+import { useWaterAlarmOn } from '../lib/ha/water';
 import { placesOf } from '../lib/ha/areaOf';
 import { settings } from '../lib/settings';
 import { LiveVideo } from '../views/cameras/StreamModal';
@@ -54,7 +54,7 @@ export function cameraFor(
  * Several cameras at once sit side by side (2×2 for 3 or 4), in the order
  * they saw someone. The title names the cameras' Home Assistant areas. ✕,
  * Escape or a tap beside it closes them all; each then waits for its next
- * detection. A water alarm wins: the view stays closed while anything is wet.
+ * detection. A water alarm wins: the view stays closed while it shows.
  */
 export function DoorCam() {
   const opts = settings.value.doorCam;
@@ -65,7 +65,7 @@ export function DoorCam() {
       .map((trigger) => ({ trigger, camera: cameraFor(trigger, cameras) ?? '', holdSec: opts.holdSec }))
       .filter((c) => c.camera),
   };
-  const wet = useWetSensors().length > 0;
+  const water = useWaterAlarmOn();
   /** open cameras (trigger ids), oldest first */
   const [open, setOpen] = useState<string[]>([]);
   const timers = useRef(new Map<string, number>());
@@ -92,7 +92,7 @@ export function DoorCam() {
   }, []);
   useEffect(() => closeAll, []);
 
-  const shown = o.on && !wet ? open.map((t) => o.cams.find((c) => c.trigger === t)).filter(
+  const shown = o.on && !water ? open.map((t) => o.cams.find((c) => c.trigger === t)).filter(
     (c): c is DoorCamEntry => !!c,
   ) : [];
   useEffect(() => {

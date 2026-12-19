@@ -1,0 +1,248 @@
+/* Water detected, until someone clears it. Above everything, like the water
+   glow (200/201), including the screensaver (101) and the package alarm.
+   Sizes follow the screen (--u, not the display size setting), so it reads
+   across the room on a wall screen and still fits a phone on its side. Only
+   opacity is animated, on its own layer, so the Pi kiosk stays cheap. */
+.over {
+  --u: clamp(14px, min(2.1vw, 3.2vh), 80px);
+  position: fixed;
+  inset: 0;
+  z-index: 202;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgba(58, 4, 4, 0.86);
+  color: #fff;
+  font-size: var(--u);
+  line-height: 1.3;
+  outline: none;
+  touch-action: none;
+}
+
+.pulse {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 max(8px, 0.4em) #ff5a5a,
+    inset 0 0 6em 2em #ff2d2d;
+  background: #d31616;
+  will-change: opacity;
+  animation: waterAlertPulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes waterAlertPulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.12;
+  }
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  min-width: min(32em, 100%);
+  max-width: min(44em, 100%);
+  max-height: 100%;
+  border: max(3px, 0.14em) solid #fff;
+  border-radius: 1.1em;
+  background: #8f0f0f;
+  box-shadow: 0 0.6em 3em rgba(0, 0, 0, 0.6);
+  text-align: center;
+  overflow: hidden;
+}
+
+/* a long text scrolls here; the button below never leaves the screen */
+.body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 1.1em 1.5em 0.6em;
+}
+
+.icon {
+  width: 5em;
+  height: 5em;
+  margin: 0 auto;
+}
+
+.title {
+  margin: 0.06em 0 0.22em;
+  font-size: 3.4em;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.info {
+  font-size: 1.45em;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.long {
+  font-size: 1.15em;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em 0.9em;
+  margin-top: 0.6em;
+  font-weight: 650;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.2em 0.8em;
+  border-radius: 1em;
+  background: rgba(0, 0, 0, 0.28);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.wet {
+  background: #fff;
+  color: #8f0f0f;
+  font-weight: 800;
+}
+
+.stateIcon {
+  flex: 0 0 auto;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.foot {
+  flex: 0 0 auto;
+  padding: 0.6em 1.5em 1em;
+}
+
+.error {
+  margin-bottom: 0.6em;
+  padding: 0.35em 0.8em;
+  border-radius: 0.5em;
+  background: #ffe08a;
+  color: #3a0404;
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+
+.clear {
+  min-width: min(15em, 100%);
+  min-height: max(48px, 2.4em);
+  padding: 0.35em 1.4em;
+  border: max(3px, 0.12em) solid #fff;
+  border-radius: 999px;
+  background: #fff;
+  color: #8f0f0f;
+  font: inherit;
+  font-size: 1.3em;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.clear:focus-visible {
+  outline: max(3px, 0.12em) solid #ffe08a;
+  outline-offset: 3px;
+}
+
+.armed {
+  border-color: #ffe08a;
+  background: #ffe08a;
+  color: #3a0404;
+}
+
+.clear:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.small {
+  margin-top: 0.5em;
+  font-size: max(11.5px, 0.65em);
+  opacity: 0.9;
+}
+
+/* upright: there is height to spare, so the width decides */
+@media (orientation: portrait) {
+  .over {
+    --u: clamp(14px, 2.6vw, 80px);
+  }
+}
+
+/* phone upright: the title on two lines, as wide as the screen allows */
+@media (max-width: 600px) and (orientation: portrait) {
+  .over {
+    --u: clamp(14px, 4.3vw, 25px);
+  }
+
+  .panel {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .body {
+    padding: 1.2em 1em 0.6em;
+  }
+
+  .foot {
+    padding: 0.6em 1em 1em;
+  }
+
+  .title {
+    font-size: 13.2vw;
+  }
+}
+
+/* phone on its side: the icon beside the title */
+@media (max-height: 500px) and (orientation: landscape) {
+  .over {
+    --u: clamp(12.5px, 4.6vh, 20px);
+  }
+
+  .body {
+    padding-top: 0.7em;
+  }
+
+  .icon {
+    display: inline-block;
+    width: 3em;
+    height: 3em;
+    margin-right: 0.5em;
+    vertical-align: middle;
+  }
+
+  .title {
+    display: inline-block;
+    font-size: 2.6em;
+    vertical-align: middle;
+  }
+
+  .foot {
+    padding-bottom: 0.7em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+    opacity: 0.7;
+  }
+}

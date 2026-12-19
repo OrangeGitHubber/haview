@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from './router';
 
 /**
- * Water alarm takeover. The moment a water sensor turns wet, jump to the
- * main (first) page, from any page, room or Settings, so the alarm shows on
- * the screen people know. Returns true while the screen must stay awake:
- * while anything is wet, and for `holdMs` after the last sensor reads dry
- * (someone may still be dealing with it), so the night dim and screensaver
- * don't snap straight back.
+ * Water alarm takeover. The moment water is detected (the alert turns on, or
+ * a sensor turns wet), jump to the main (first) page, from any page, room or
+ * Settings, so the alarm shows on the screen people know. Returns true while
+ * the screen must stay awake: while the alarm shows, and for `holdMs` after
+ * it ends (someone may still be dealing with it), so the night dim and
+ * screensaver don't snap straight back.
  */
 export function useWaterWake(
   wet: boolean,

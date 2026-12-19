@@ -49,7 +49,7 @@ set up says so on the tile and leaves the rest of the dashboard alone.
 | "New batteries?" pill | Battery Notes plus a small package | – | [New batteries](4-header-and-alarms.md#new-batteries) |
 | Usenet pill | A small package that reads SABnzbd | SABnzbd | [Usenet](4-header-and-alarms.md#usenet-quota) |
 | TV "now playing" pill with remote | Android TV / Fire TV (ADB) or Android TV Remote, or a "now playing" sensor | – | [TV](4-header-and-alarms.md#tv-now-playing) |
-| Water leak alarm | `binary_sensor` with device class *moisture* | – | [Water](4-header-and-alarms.md#water-leak-alarm) |
+| Water leak alarm | `binary_sensor` with device class *moisture*; an `input_boolean` for the alert that stays | – | [Water](4-header-and-alarms.md#water-leak-alarm) |
 | Package alarm | An on/off entity (`input_boolean`) that an automation turns on | – | [Package](4-header-and-alarms.md#package-alarm) |
 | Recently added | – | Plex server and its token | [Recently added](3-widgets.md#recently-added-plex) |
 | Network traffic (who uses what) | – | UniFi console with UniFi Network 9+, a local account | [Network traffic](3-widgets.md#network-traffic-unifi) |

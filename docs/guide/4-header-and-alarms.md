@@ -181,17 +181,31 @@ change reaches the other screens within a minute.
 
 ## Water leak alarm
 
-When a leak sensor turns wet, every screen jumps to the main page, glows red, and shows a **Water
-detected** banner naming the sensor, even at night with the screensaver on. It can't be dismissed:
-it goes when the sensor is dry.
+When water is detected, every screen jumps to the main page and shows this alert over everything,
+even at night with the screensaver on. It stays, also after the sensor is dry, until someone taps
+**Clear alert** twice. That clears it on every screen at once, and never touches a water valve.
 
-![The water alarm](../images/alarm-water.png)
+![The water alert](../images/alarm-water.png)
+
+Without the helper below, or when someone clears the alert while the sensor is still wet, the screen
+glows red with a **Water detected** banner naming the sensor. That can't be dismissed: it goes when
+the sensor is dry.
+
+![The banner while a sensor is wet](../images/alarm-water-banner.png)
 
 **Needs:** a `binary_sensor` with device class **moisture**: Aqara, Shelly Flood, YoLink, a Z-Wave
-leak sensor. Rain sensors (with "rain" in the name) are left out.
+leak sensor. Rain sensors (with "rain" in the name) are left out. For the alert that stays, Home
+Assistant has to remember that there was water:
+
+1. Make a toggle helper: Settings → Devices & services → Helpers → **Create helper → Toggle**, name
+   it *Water detected* (`input_boolean.water_detected`).
+2. Optional: a **Text** helper *Water detected info* (`input_text.water_detected_info`) for the
+   sentence on the alert, such as *Kitchen · the mains valve was closed*.
+3. Make an automation that fills in the text and turns the toggle on when a leak sensor turns wet.
 
 **Settings → Alarms → Water leak alarm** is on by default and watches every moisture sensor. Under
-**Water sensors** you can stop watching one (✕) or add any other binary sensor.
+**Water sensors** you can stop watching one (✕) or add any other binary sensor. Another toggle than
+`input_boolean.water_detected` goes under **Water alert entity**.
 
 ![Alarm settings](../images/settings-alarms.png)
 

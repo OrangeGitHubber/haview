@@ -740,7 +740,7 @@ export default function SettingsView() {
           <div class={styles.rows}>
             <Row
               label="Water leak alarm"
-              hint="While any of the water sensors reads wet, the whole screen glows red with a banner (over night dimming and the screensaver too) and the header shows a pill. It stops by itself when the sensor is dry."
+              hint="When water is detected, a big red alert covers every screen (over night dimming and the screensaver too) until someone taps Clear alert twice. That needs the water alert entity below. While a water sensor reads wet without it, the screen glows red with a banner that stops by itself when the sensor is dry. The header shows a pill for a wet sensor."
             >
               <Toggle
                 label="Water leak alarm"
@@ -749,6 +749,7 @@ export default function SettingsView() {
               />
             </Row>
             {s.waterAlarm && <WaterSensorRows />}
+            {s.waterAlarm && <WaterAlertEntityRow />}
             <Row
               label="Package alarm"
               hint="While the package entity is on, the screen glows brown with a banner (over night dimming and the screensaver too). Tap Picked up twice on the banner to clear it."
@@ -839,6 +840,38 @@ export default function SettingsView() {
         )}
       </div>
     </div>
+  );
+}
+
+/** which helper means "water was detected and nobody cleared it yet". Only
+    input_booleans: clearing turns it off, which must never reach a valve */
+function WaterAlertEntityRow() {
+  const s = settings.value;
+  const opts = [...useEntitiesByDomain('input_boolean').value].sort((a, b) =>
+    displayName(a, a.entity_id).localeCompare(displayName(b, b.entity_id)),
+  );
+  const missing = !opts.some((e) => e.entity_id === s.waterAlertEntity);
+  if (missing) {
+    opts.unshift({ entity_id: s.waterAlertEntity, state: 'unknown', attributes: {} } as (typeof opts)[0]);
+  }
+  return (
+    <Row
+      label="Water alert entity"
+      note={missing ? 'Not in Home Assistant' : undefined}
+      hint="The on/off helper that Home Assistant turns on when it detects water. The big alert shows until someone clears it, which turns this helper off on every screen at once, and never touches the water valve. A text helper with the same name and _info behind it fills the sentence on the alert."
+    >
+      <select
+        class={styles.select}
+        value={s.waterAlertEntity}
+        onChange={(e) => updateSettings({ waterAlertEntity: (e.target as HTMLSelectElement).value })}
+      >
+        {opts.map((e) => (
+          <option key={e.entity_id} value={e.entity_id}>
+            {displayName(e, e.entity_id)} ({e.entity_id})
+          </option>
+        ))}
+      </select>
+    </Row>
   );
 }
 
