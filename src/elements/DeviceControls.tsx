@@ -1,8 +1,8 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { callSvc } from '../lib/ha/service';
 import { lightCaps } from './lightCaps';
-import { modeLabel } from './thermostatModel';
+import { modeLabel, presetHoldOf } from './thermostatModel';
 import styles from './elements.module.css';
 
 /**
@@ -169,11 +169,14 @@ export function LightControls({ entity }: { entity: HassEntity }) {
 export function ClimateControls({
   entity,
   comfort,
+  clearHold,
   hideCurrent = false,
 }: {
   entity: HassEntity;
   /** ecobee comfort setting (select.*_current_mode: home / sleep / away), when there is one */
   comfort?: HassEntity;
+  /** ecobee "Clear hold" button (button.*_clear_hold), when there is one */
+  clearHold?: string;
   /** the caller already shows the room temperature big */
   hideCurrent?: boolean;
 }) {
@@ -193,6 +196,23 @@ export function ClimateControls({
   const presets = strs(a.preset_modes);
   const comfortOpts = comfort ? strs(comfort.attributes.options) : [];
   const round = (t: number) => Math.round(t * 10) / 10;
+
+  // Resume schedule: ends a hold (a set point changed by hand). An ecobee has a
+  // Clear hold button but doesn't say whether a hold is on, so it is always
+  // offered (pressing it without a hold changes nothing); a Honeywell's hold
+  // is its "hold" preset, so it is offered only while that is on.
+  const presetHold = presetHoldOf(entity);
+  const [resumed, setResumed] = useState(false);
+  useEffect(() => {
+    if (!resumed) return;
+    const t = setTimeout(() => setResumed(false), 4000);
+    return () => clearTimeout(t);
+  }, [resumed]);
+  const resume = async () => {
+    if (clearHold) await callSvc('button', 'press', undefined, { entity_id: clearHold });
+    else await callSvc('climate', 'set_preset_mode', { preset_mode: 'none' }, { entity_id: id });
+    setResumed(true);
+  };
 
   const setTarget = (t: number) =>
     callSvc('climate', 'set_temperature', { temperature: round(t) }, { entity_id: id });
@@ -272,6 +292,22 @@ export function ClimateControls({
           target,
           setTarget,
         )
+      )}
+      {(clearHold || presetHold || resumed) && (
+        <>
+          <span class={styles.ccLabel}>Schedule</span>
+          <div class={styles.modeRow}>
+            <button
+              class={styles.resumeBtn}
+              data-done={resumed ? '' : undefined}
+              disabled={resumed}
+              onClick={resume}
+              title="End the hold (a temperature set by hand) and go back to the thermostat's own schedule"
+            >
+              {resumed ? '✓ Back on schedule' : 'Resume schedule'}
+            </button>
+          </div>
+        </>
       )}
       {pills(
         'Mode',

@@ -644,6 +644,23 @@
   color: var(--accent);
 }
 
+/* thermostat "Resume schedule": ends a hold */
+.resumeBtn {
+  padding: 7px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.resumeBtn[data-done] {
+  background: var(--accent-dim);
+  cursor: default;
+}
+
 .nowPlaying {
   font-size: var(--fs-base);
   font-weight: 600;

@@ -260,7 +260,14 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
             </span>
             <ActionChip action={action} />
           </div>
-          {entity && <ClimateControls entity={entity} comfort={comfort} hideCurrent />}
+          {entity && (
+            <ClimateControls
+              entity={entity}
+              comfort={comfort}
+              clearHold={parts.clearHold}
+              hideCurrent
+            />
+          )}
           {entity && <ActivityBlock entity={entity} />}
           {parts.spots.length > 0 && (
             <div>
@@ -281,5 +288,7 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
 export function ThermostatControls({ entity }: { entity: HassEntity }) {
   const parts = useThermostatParts(entity.entity_id);
   const comfort = parts.comfortSelect ? useEntity(parts.comfortSelect).value : undefined;
-  return <ClimateControls entity={entity} comfort={comfort} hideCurrent />;
+  return (
+    <ClimateControls entity={entity} comfort={comfort} clearHold={parts.clearHold} hideCurrent />
+  );
 }

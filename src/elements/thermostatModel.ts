@@ -145,6 +145,8 @@ export interface ThermostatParts {
   outdoorHumidity?: string;
   /** ecobee comfort setting (select with home/away/sleep) */
   comfortSelect?: string;
+  /** ecobee "Clear hold" button (HomeKit): pressing it ends a hold, back to the schedule */
+  clearHold?: string;
 }
 
 const isOutdoor = (en: EntityEntry, st: HassEntity | undefined) =>
@@ -178,6 +180,11 @@ export function partsOf(
       if (en.device_id !== devId || !usable(en)) continue;
       const id = en.entity_id;
       const domain = id.slice(0, id.indexOf('.'));
+      if (domain === 'button') {
+        if (own && (en.translation_key === 'clear_hold' || id.endsWith('_clear_hold')))
+          out.clearHold ??= id;
+        continue;
+      }
       if (domain !== 'sensor' && domain !== 'binary_sensor' && domain !== 'select') continue;
       const st = stateOf(id);
       const dc = st?.attributes.device_class;
@@ -233,4 +240,19 @@ export function dur(ms: number): string {
   const h = Math.floor(m / 60);
   const r = m % 60;
   return r ? `${h} h ${r} min` : `${h} h`;
+}
+
+/** presets that mean "a hold is on" (Honeywell 'hold', ecobee cloud 'temp') */
+const HOLD_PRESETS = new Set(['hold', 'temp', 'temporary_hold', 'permanent_hold']);
+
+/**
+ * A thermostat whose hold is a preset (Honeywell): it is on hold now and
+ * setting the preset back to "none" resumes its schedule.
+ */
+export function presetHoldOf(e: HassEntity): boolean {
+  const p = e.attributes.preset_mode;
+  const list = e.attributes.preset_modes;
+  return (
+    typeof p === 'string' && HOLD_PRESETS.has(p) && Array.isArray(list) && list.includes('none')
+  );
 }

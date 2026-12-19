@@ -41,6 +41,8 @@ export interface EntityEntry {
   entity_category: 'config' | 'diagnostic' | null;
   /** the integration that made it, e.g. 'androidtv' */
   platform?: string;
+  /** the integration's own key for this kind of entity, e.g. 'clear_hold' */
+  translation_key?: string | null;
 }
 
 export interface LabelEntry {
