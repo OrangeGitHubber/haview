@@ -15,6 +15,8 @@ const cache = new Map<string, { at: number; items: StateItem[] }>();
 export interface CleanHistory {
   /** false until HA has answered once */
   loaded: boolean;
+  /** HA could see it at some point on the first of these days: no cleans then means none */
+  whole: boolean;
   cleans: Clean[];
   days: Day[];
 }
@@ -76,5 +78,11 @@ export function useCleanHistory(entity: HassEntity | undefined): CleanHistory {
   const cleans = cleansOf(list);
   const today = startOfDay();
   const midnights = Array.from({ length: DAYS }, (_, i) => addDays(today, i + 1 - DAYS).getTime());
-  return { loaded: items !== null, cleans, days: daysOf(cleans, midnights) };
+  const seen = list.find((x) => x.s !== 'unavailable' && x.s !== 'unknown');
+  return {
+    loaded: items !== null,
+    whole: seen !== undefined && seen.t < midnights[1],
+    cleans,
+    days: daysOf(cleans, midnights),
+  };
 }

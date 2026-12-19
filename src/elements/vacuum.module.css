@@ -19,6 +19,8 @@
   display: grid;
   grid-auto-rows: minmax(min-content, 1fr);
   gap: 8px;
+  /* the text fit lets a box run over by 1 px: that may not eat the last border */
+  padding-bottom: 2px;
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior-y: contain;

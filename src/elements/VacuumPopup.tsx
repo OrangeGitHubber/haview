@@ -255,7 +255,9 @@ function lastCleanText(history: CleanHistory, reported: HassEntity | undefined):
     const [day, time] = dayTime(t);
     return [`Last clean ${day}`, c ? `${time}, ${dur(c.ms)}` : time];
   }
-  return [history.loaded ? 'No cleans in the last 7 days' : '', ''];
+  if (!history.loaded) return ['', ''];
+  // new in HA, or it was offline: the week says nothing about before that
+  return [history.whole ? 'No cleans in the last 7 days' : 'No cleans seen yet', ''];
 }
 
 /** one line under the state: how long it has been at it, what's wrong, or the last clean */
@@ -460,13 +462,16 @@ export function VacuumDetailControls({ entityId }: { entityId: string }) {
   );
 }
 
+/** "1774 Missions" under "Cleans in total": the label already says what it counts */
+const COUNT_UNIT = /^(missions?|cycles?|cleans?)$/i;
+
 function StatTile({ id, label }: { id: string; label: string }) {
   const e = useEntity(id).value;
   if (!e || e.state === 'unavailable' || e.state === 'unknown') return null;
   return (
     <div>
       <dt>{label}</dt>
-      <dd>{stateText(e)}</dd>
+      <dd>{COUNT_UNIT.test(String(e.attributes.unit_of_measurement ?? '')) ? e.state : stateText(e)}</dd>
     </div>
   );
 }
