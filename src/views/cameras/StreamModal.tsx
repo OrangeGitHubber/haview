@@ -5,7 +5,10 @@ import type HlsType from 'hls.js';
 import { getConnection } from '../../lib/ha/connection';
 import { useEntity } from '../../lib/ha/entities';
 import { haBase } from '../../lib/config';
+import { settings } from '../../lib/settings';
+import { useAutoClose } from '../../lib/useAutoClose';
 import { Spinner } from '../../components/Spinner';
+import { CloseTimer } from '../../elements/ThermostatPopup';
 import { useSnapshot } from './useSnapshot';
 import { cameraName, mediumChannelOf } from './channels';
 import styles from './cameras.module.css';
@@ -33,13 +36,25 @@ const SNAP_FAST_MS = 2_000;
  * feedback instead of an endless spinner. The player alone (16:9 box);
  * StreamModal and the door camera takeover put it on screen.
  */
-export function LiveVideo({ entity, label }: { entity: HassEntity; label?: string }) {
+export function LiveVideo({
+  entity,
+  label,
+  onSettled,
+}: {
+  entity: HassEntity;
+  label?: string;
+  /** the video plays, or it gave up and shows snapshots */
+  onSettled?: () => void;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(true);
   const [stalled, setStalled] = useState(false);
   const name = (entity.attributes.friendly_name as string | undefined) ?? entity.entity_id;
   const moving = !starting && !error && !stalled;
+  useEffect(() => {
+    if (!starting) onSettled?.();
+  }, [starting]);
   const { src: snapshotSrc } = useSnapshot(
     entity.entity_id,
     0,
@@ -369,7 +384,9 @@ export function LiveVideo({ entity, label }: { entity: HassEntity; label?: strin
 
 /** a camera's live view in a dialog (camera tiles). Plays the camera's medium
     resolution channel when Home Assistant has it (see mediumChannelOf), so
-    a tile set up with a 4K high channel still plays smoothly on a Pi. */
+    a tile set up with a 4K high channel still plays smoothly on a Pi. Closes
+    by itself like the other popups (header.weatherClose), counted from when
+    the video plays: a slow start would eat most of a short time. */
 export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: () => void }) {
   const pressedBackdrop = useRef(false);
   const mediumId = mediumChannelOf(entity.entity_id);
@@ -377,6 +394,9 @@ export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: 
   const live = mediumId && medium && medium.state !== 'unavailable' ? medium : entity;
   // the channel shown can differ from the tile's, so no "High resolution channel" in the title
   const name = cameraName(entity.attributes.friendly_name as string | undefined, entity.entity_id);
+  const [settled, setSettled] = useState(false);
+  const secs = settled ? settings.value.header.weatherClose : 0;
+  const round = useAutoClose(secs, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -403,7 +423,13 @@ export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: 
             ✕
           </button>
         </header>
-        <LiveVideo key={live.entity_id} entity={live} />
+        <LiveVideo key={live.entity_id} entity={live} onSettled={() => setSettled(true)} />
+        {/* the bar's room is there from the start, so nothing moves when it appears */}
+        {settings.value.header.weatherClose > 0 && (
+          <div class={styles.timerSlot}>
+            <CloseTimer secs={secs} round={round} />
+          </div>
+        )}
       </div>
     </div>,
     document.body,

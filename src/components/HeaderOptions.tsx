@@ -397,7 +397,7 @@ export function HeaderOptions() {
         <TextSizeRow scale={w.fontScale} onChange={(pct) => setWeather({ fontScale: pct })} />
         <Field
           label="Closes by itself"
-          info="How long the weather, thermostat and header list popups stay open without a touch."
+          info="How long popups stay open without a touch: the weather, thermostats, live cameras and the header's lists."
         >
           <div class={opt.seg}>
             {CLOSE_CHOICES.map((n) => (

@@ -151,6 +151,10 @@ Assistant's own app does it), with HLS as a fallback, so:
 - for UniFi Protect, turn on an **RTSPS** stream on the camera (Protect → camera → Settings →
   Advanced) if live video doesn't start.
 
+Live video closes by itself after the same time as the other popups
+([header options](4-header-and-alarms.md), **Closes by itself**), counted from when the video
+starts. Any tap starts the time again; **Never** keeps it open.
+
 For a camera that pops up by itself when someone is at the door, see
 [camera pop-ups](4-header-and-alarms.md#camera-pop-ups).
 

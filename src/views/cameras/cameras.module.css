@@ -236,6 +236,11 @@
   composes: hv-close from global;
 }
 
+/* under the live video: the countdown bar (CloseTimer) */
+.timerSlot {
+  height: 4px;
+}
+
 
 
 .videoWrap {
