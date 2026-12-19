@@ -26,7 +26,7 @@ tab:
 | Page title | Show the page's name, hide it on the main page, or hide it everywhere |
 | Clock layout | Stacked, one row, or a side block |
 | Clock and weather colour | Follow the look's accent colour, or your own |
-| Weather popup | Which weather entity, forecast days, live sky, temperature curve, text size, close by itself (also the thermostat popup and the header's lists) |
+| Weather popup | Which weather entity, forecast days, live sky, temperature curve, text size, close by itself (also the thermostat and vacuum popups and the header's lists) |
 | House pills | Which pills to show, and their options (below) |
 | Alert pills | Your own rules (below) |
 

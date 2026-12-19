@@ -28,6 +28,8 @@ it needs in Home Assistant, the settings, and troubleshooting, with screenshots.
   ribbon, and collections (a group of cards behind one tile).
 - A **server card** per machine (Unraid, a UniFi gateway, a Raspberry Pi, a VM): dials, trends,
   drive bays and container dots from its Home Assistant sensors ([more](docs/server-card.md)).
+- A **robot vacuums** card: battery, state, start, pause, send home, rooms and the last 7 days
+  ([more](docs/guide/3-widgets.md#robot-vacuums)).
 - **Floor tabs** turn your Home Assistant floors and areas into room cards and room pages by
   themselves ([more](docs/floor-tabs.md)).
 

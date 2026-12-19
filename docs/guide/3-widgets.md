@@ -25,6 +25,7 @@ says so on the tile and links to the right setting; the rest of the page keeps w
 | System alerts | Slack, Discord or a webhook | [System alerts](#system-alerts) |
 | News ticker | Internet access from the container | [News ticker](#news-ticker) |
 | Server card | A machine's sensors in Home Assistant | [Server card](#server-card) |
+| Robot vacuums | `vacuum` entities | [Robot vacuums](#robot-vacuums) |
 
 ## Device cards
 
@@ -356,5 +357,36 @@ Any size works. When the card is too small for everything, it first makes drive 
 smaller, then leaves out status lights, chips, numbers and meters (★ ones stay), and on a very small
 card shows only the ★ metrics, big. Tap a metric for its details and history. Tap nothing in edit
 mode.
+
+## Robot vacuums
+
+Every robot vacuum on one card: the battery as a ring around the robot, what it is doing, what it
+needs (bin full, water tank empty), and its buttons.
+
+![The robot vacuums card](../images/w-vacuums.png)
+
+**Needs:** the vacuum in Home Assistant, as a `vacuum` entity. Any integration works; it was written
+against **iRobot Roomba** and **Shark IQ**. The battery, bin and tank sensors are found by
+themselves when they belong to the same device.
+
+1. Add **Robot vacuums**. It shows every vacuum in Home Assistant, also ones you add later. Pick
+   some under **⚙ → Show** to leave others out, or to give one vacuum its own card.
+2. **Start**, **Pause** / **Resume**, **Stop** and **Send home** are on the card: only the ones the
+   vacuum supports and that make sense right now. A button stays lit until the vacuum confirms.
+3. Tap a vacuum for its popup: the buttons plus **Find it** (it beeps), suction, rooms, the last 7
+   days and its counts.
+
+![The popup of a robot vacuum](../images/popup-vacuum.png)
+
+- **Rooms** show when the vacuum can clean by room: the areas you linked to its map in Home
+  Assistant (the vacuum entity's settings there), or a Shark's own room names. Tap one or more, then
+  **Clean**.
+- **The last 7 days** come from Home Assistant's history: how long it was cleaning each day, without
+  pauses and the way home. Small cards leave the bars out; the popup always has them.
+- When a vacuum is stuck the card turns red and says why in the vacuum's own words. **Offline**
+  means Home Assistant can't reach it.
+
+The same popup opens from a vacuum's device card. It closes by itself after the time set for the
+weather popup ([header options](4-header-and-alarms.md)).
 
 [← Pages](2-pages.md) · [Guide](README.md) · Next: [Header, pills and alarms →](4-header-and-alarms.md)
