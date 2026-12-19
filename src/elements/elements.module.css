@@ -644,6 +644,35 @@
   color: var(--accent);
 }
 
+/* thermostat comfort setting: a note in its own row under the buttons */
+.ccNote {
+  margin-top: -6px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+}
+
+.ccNote[data-pending] {
+  color: var(--accent);
+}
+
+/* tapped, waiting for the thermostat to confirm */
+.modeBtn[data-pending] {
+  animation: ccPending 1.2s ease-in-out infinite;
+}
+
+@keyframes ccPending {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modeBtn[data-pending] {
+    animation: none;
+  }
+}
+
 /* thermostat "Resume schedule": ends a hold */
 .resumeBtn {
   padding: 7px 14px;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { callSvc } from '../lib/ha/service';
 import { lightCaps } from './lightCaps';
-import { modeLabel, presetHoldOf } from './thermostatModel';
+import { cap, modeLabel, presetHoldOf } from './thermostatModel';
 import styles from './elements.module.css';
 
 /**
@@ -214,6 +214,41 @@ export function ClimateControls({
     setResumed(true);
   };
 
+  // ecobee comfort setting (Home / Sleep / Away). The ecobee doesn't announce
+  // it over HomeKit; HA reads it once a minute. So a tap lights the button
+  // at once ("Setting Home…") and asks HA for a fresh read (HA runs it
+  // ~10 s later), with a second ask in case the ecobee was still switching.
+  // Picking one is a hold; when the ecobee is on a hand-set hold or a custom
+  // comfort setting, the select reads "unknown" and no button is lit.
+  const comfortState = comfort?.state ?? '';
+  const [pendingComfort, setPendingComfort] = useState<string | null>(null);
+  useEffect(() => {
+    if (pendingComfort && comfortState === pendingComfort) setPendingComfort(null);
+  }, [comfortState, pendingComfort]);
+  useEffect(() => {
+    if (!pendingComfort) return;
+    const t = setTimeout(() => setPendingComfort(null), 90_000);
+    return () => clearTimeout(t);
+  }, [pendingComfort]);
+  const pickComfort = async (m: string) => {
+    if (!comfort) return;
+    const sel = comfort.entity_id;
+    setPendingComfort(m);
+    await callSvc('select', 'select_option', { option: m }, { entity_id: sel });
+    const reread = () => callSvc('homeassistant', 'update_entity', undefined, { entity_id: sel });
+    void reread();
+    setTimeout(reread, 12_000);
+  };
+  const comfortNote = pendingComfort
+    ? `Setting ${cap(pendingComfort.replace(/_/g, ' '))}…`
+    : comfortState === 'unavailable'
+      ? 'Not reachable right now'
+      : !comfortOpts.includes(comfortState)
+        ? 'Now on a hold or a custom setting · picking one holds it'
+        : clearHold
+          ? 'Picking one holds it · Resume schedule ends a hold'
+          : 'Picking one holds it';
+
   const setTarget = (t: number) =>
     callSvc('climate', 'set_temperature', { temperature: round(t) }, { entity_id: id });
   const setRange = (lo: number, hi: number) =>
@@ -319,13 +354,39 @@ export function ClimateControls({
       {pills('Fan', fanModes, String(a.fan_mode ?? ''), (m) =>
         callSvc('climate', 'set_fan_mode', { fan_mode: m }, { entity_id: id }),
       )}
-      {comfort && comfortOpts.length > 0
-        ? pills('Comfort', comfortOpts, comfort.state, (m) =>
-            callSvc('select', 'select_option', { option: m }, { entity_id: comfort.entity_id }),
-          )
-        : pills('Preset', presets, String(a.preset_mode ?? ''), (m) =>
-            callSvc('climate', 'set_preset_mode', { preset_mode: m }, { entity_id: id }),
-          )}
+      {comfort && comfortOpts.length > 0 ? (
+        <>
+          <span class={styles.ccLabel}>Comfort</span>
+          <div class={styles.modeRow} role="group" aria-label="Comfort">
+            {comfortOpts.map((m) => {
+              const on = (pendingComfort ?? comfortState) === m;
+              return (
+                <button
+                  key={m}
+                  class={`${styles.modeBtn}${on ? ` ${styles.modeActive}` : ''}`}
+                  data-pending={pendingComfort === m ? '' : undefined}
+                  aria-pressed={on}
+                  onClick={() => void pickComfort(m)}
+                >
+                  {m.replace(/_/g, ' ')}
+                </button>
+              );
+            })}
+          </div>
+          <span aria-hidden="true" />
+          <span
+            class={styles.ccNote}
+            data-pending={pendingComfort ? '' : undefined}
+            aria-live="polite"
+          >
+            {comfortNote}
+          </span>
+        </>
+      ) : (
+        pills('Preset', presets, String(a.preset_mode ?? ''), (m) =>
+          callSvc('climate', 'set_preset_mode', { preset_mode: m }, { entity_id: id }),
+        )
+      )}
     </div>
   );
 }
