@@ -55,19 +55,19 @@ slightly fainter than the time.
 House pill option **Robot vacuum needs help** (`header.vacuums`, default on): a red pill while any
 `vacuum.*` entity needs a hand, "<name>: <what it says>" ("<name> needs help" when that is long or
 missing, "2 vacuums need help" for more). It opens `VacuumHelpDialog`: each one with its room, what
-is wrong and since when; a row opens the vacuum's own popup. `src/lib/ha/vacuumHelp.ts` decides, for
-the pill, the Robot vacuums widget and the popup alike (`helpOf`):
+is wrong and since when; a row opens the vacuum's own popup.
 
-- state `error` always counts (Roomba and most integrations);
-- a reported problem (`error`, `error_message`, or Shark's `last_error_message` with a
-  `last_error_code` above 0) counts while the vacuum is paused or stopped away from its dock;
-- while it still says cleaning or returning, the problem only counts when it was not there yet as
-  that state began: one look in HA's history per state change (`useStartLookup`). Shark never
-  reports `error` and can keep an old code. A low battery doesn't count on the way home.
+Home Assistant decides, haview shows it: `binary_sensor.<vacuum>_needs_help` (HA package
+`robot_vacuum_help`, one sensor per vacuum) is on while that vacuum needs a hand, with `problem`
+(the text) and `since`. It also covers a Shark, which never reports `error`, and a vacuum that
+stopped away from its dock without saying why. The Alexa and Slack automations use the same sensor,
+so a new rule goes there. `helpOf` in `src/lib/ha/vacuumHelp.ts` reads it for the pill, the Robot
+vacuums widget and the popup alike. A vacuum without such a sensor only counts while its own state
+is `error`.
 
-Docked or moving again = no pill. **Clear** keeps the vacuum's `last_changed` in this browser
-(`haview.vacuumPillCleared`), so it hides the pill on that screen only; the mark goes away once the
-vacuum was helped, also when this screen was off in between.
+Docked or moving again = no pill. **Clear** keeps the sensor's `since` in this browser
+(`haview.vacuumPillCleared`), so it hides the pill on that screen only, until the vacuum was helped
+and gets stuck again: then `since` is a new one.
 
 ## Plex viewer pills (2026-12-09)
 
