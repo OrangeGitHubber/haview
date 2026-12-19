@@ -6,6 +6,9 @@ import { usePlace, whereText } from '../lib/ha/areaOf';
 import { displayName } from '../lib/names';
 import { MdiIcon } from '../components/MdiIcon';
 import { Modal } from '../components/Modal';
+import { settings } from '../lib/settings';
+import { useAutoClose } from '../lib/useAutoClose';
+import hs from '../components/pageHeader.module.css';
 import { ClimateControls } from './DeviceControls';
 import {
   ACTION_ICON,
@@ -25,6 +28,7 @@ import {
   type SensorSpot,
   type ThermostatParts,
 } from './thermostatModel';
+import { justHeld, withPicked } from './setPoints';
 import { useActionHistory } from './useActionHistory';
 import el from './elements.module.css';
 import styles from './thermostat.module.css';
@@ -46,6 +50,8 @@ export function useThermostatParts(id: string): ThermostatParts {
 
 /** ecobee comfort setting (Home / Away / Sleep) or the climate's own preset (Hold, Away) */
 export function comfortText(entity: HassEntity, comfort: HassEntity | undefined): string | null {
+  // set points just changed by hand: no longer Home / Sleep / Away
+  if (comfort && justHeld(entity.entity_id)) return null;
   if (comfort && comfort.state && comfort.state !== 'unknown' && comfort.state !== 'unavailable')
     return cap(comfort.state);
   const p = entity.attributes.preset_mode;
@@ -211,10 +217,24 @@ function SpotRow({ spot }: { spot: SensorSpot }) {
   );
 }
 
+/** the countdown bar of a popup that closes by itself (useAutoClose) */
+export function CloseTimer({ secs, round }: { secs: number; round: number }) {
+  if (secs <= 0) return null;
+  return (
+    <div
+      key={round}
+      class={`${hs.wxTimer} ${hs.listTimer}`}
+      style={{ animationDuration: `${secs}s` }}
+      aria-hidden="true"
+    />
+  );
+}
+
 /**
  * The thermostat popup, in the device popup's card style (DevicePopup): a
  * colour bar in the action's colour, name + room, the reading big with what
  * it is doing, then the controls, the last 24 hours and the room sensors.
+ * Closes by itself like the pill lists (header.weatherClose).
  */
 export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClose: () => void }) {
   const entity = useEntity(entityId).value;
@@ -224,7 +244,7 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
   const name = displayName(entity, entityId);
   const action = actionOf(entity);
   const tone = actionTone(action);
-  const target = entity ? targetText(entity) : null;
+  const target = entity ? targetText(withPicked(entity)) : null;
   const hum = entity ? humidityOf(entity) : null;
   const preset = entity ? comfortText(entity, comfort) : null;
   const line = entity
@@ -236,6 +256,8 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
         .filter(Boolean)
         .join(' · ')
     : 'Not found in Home Assistant';
+  const secs = settings.value.header.weatherClose;
+  const round = useAutoClose(secs, onClose);
 
   return (
     <Modal onClose={onClose} maxWidth={480} label={name}>
@@ -279,6 +301,7 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
           )}
         </div>
       </div>
+      <CloseTimer secs={secs} round={round} />
     </Modal>
   );
 }

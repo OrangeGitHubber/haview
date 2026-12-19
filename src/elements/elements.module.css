@@ -656,6 +656,15 @@
   color: var(--accent);
 }
 
+/* under the set points: keeps its line when empty */
+.ccSetNote {
+  min-height: 1.3em;
+}
+
+.ccSetNote[data-refused] {
+  color: var(--red);
+}
+
 /* tapped, waiting for the thermostat to confirm */
 .modeBtn[data-pending] {
   animation: ccPending 1.2s ease-in-out infinite;

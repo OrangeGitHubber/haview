@@ -13,7 +13,8 @@ import { LightControls, MediaControls } from './DeviceControls';
 import { hasExtraControls } from './lightCaps';
 import { settings } from '../lib/settings';
 import { DeviceDetails, mainAction } from './DeviceDetails';
-import { ThermostatPopup } from './ThermostatPopup';
+import { useAutoClose } from '../lib/useAutoClose';
+import { CloseTimer, ThermostatPopup } from './ThermostatPopup';
 import styles from './elements.module.css';
 
 /** "2 h 5 min", "40 min", "3 days" */
@@ -63,11 +64,15 @@ function DeviceCardPopup({ entityId, onClose }: { entityId: string; onClose: () 
     return () => clearTimeout(t);
   }, [armed]);
   useEffect(() => setArmed(false), [entity?.state]);
+  // a thermostat in the details style closes by itself like ThermostatPopup
+  const secs = domain === 'climate' ? settings.value.header.weatherClose : 0;
+  const round = useAutoClose(secs, onClose);
 
   if (settings.value.devicePopup === 'details')
     return (
       <Modal onClose={onClose} maxWidth={560} label={displayName(entity, entityId)}>
         <DeviceDetails entityId={entityId} entity={entity} place={place} onClose={onClose} />
+        <CloseTimer secs={secs} round={round} />
       </Modal>
     );
 

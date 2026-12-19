@@ -15,6 +15,7 @@ import {
   ThermostatPopup,
   useThermostatParts,
 } from './ThermostatPopup';
+import { withPicked } from './setPoints';
 import el from './elements.module.css';
 import styles from './thermostat.module.css';
 
@@ -122,7 +123,7 @@ function Panel({
   const name = displayName(entity, id);
   const now = currentOf(entity);
   const hum = humidityOf(entity);
-  const target = targetText(entity);
+  const target = targetText(withPicked(entity));
   const preset = comfortText(entity, comfort);
   const outside = outdoor && Number.isFinite(Number(outdoor.state)) ? Number(outdoor.state) : null;
 

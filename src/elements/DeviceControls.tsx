@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { callSvc } from '../lib/ha/service';
 import { lightCaps } from './lightCaps';
-import { cap, modeLabel, presetHoldOf } from './thermostatModel';
+import { cap, modeLabel, presetHoldOf, targetsOf, targetText } from './thermostatModel';
+import { forgetSet, gapOf, justHeld, nudge, pendingSetOf, pointsText, withPicked } from './setPoints';
 import styles from './elements.module.css';
 
 /**
@@ -183,19 +184,15 @@ export function ClimateControls({
   const id = entity.entity_id;
   const a = entity.attributes;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  const target = n(a.temperature);
-  const low = n(a.target_temp_low);
-  const high = n(a.target_temp_high);
+  // the set points as picked, while a change is on its way (setPoints)
+  const { single: target, low, high } = targetsOf(withPicked(entity));
   const current = n(a.current_temperature);
-  const step =
-    n(a.target_temp_step) ?? (String(a.temperature_unit ?? '').includes('C') ? 0.5 : 1);
   const strs = (v: unknown): string[] =>
     Array.isArray(v) ? v.filter((m: unknown): m is string => typeof m === 'string') : [];
   const modes = strs(a.hvac_modes);
   const fanModes = strs(a.fan_modes);
   const presets = strs(a.preset_modes);
   const comfortOpts = comfort ? strs(comfort.attributes.options) : [];
-  const round = (t: number) => Math.round(t * 10) / 10;
 
   // Resume schedule: ends a hold (a set point changed by hand). An ecobee has a
   // Clear hold button but doesn't say whether a hold is on, so it is always
@@ -254,6 +251,7 @@ export function ClimateControls({
   }, [resumeStage]);
 
   const resume = async () => {
+    forgetSet(id);
     if (clearHold) await callSvc('button', 'press', undefined, { entity_id: clearHold });
     else await callSvc('climate', 'set_preset_mode', { preset_mode: 'none' }, { entity_id: id });
     setResumed(true);
@@ -266,11 +264,15 @@ export function ClimateControls({
   };
   const pickComfort = async (m: string) => {
     if (!comfort) return;
+    forgetSet(id);
     setResumeStage(null);
     setPendingComfort(m);
     await callSvc('select', 'select_option', { option: m }, { entity_id: comfort.entity_id });
     rereadComfort();
   };
+  // a set point changed by hand ends Home / Sleep / Away at once; the ecobee's
+  // own answer ("unknown") comes some 10 s later
+  const byHand = justHeld(id) && !pendingComfort;
   const comfortNote = pendingComfort
     ? `Setting ${comfortName(pendingComfort)}…`
     : comfortState === 'unavailable'
@@ -281,32 +283,42 @@ export function ClimateControls({
           ? comfortOpts.includes(comfortState)
             ? `Back on schedule · it runs ${comfortName(comfortState)} now`
             : 'Back on schedule · it runs a custom setting now'
-          : !comfortOpts.includes(comfortState)
+          : byHand || !comfortOpts.includes(comfortState)
             ? 'Now on a hold or a custom setting · picking one holds it'
             : clearHold
               ? 'Picking one holds it · Resume schedule ends a hold'
               : 'Picking one holds it';
 
-  const setTarget = (t: number) =>
-    callSvc('climate', 'set_temperature', { temperature: round(t) }, { entity_id: id });
-  const setRange = (lo: number, hi: number) =>
-    callSvc(
-      'climate',
-      'set_temperature',
-      { target_temp_low: round(lo), target_temp_high: round(hi) },
-      { entity_id: id },
-    );
+  const range = low !== null && high !== null;
+  const gap = gapOf(entity, !!clearHold);
+  const tap = (which: 'temp' | 'low' | 'high', dir: 1 | -1) => {
+    setResumeStage(null);
+    setPendingComfort(null);
+    nudge(entity, which, dir, gap, comfort?.entity_id);
+  };
+  const change = pendingSetOf(id);
+  // always there (blank when there's nothing to say), so the popup doesn't
+  // change height and move the buttons between taps
+  const setNote = !change
+    ? range && clearHold
+      ? `Heat and cool stay at least ${gap}° apart`
+      : ''
+    : change.stage === 'set'
+      ? `Set to ${pointsText(change.want)}${clearHold ? ' · a hold, Resume schedule ends it' : ''}`
+      : change.stage === 'refused'
+        ? `The thermostat is on ${targetText(entity) ?? '–'}, it didn't take ${pointsText(change.want)}`
+        : `Setting ${pointsText(change.want)}…`;
 
   // one grid for every row: the labels in a column on the left, the steppers
   // and pills lined up on the right
-  const stepper = (label: string | null, value: number, onSet: (v: number) => void) => {
+  const stepper = (label: string | null, value: number, which: 'temp' | 'low' | 'high') => {
     const ctl = (
       <div class={styles.tempRow} role="group" aria-label={label ?? 'Set to'}>
-        <button class={styles.tempBtn} onClick={() => onSet(value - step)} aria-label="Lower">
+        <button class={styles.tempBtn} onClick={() => tap(which, -1)} aria-label="Lower">
           −
         </button>
-        <span class={styles.tempTarget}>{round(value)}°</span>
-        <button class={styles.tempBtn} onClick={() => onSet(value + step)} aria-label="Higher">
+        <span class={styles.tempTarget}>{Math.round(value * 10) / 10}°</span>
+        <button class={styles.tempBtn} onClick={() => tap(which, 1)} aria-label="Higher">
           +
         </button>
       </div>
@@ -354,8 +366,8 @@ export function ClimateControls({
       )}
       {entity.state !== 'off' && low !== null && high !== null ? (
         <>
-          {stepper('Heat to', low, (v) => setRange(Math.min(v, high - step), high))}
-          {stepper('Cool to', high, (v) => setRange(low, Math.max(v, low + step)))}
+          {stepper('Heat to', low, 'low')}
+          {stepper('Cool to', high, 'high')}
         </>
       ) : (
         entity.state !== 'off' &&
@@ -363,8 +375,21 @@ export function ClimateControls({
         stepper(
           entity.state === 'heat' ? 'Heat to' : entity.state === 'cool' ? 'Cool to' : 'Set to',
           target,
-          setTarget,
+          'temp',
         )
+      )}
+      {entity.state !== 'off' && (range || target !== null) && (
+        <>
+          <span aria-hidden="true" />
+          <span
+            class={`${styles.ccNote} ${styles.ccSetNote}`}
+            data-pending={change?.stage === 'edit' || change?.stage === 'sent' ? '' : undefined}
+            data-refused={change?.stage === 'refused' ? '' : undefined}
+            aria-live="polite"
+          >
+            {setNote}
+          </span>
+        </>
       )}
       {(clearHold || presetHold || resumed) && (
         <>
@@ -386,7 +411,10 @@ export function ClimateControls({
         'Mode',
         modes,
         entity.state,
-        (m) => callSvc('climate', 'set_hvac_mode', { hvac_mode: m }, { entity_id: id }),
+        (m) => {
+          forgetSet(id);
+          void callSvc('climate', 'set_hvac_mode', { hvac_mode: m }, { entity_id: id });
+        },
         modeLabel,
       )}
       {pills('Fan', fanModes, String(a.fan_mode ?? ''), (m) =>
@@ -397,7 +425,7 @@ export function ClimateControls({
           <span class={styles.ccLabel}>Comfort</span>
           <div class={styles.modeRow} role="group" aria-label="Comfort">
             {comfortOpts.map((m) => {
-              const on = (pendingComfort ?? comfortState) === m;
+              const on = (pendingComfort ?? (byHand ? '' : comfortState)) === m;
               return (
                 <button
                   key={m}
@@ -421,9 +449,10 @@ export function ClimateControls({
           </span>
         </>
       ) : (
-        pills('Preset', presets, String(a.preset_mode ?? ''), (m) =>
-          callSvc('climate', 'set_preset_mode', { preset_mode: m }, { entity_id: id }),
-        )
+        pills('Preset', presets, String(a.preset_mode ?? ''), (m) => {
+          forgetSet(id);
+          void callSvc('climate', 'set_preset_mode', { preset_mode: m }, { entity_id: id });
+        })
       )}
     </div>
   );
