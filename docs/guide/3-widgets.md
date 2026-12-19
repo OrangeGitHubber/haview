@@ -387,8 +387,8 @@ themselves when they belong to the same device.
   **Clean**.
 - **The last 7 days** come from Home Assistant's history: how long it was cleaning each day, without
   pauses and the way home. Small cards leave the bars out; the popup always has them.
-- When a vacuum is stuck the card turns red and says why in the vacuum's own words. **Offline**
-  means Home Assistant can't reach it.
+- When a vacuum is stuck, or stopped somewhere and not on its dock, the card turns red and says
+  why. **Offline** means Home Assistant can't reach it.
 
 The same popup opens from a vacuum's device card. It closes by itself after the time set for the
 weather popup ([header options](4-header-and-alarms.md)).

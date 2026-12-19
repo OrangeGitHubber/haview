@@ -19,14 +19,15 @@ export type Doing =
   | 'error'
   | 'offline';
 
-/** `help` = it needs a hand (vacuumHelp.ts): a stuck Shark still says it is cleaning */
+/** `help` = it needs a hand (vacuumHelp.ts), also when its own state doesn't say so */
 export function doingOf(
   e: HassEntity | undefined,
   charging = false,
   help: VacuumHelp | null = null,
 ): Doing {
+  if (!e || e.state === 'unavailable' || e.state === 'unknown') return 'offline';
   if (help) return 'error';
-  switch (e?.state) {
+  switch (e.state) {
     case 'cleaning':
     case 'on':
       return 'cleaning';
@@ -290,9 +291,8 @@ export function batteryOf(e: HassEntity, sensor: HassEntity | undefined): number
 }
 
 /**
- * What is wrong, in the vacuum's own words. Shark keeps its last error around
- * long after it was solved, so without a need for help only a problem the
- * vacuum reports right now (`error`, Roomba) counts.
+ * What is wrong. Without a need for help only a problem the vacuum reports
+ * right now (`error`, Roomba) counts.
  */
 export function problemOf(e: HassEntity, help: VacuumHelp | null): string | null {
   if (help) return help.problem;

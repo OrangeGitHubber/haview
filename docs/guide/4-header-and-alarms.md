@@ -130,9 +130,9 @@ Turn it on or off under **House pills → New batteries?**.
 
 ## Stuck vacuum
 
-A red pill, *Upstairs Roomba: Left wheel off floor*, while a robot vacuum is stuck or stopped with a
-problem. Tap it for what is wrong and since when; tap the vacuum to start it again, send it home or
-let it beep.
+A red pill, *Upstairs Roomba: Left wheel off floor*, while a robot vacuum is stuck, or has stopped
+somewhere and is not on its dock. Tap it for what is wrong and since when; tap the vacuum to start
+it again, send it home or let it beep.
 
 ![A stuck vacuum](../images/popup-vacuum-help.png)
 
@@ -140,9 +140,9 @@ The pill goes away by itself once the vacuum is moving again or back on its dock
 on that screen until then; the next time it gets stuck, it is back. A vacuum that is just cleaning
 never shows here.
 
-**Needs:** a `vacuum.*` entity that says what is wrong: the state *error* (Roomba and most others),
-or Shark's *last error*. Shark keeps an old error around after it was solved, so haview only counts
-it while the vacuum stands still away from its dock, or when it came up during this clean.
+**Needs:** a `vacuum.*` entity. One that reports the state *error* works as it is. For the rest (a
+Shark never reports *error*; a vacuum with an empty battery just stops) Home Assistant needs the
+`robot_vacuum_help` package: a sensor `binary_sensor.<vacuum>_needs_help` for each vacuum.
 
 Turn it on or off under **House pills → Robot vacuum needs help**.
 

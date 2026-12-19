@@ -291,7 +291,7 @@ function batteryNewChip(qs: ReplacedQuestion[]): Chip | null {
 }
 
 /** the pill stays one line: a long story is for the dialog */
-const SHORT_PROBLEM = 34;
+const SHORT_PROBLEM = 38;
 
 function vacuumChip(stuck: StuckVacuum[]): Chip | null {
   if (!stuck.length) return null;

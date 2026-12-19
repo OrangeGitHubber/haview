@@ -444,7 +444,7 @@ export function HeaderOptions() {
         {pill(
           'vacuums',
           'Robot vacuum needs help',
-          'A red pill while a robot vacuum is stuck or stopped with a problem: which one, and what it says is wrong. Tap it to start it again, send it home or let it beep. It goes away by itself once the vacuum is moving again or back on its dock; “Clear” hides it on that screen until then. A vacuum that is just cleaning never shows here.',
+          'A red pill while a robot vacuum is stuck, or stopped somewhere and not on its dock: which one, and what is wrong. Tap it to start it again, send it home or let it beep. It goes away by itself once the vacuum is moving again or back on its dock; “Clear” hides it on that screen until then. A vacuum that is just cleaning never shows here. Home Assistant decides it, with its robot_vacuum_help package (binary_sensor.…_needs_help); without that, only a vacuum that reports an error counts.',
         )}
         {pill(
           'systemAlerts',

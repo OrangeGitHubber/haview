@@ -10,7 +10,7 @@ import { fmtDate, fmtTime } from '../lib/datetime';
 import opt from './options.module.css';
 import styles from './pageHeader.module.css';
 
-function since(t: number): string {
+function since(t: string): string {
   const d = new Date(t);
   const time = fmtTime(d, { hour: 'numeric', minute: '2-digit' });
   return new Date().toDateString() === d.toDateString()

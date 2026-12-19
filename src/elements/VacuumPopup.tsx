@@ -5,7 +5,7 @@ import { useEntity } from '../lib/ha/entities';
 import { areas, entityEntries, ensureRegistries } from '../lib/ha/registries';
 import { usePlace, whereText } from '../lib/ha/areaOf';
 import { callSvc } from '../lib/ha/service';
-import { helpOf, useStartLookup } from '../lib/ha/vacuumHelp';
+import { helpOf } from '../lib/ha/vacuumHelp';
 import { fmtDate, fmtTime, startOfDay } from '../lib/datetime';
 import { displayName } from '../lib/names';
 import { settings } from '../lib/settings';
@@ -58,7 +58,6 @@ export interface VacuumView {
 export function useVacuum(id: string): VacuumView {
   useEffect(() => ensureRegistries(), []);
   const entity = useEntity(id).value;
-  useStartLookup([entity]);
   const help = helpOf(entity);
   // reading the registry + every related entity's state here subscribes the caller to them
   const read = (x: string) => useEntity(x).value;
