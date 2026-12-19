@@ -61,20 +61,58 @@
   border-top: 1px solid var(--border);
 }
 
-.entry[data-tone='bad'] {
+.entry[data-tone='bad'],
+.did > [data-tone='bad'] {
   --tone: var(--red);
 }
 
-.entry[data-tone='ok'] {
+.entry[data-tone='ok'],
+.did > [data-tone='ok'] {
   --tone: var(--green);
 }
 
-.entry[data-tone='warn'] {
+.entry[data-tone='warn'],
+.did > [data-tone='warn'] {
   --tone: var(--tone-motion);
 }
 
 .entry[data-tone='key'] {
   --tone: var(--accent);
+}
+
+/* what was done after a PIN entry */
+.did {
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.did > li {
+  --tone: var(--text-dim);
+  display: grid;
+  grid-template-columns: 1.1em minmax(0, 1fr);
+  gap: 0 8px;
+  padding: 3px 0;
+}
+
+.did .icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-top: 0.12em;
+}
+
+.nothing,
+.at {
+  color: var(--text-dim);
+}
+
+.nothing {
+  font-size: var(--fs-xs);
+}
+
+.at {
+  font-size: var(--fs-xs);
+  white-space: nowrap;
 }
 
 .time {
@@ -105,6 +143,7 @@
 .lines {
   margin: 4px 0 0;
   padding-left: 1.1em;
+  list-style: disc;
   color: var(--text-dim);
   font-size: var(--fs-xs);
 }

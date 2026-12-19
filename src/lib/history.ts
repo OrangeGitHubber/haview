@@ -1,3 +1,5 @@
+import { touchUnlock, unlockHeaders } from './pin';
+
 /** Client for the change history (server/history.mjs): who entered the PIN,
     on which screen, and what was changed. Looking needs no PIN. */
 
@@ -11,6 +13,7 @@ export type HistoryKind =
   | 'profile'
   | 'pills'
   | 'connection'
+  | 'action'
   | 'passkey';
 
 export interface HistoryItem {
@@ -35,6 +38,10 @@ export interface HistoryItem {
   app?: string;
   /** wrong PINs before this unlock */
   tries?: number;
+  /** what the PIN was asked for */
+  why?: string;
+  /** what was done with this unlock, oldest first (only in the list of everything) */
+  did?: HistoryItem[];
   /** copied from UniFi's own log, from before haview kept a history */
   imported?: boolean;
   post?: 'wait' | 'queued' | 'sent' | 'failed';
@@ -66,6 +73,21 @@ export async function fetchHistory(q: {
   const r = await fetch(`/config/history?${p}`, { cache: 'no-store' });
   if (!r.ok) throw new Error(`Server returned ${r.status}.`);
   return (await r.json()) as HistoryPage;
+}
+
+/** something done in Home Assistant after the PIN: haview's server doesn't see
+    it, so this screen tells it. A history that can't be reached stops nothing. */
+export function noteAction(
+  a: { what: 'batteryReplaced' | 'batteryNotReplaced'; name: string } | { what: 'usenetBlock'; gb: number },
+): void {
+  void fetch('/config/history', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...unlockHeaders() },
+    body: JSON.stringify(a),
+  }).then(
+    (r) => r.ok && touchUnlock(),
+    () => undefined,
+  );
 }
 
 /** "Kitchen screen", or what is known about a device without a name */

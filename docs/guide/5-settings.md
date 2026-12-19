@@ -160,8 +160,8 @@ a phone profile with the dock navigation and the Daylight look.
 
 ## History
 
-Every PIN entry, newest first, with what was changed, when, and on which screen: app blocks,
-dashboards, pills and connections. The buttons at the top show one kind only. The **History**
+Every PIN entry, newest first, with what was done with it, when, and on which screen: cards added,
+resized or changed, app blocks, header pills, settings and connections. The buttons at the top show one kind only. The **History**
 button in the network traffic tile opens the same list without a PIN. Nothing in haview can clear it.
 
 haview can also post a message for each PIN entry: [change history](../change-history.md).

@@ -134,7 +134,7 @@ function mayChangePin(email) {
  * Check a PIN and hand out an unlock token. Shared by /config/pin/unlock and
  * the older /unifi/unlock. Returns [status, body].
  */
-export function tryUnlock(req, email, pin) {
+export function tryUnlock(req, email, pin, why) {
   if (!pinRequired()) return [200, { ok: true, token: '', until: 0 }];
   if (!currentPin()) {
     return [503, { ok: false, error: "The PIN file can't be read, so changes are locked. Check TRAFFIC_PIN_FILE." }];
@@ -163,7 +163,7 @@ export function tryUnlock(req, email, pin) {
   const until = Date.now() + UNLOCK_MS;
   unlocks.set(token, { email, until });
   console.log(`pin: ${email} unlocked changes`);
-  void recordUnlock(req, email, token);
+  void recordUnlock(req, email, token, why);
   return [200, { ok: true, token, until }];
 }
 
@@ -229,7 +229,7 @@ export async function handlePin(req, res, path) {
   }
 
   if (path === '/config/pin/unlock' && req.method === 'POST') {
-    const [status, out] = tryUnlock(req, email, body.pin);
+    const [status, out] = tryUnlock(req, email, body.pin, body.why);
     json(res, status, out);
     return;
   }

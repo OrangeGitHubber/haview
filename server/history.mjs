@@ -3,7 +3,9 @@
  * was changed, plus a chat message about it.
  *
  *   GET /config/history?kind=firewall|settings|pin&mac=&app=&before=&limit=
- *        → { items, more, posting }   newest first; looking needs no PIN
+ *        → { items, more, posting }   newest first; looking needs no PIN.
+ *        Without a filter: one item per PIN entry, with what was done in `did`
+ *   POST /config/history { what, … }   something done in Home Assistant (ACTIONS)
  *
  * Kept in /data/history/changes.json (the newest KEEP), so it survives updates
  * of the container. Nothing in haview can clear it.
@@ -28,6 +30,7 @@ import {
   registerTest,
   reportStatus,
 } from './connections.mjs';
+import { describeProfile, describePills, entitiesIn } from './describe.mjs';
 
 const DIR = join(DATA, 'history');
 const FILE = join(DIR, 'changes.json');
@@ -47,15 +50,15 @@ const GIVE_UP_MS = 24 * 3600e3;
 
 const GROUPS = {
   firewall: new Set(['app', 'device']),
-  settings: new Set(['profile', 'pills', 'connection', 'passkey']),
-  pin: new Set(['unlock', 'wrong', 'lockout', 'pin']),
+  settings: new Set(['profile', 'pills', 'connection', 'passkey', 'action']),
+  pin: new Set(['wrong', 'lockout', 'pin']),
 };
 
 /* ---------- the store ---------- */
 
 /**
  * items, newest first: { id, at, kind, group, text, lines?, who, screen, profile?,
- *   on?, mac?, device?, appId?, app?, tries?, post? }
+ *   on?, mac?, device?, appId?, app?, tries?, why?, name?, post? }
  *   post: 'wait' = not in a message yet, 'sent' = handed to Home Assistant, 'failed' = gave up
  * outbox: messages still to deliver: { id, at, event, title, icon, message, alert, items, tries, next }
  */
@@ -247,7 +250,7 @@ const recorder = (fn) => (req, who, ...rest) => {
 const wrongs = new Map();
 const WRONG_MS = 10 * 60e3;
 
-export const recordUnlock = recorder(async (c, token) => {
+export const recordUnlock = recorder(async (c, token, why) => {
   const w = wrongs.get(c.key);
   wrongs.delete(c.key);
   const tries = w && c.at - w.at < WRONG_MS ? w.tries : 0;
@@ -257,7 +260,12 @@ export const recordUnlock = recorder(async (c, token) => {
     for (const i of store.items) if (i.group === w.group && i.post === 'wait') i.group = group;
     cancel(w.group);
   }
-  await add(c, group, { kind: 'unlock', text: 'PIN entered', ...(tries ? { tries } : {}) });
+  await add(c, group, {
+    kind: 'unlock',
+    text: 'PIN entered',
+    ...(clean(why) ? { why: clean(why, 80) } : {}),
+    ...(tries ? { tries } : {}),
+  });
 });
 
 export const recordWrongPin = recorder(async (c, lockedOut) => {
@@ -282,137 +290,108 @@ export function recordLock(token) {
 /** item: { kind, text, … } see the store above */
 export const recordChange = recorder((c, item) => add(c, groupFor(c), item));
 
-/** entry id → the profile as it was before this entry's first save */
+/* ---------- dashboards and pills: what is different ---------- */
+
+/** entity id → { name, at }: names in Home Assistant, '' = none found */
+const haNames = new Map();
+const NAME_MS = 60 * 60e3;
+const knownNames = () => Object.fromEntries([...haNames].flatMap(([id, n]) => (n.name ? [[id, n.name]] : [])));
+
+/** look up the names of these entities; true when there are new ones */
+async function learnNames(ids) {
+  const want = ids.filter((id) => !(Date.now() - haNames.get(id)?.at < NAME_MS)).slice(0, 40);
+  const ha = want.length ? await getConnection().catch(() => null) : null;
+  if (!ha) return false;
+  const signal = AbortSignal.timeout(2500);
+  const got = await Promise.all(
+    want.map(async (id) => {
+      try {
+        const r = await fetch(`${ha.hassUrl}/api/states/${id}`, {
+          headers: { Authorization: `Bearer ${ha.token}` },
+          signal,
+        });
+        if (!r.ok && r.status !== 404) return false;
+        const name = clean(r.ok ? (await r.json())?.attributes?.friendly_name : '', 60);
+        haNames.set(id, { name, at: Date.now() });
+        return !!name;
+      } catch {
+        return false; // no answer: the id will do
+      }
+    }),
+  );
+  return got.some(Boolean);
+}
+
+/** entry id → how it was before this entry's first save */
 const before = new Map();
 
 /**
- * A profile was saved. The editor saves at every step, so saves made with the
- * same unlock become one entry: the difference with how it was at the start.
+ * A dashboard or the shared pills were saved. The editor saves at every step,
+ * so saves made with the same unlock become one entry: the difference with how
+ * it was at the start.
  */
-export const recordProfile = recorder(async (c, name, old, now) => {
+async function addDiff(c, { kind, name, text, created, old, now, describe }) {
   const group = groupFor(c);
-  const open = store.items.find(
-    (i) => i.group === group && i.kind === 'profile' && i.name === name && before.has(i.id),
-  );
-  if (open) {
-    const lines = describeProfile(before.get(open.id), now);
-    if (lines.length) Object.assign(open, { lines, until: c.at });
-    else {
-      // changed back: nothing left to tell
-      store.items.splice(store.items.indexOf(open), 1);
-      before.delete(open.id);
-    }
+  let e = store.items.find((i) => i.group === group && i.kind === kind && i.name === name && before.has(i.id));
+  const was = e ? before.get(e.id) : old;
+  const lines = () => (was ? describe(was, now, knownNames()) : []);
+  const l = lines();
+  if (e && !l.length) {
+    // changed back: nothing left to tell
+    store.items.splice(store.items.indexOf(e), 1);
+    before.delete(e.id);
+    return save();
+  }
+  if (e) {
+    Object.assign(e, { lines: l, until: c.at });
     await save();
     schedule(group);
-    return;
+  } else {
+    if (old && !l.length) return;
+    e = await add(c, group, { kind, name, text: old ? text : created, ...(l.length ? { lines: l } : {}) });
+    if (!old) return;
+    const { id } = e;
+    before.set(id, old);
+    // without messages nothing closes the entry; a long pause does
+    setTimeout(() => before.delete(id), EDIT_MAX_WAIT_MS).unref();
   }
-  const lines = old ? describeProfile(old, now) : [];
-  if (old && !lines.length) return;
-  const e = await add(c, group, {
+  // saved with the ids first, because asking Home Assistant takes a moment
+  if (await learnNames(entitiesIn(was, now))) {
+    e.lines = lines();
+    await save();
+  }
+}
+
+export const recordProfile = recorder((c, name, old, now) =>
+  addDiff(c, {
     kind: 'profile',
     name,
-    text: old ? `Dashboard “${name}” changed` : `Dashboard “${name}” created`,
-    ...(lines.length ? { lines } : {}),
-  });
-  if (old) {
-    before.set(e.id, old);
-    // without messages nothing closes the entry; a long pause does
-    setTimeout(() => before.delete(e.id), EDIT_MAX_WAIT_MS).unref();
-  }
-});
+    text: `Dashboard “${name}” changed`,
+    created: `Dashboard “${name}” created`,
+    old,
+    now,
+    describe: describeProfile,
+  }),
+);
 
-/* ---------- what changed in a profile ---------- */
+/** the header pills every dashboard shares: { alerts, names } */
+export const recordPills = recorder((c, old, now) =>
+  addDiff(c, {
+    kind: 'pills',
+    name: 'shared',
+    text: 'Header pills shared by every dashboard changed',
+    old: old ?? {},
+    now,
+    describe: (a, b, names) => describePills(a?.alerts, b?.alerts, { ...names, ...a?.names, ...b?.names }),
+  }),
+);
 
-const words = (k) =>
-  String(k)
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .toLowerCase();
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const isPlain = (v) => v === null || v === undefined || ['string', 'number', 'boolean'].includes(typeof v);
-const show = (v) =>
-  v === true ? 'on' : v === false ? 'off' : v === undefined || v === null || v === '' ? 'default' : clean(v, 40);
-const keysOf = (a, b) => [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])];
-
-function cardName(e, names) {
-  const o = e.options ?? {};
-  const id = typeof o.entityId === 'string' ? o.entityId : '';
-  const label = clean(o.title || names?.[id] || id, 50);
-  return label ? `${label} (${words(e.type)})` : `${words(e.type)} card`;
-}
-
-/** two versions of a dashboard profile → lines that say what is different */
-export function describeProfile(a, b) {
-  const out = [];
-  const pa = Array.isArray(a?.pages) ? a.pages : [];
-  const pb = Array.isArray(b?.pages) ? b.pages : [];
-  const names = { ...(a?.entityNames ?? {}), ...(b?.entityNames ?? {}) };
-  for (const p of pa) if (!pb.some((x) => x.id === p.id)) out.push(`Page “${clean(p.title, 50)}” removed`);
-  for (const p of pb) {
-    const was = pa.find((x) => x.id === p.id);
-    const title = clean(p.title, 50);
-    if (!was) {
-      out.push(`Page “${title}” added`);
-      continue;
-    }
-    if (was.title !== p.title) out.push(`Page “${clean(was.title, 50)}” renamed to “${title}”`);
-    const ea = Array.isArray(was.elements) ? was.elements : [];
-    const eb = Array.isArray(p.elements) ? p.elements : [];
-    for (const e of ea)
-      if (!eb.some((x) => x.id === e.id)) out.push(`${title}: ${cardName(e, names)} removed`);
-    let moved = !same(
-      ea.map((e) => e.id).filter((id) => eb.some((x) => x.id === id)),
-      eb.map((e) => e.id).filter((id) => ea.some((x) => x.id === id)),
-    );
-    for (const e of eb) {
-      const old = ea.find((x) => x.id === e.id);
-      if (!old) {
-        out.push(`${title}: ${cardName(e, names)} added`);
-        continue;
-      }
-      const ks = keysOf(old.options, e.options).filter((k) => !same(old.options?.[k], e.options?.[k]));
-      if (ks.length) out.push(`${title}: ${cardName(e, names)}: ${ks.slice(0, 5).map(words).join(', ')} changed`);
-      const { options: _a, ...ra } = old;
-      const { options: _b, ...rb } = e;
-      if (!same(ra, rb)) moved = true;
-    }
-    if (moved) out.push(`${title}: cards moved or resized`);
-    const rest = keysOf(was, p).filter(
-      (k) => !['id', 'title', 'elements'].includes(k) && !same(was[k], p[k]),
-    );
-    for (const k of rest)
-      out.push(
-        isPlain(was[k]) && isPlain(p[k])
-          ? `${title}: ${words(k)} ${show(was[k])} → ${show(p[k])}`
-          : `${title}: ${words(k)} changed`,
-      );
-  }
-  if (
-    !same(
-      pa.map((p) => p.id).filter((id) => pb.some((x) => x.id === id)),
-      pb.map((p) => p.id).filter((id) => pa.some((x) => x.id === id)),
-    )
-  )
-    out.push('Pages put in another order');
-  for (const k of keysOf(a, b)) {
-    if (k === 'pages' || k === 'version' || same(a?.[k], b?.[k])) continue;
-    const [x, y] = [a?.[k], b?.[k]];
-    if (isPlain(x) && isPlain(y)) {
-      out.push(`${words(k)}: ${show(x)} → ${show(y)}`);
-      continue;
-    }
-    const inner = Array.isArray(x) || Array.isArray(y) ? [] : keysOf(x, y).filter((i) => !same(x?.[i], y?.[i]));
-    if (inner.length && inner.length <= 3)
-      for (const i of inner)
-        out.push(
-          isPlain(x?.[i]) && isPlain(y?.[i])
-            ? `${words(k)}, ${words(i)}: ${show(x?.[i])} → ${show(y?.[i])}`
-            : `${words(k)}, ${words(i)} changed`,
-        );
-    else out.push(`${words(k)} changed`);
-  }
-  return out.length > 40 ? [...out.slice(0, 39), `and ${out.length - 39} more`] : out;
-}
+/** done in Home Assistant from a screen, after the PIN: the screen reports it */
+const ACTIONS = {
+  batteryReplaced: (b) => `Batteries of ${clean(b.name, 60) || 'a device'} marked as replaced`,
+  batteryNotReplaced: (b) => `Batteries of ${clean(b.name, 60) || 'a device'} marked as not replaced`,
+  usenetBlock: (b) => `Usenet block of ${Math.round(Number(b.gb) * 10) / 10 || '?'} GB added`,
+};
 
 /* ---------- the message ---------- */
 
@@ -485,13 +464,14 @@ export function compose(all, fresh) {
   facts.push(`🖥️ ${esc(s.device)}${s.ip ? ` at ${esc(s.ip)}` : ''}${s.away ? ' (outside the house)' : ''}`);
   const who = unlock?.who ?? first.who;
   if (who) facts.push(`👤 signed in as ${esc(who.split('@')[0])}`);
+  if (unlock?.why && isFirst) facts.push(`🎯 asked for: ${esc(unlock.why)}`);
 
   const parts = [facts.join('  ·  ')];
   if (lockout) parts.push('Changes are locked on every screen for 15 minutes.');
   if (fw.length) parts.push(block('Firewall', firewallLines(fw)));
   for (const i of other)
     parts.push(i.lines?.length ? block(esc(i.text), i.lines.map((l) => `• ${esc(l)}`)) : `*${esc(i.text)}*`);
-  if (unlock && isFirst && !fw.length && !other.length) parts.push('Nothing was changed.');
+  if (unlock && isFirst && !fw.length && !other.length) parts.push('Nothing changed yet. If something does, another message follows.');
   // what happened, for a script that decides where it goes and whether it pings
   const event = lockout
     ? 'locked_out'
@@ -666,12 +646,21 @@ onConnectionEdit(recordConnection);
 
 /* ---------- HTTP ---------- */
 
-export async function handleHistory(req, res) {
+export async function handleHistory(req, res, { email, readBody }) {
   const send = (status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
   };
-  if (req.method !== 'GET') return send(405, { ok: false, error: 'GET only' });
+  if (req.method === 'POST') {
+    // guardWrite (server.mjs) has checked the PIN
+    if (req.headers['x-haview'] !== '1') return send(403, { ok: false, error: 'Cross-site request refused.' });
+    const b = await readBody(req).catch(() => null);
+    const say = typeof b?.what === 'string' && Object.hasOwn(ACTIONS, b.what) ? ACTIONS[b.what] : null;
+    if (!say) return send(400, { ok: false, error: 'Unknown action.' });
+    void recordChange(req, email, { kind: 'action', text: say(b) });
+    return send(200, { ok: true });
+  }
+  if (req.method !== 'GET') return send(405, { ok: false, error: 'GET or POST only' });
   await loadHistory();
   const q = new URL(req.url, 'http://x').searchParams;
   const kinds = GROUPS[q.get('kind') ?? ''];
@@ -679,17 +668,28 @@ export async function handleHistory(req, res) {
   const app = q.get('app');
   const from = Number(q.get('before')) || Infinity;
   const limit = Math.min(200, Math.max(1, Number(q.get('limit')) || 60));
-  const hits = store.items.filter(
-    (i) =>
+  // everything: one entry per PIN, holding what was done with it
+  const byPin = !kinds && !mac && app === null;
+  const did = new Map(byPin ? store.items.filter((i) => i.kind === 'unlock').map((i) => [i.group, []]) : []);
+  const hits = store.items.filter((i) => {
+    if (byPin && i.kind !== 'unlock' && did.has(i.group)) {
+      // the wrong tries before it are counted on the PIN entry itself
+      if (i.kind !== 'wrong') did.get(i.group).unshift(i);
+      return false;
+    }
+    return (
       i.at < from &&
       (!kinds || kinds.has(i.kind)) &&
       (!mac || i.mac === mac) &&
-      (app === null || (app === 'all' ? i.kind === 'device' : String(i.appId) === app)),
-  );
+      (app === null || (app === 'all' ? i.kind === 'device' : String(i.appId) === app))
+    );
+  });
   const c = posting();
   return send(200, {
     ok: true,
-    items: hits.slice(0, limit).map(({ post, ...i }) => ({ ...i, ...(post ? { post } : {}) })),
+    items: hits
+      .slice(0, limit)
+      .map((i) => (byPin && i.kind === 'unlock' ? { ...i, did: did.get(i.group) } : i)),
     more: hits.length > limit,
     posting: c ? { channel: c.channel ?? '', waiting: store.outbox.length } : null,
   });

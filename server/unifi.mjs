@@ -1109,7 +1109,7 @@ export async function handleUnifi(req, res) {
         json(res, 400, { ok: false, error: 'Invalid JSON.' });
         return;
       }
-      const [status, out] = tryUnlock(req, (await getSession(req))?.email, body.pin);
+      const [status, out] = tryUnlock(req, (await getSession(req))?.email, body.pin, body.why);
       json(res, status, out);
       return;
     }

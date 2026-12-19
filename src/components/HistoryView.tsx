@@ -14,8 +14,8 @@ import styles from './history.module.css';
 const FILTERS: { id: HistoryFilter; label: string }[] = [
   { id: 'all', label: 'Everything' },
   { id: 'firewall', label: 'Firewall' },
-  { id: 'settings', label: 'Settings' },
-  { id: 'pin', label: 'PIN' },
+  { id: 'settings', label: 'Cards & settings' },
+  { id: 'pin', label: 'Wrong PINs' },
 ];
 
 const PAGE = 60;
@@ -156,11 +156,59 @@ export function HistoryView({
   );
 }
 
-function Entry({ i }: { i: HistoryItem }) {
+/** the lines of one change: six, and the rest behind a button */
+function Lines({ lines }: { lines: string[] }) {
   const [open, setOpen] = useState(false);
+  // one line more than fits isn't worth a button
+  const cut = !open && lines.length > 7;
+  return (
+    <>
+      <ul class={styles.lines}>
+        {(cut ? lines.slice(0, 6) : lines).map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      {lines.length > 7 && (
+        <button type="button" class={styles.link} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Show less' : `${lines.length - 6} more`}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** what was done after a PIN entry, oldest first */
+function Did({ i }: { i: HistoryItem }) {
+  const did = i.did ?? [];
+  if (!did.length)
+    return (
+      <div class={styles.nothing}>
+        {i.imported ? 'No block was changed (card changes were not kept yet)' : 'Nothing was changed'}
+      </div>
+    );
+  return (
+    <ul class={styles.did}>
+      {did.map((d) => {
+        const tone = toneOf(d);
+        return (
+          <li key={d.id} data-tone={tone}>
+            <svg class={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+              <path d={ICON[tone]} fill="currentColor" />
+            </svg>
+            <div class={styles.body}>
+              {d.text}
+              {clock(d.at) !== clock(i.at) && <span class={styles.at}> {clock(d.at)}</span>}
+              {d.lines && d.lines.length > 0 && <Lines lines={d.lines} />}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Entry({ i }: { i: HistoryItem }) {
   const tone = toneOf(i);
-  const lines = i.lines ?? [];
-  const shown = open ? lines : lines.slice(0, 3);
   return (
     <li class={styles.entry} data-tone={tone}>
       <time class={styles.time} dateTime={new Date(i.at).toISOString()}>
@@ -172,20 +220,11 @@ function Entry({ i }: { i: HistoryItem }) {
       <div class={styles.body}>
         <div class={styles.text}>
           {i.text}
-          {i.tries ? ` after ${i.tries} wrong ${i.tries === 1 ? 'try' : 'tries'}` : ''}
+          {i.why ? ` for ${i.why.charAt(0).toLowerCase()}${i.why.slice(1)}` : ''}
+          {i.tries ? `, after ${i.tries} wrong ${i.tries === 1 ? 'try' : 'tries'}` : ''}
         </div>
-        {shown.length > 0 && (
-          <ul class={styles.lines}>
-            {shown.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-        )}
-        {lines.length > 3 && (
-          <button type="button" class={styles.link} onClick={() => setOpen(!open)}>
-            {open ? 'Show less' : `${lines.length - 3} more`}
-          </button>
-        )}
+        {i.lines && i.lines.length > 0 && <Lines lines={i.lines} />}
+        {i.kind === 'unlock' && i.did && <Did i={i} />}
         <div class={styles.where}>
           {[
             screenName(i.screen),

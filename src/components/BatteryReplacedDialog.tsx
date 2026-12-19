@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { MdiIcon } from './MdiIcon';
+import { noteAction } from '../lib/history';
 import { withPin } from '../lib/pin';
 import { fmtDate, fmtTime } from '../lib/datetime';
 import { confirmReplaced, dismissQuestion, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
@@ -59,10 +60,12 @@ export function BatteryReplacedDialog({
 
   const yes = (q: ReplacedQuestion) =>
     withPin(`Marking the ${q.name} batteries as replaced needs the PIN.`, () =>
-      run(q, confirmReplaced),
+      run(q, (x) => confirmReplaced(x).then(() => noteAction({ what: 'batteryReplaced', name: x.name }))),
     );
   const no = (q: ReplacedQuestion) =>
-    withPin('Answering needs the PIN.', () => run(q, dismissQuestion));
+    withPin(`Answering the question about the ${q.name} batteries needs the PIN.`, () =>
+      run(q, (x) => dismissQuestion(x).then(() => noteAction({ what: 'batteryNotReplaced', name: x.name }))),
+    );
 
   return (
     <Modal onClose={onClose} maxWidth={520} label="New batteries?">

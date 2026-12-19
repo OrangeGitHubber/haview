@@ -10,7 +10,7 @@ import {
 } from './config-store.mjs';
 import { handleMedia } from './media.mjs';
 import { handlePin } from './pin.mjs';
-import { handleHistory, recordChange, recordProfile } from './history.mjs';
+import { handleHistory, recordChange, recordPills, recordProfile } from './history.mjs';
 import { handleConnections, saveConnection, isAdmin, connectionsOf, NOT_ADMIN } from './connections.mjs';
 import { getSession, reauthUntil, setReauthCookie } from './auth.mjs';
 import { handleStepup } from './stepup.mjs';
@@ -45,7 +45,7 @@ export async function handleConfig(req, res) {
   }
 
   if (url === '/config/history') {
-    await handleHistory(req, res);
+    await handleHistory(req, res, { email: (await getSession(req))?.email, readBody: readJson });
     return;
   }
 
@@ -122,16 +122,14 @@ export async function handleConfig(req, res) {
         json(res, 400, { ok: false, error: 'Invalid JSON.' });
         return;
       }
+      const old = await readShared(key).catch(() => null);
       try {
         await writeShared(key, body);
       } catch {
         json(res, 400, { ok: false, error: 'Unknown shared setting.' });
         return;
       }
-      void recordChange(req, (await getSession(req))?.email, {
-        kind: 'pills',
-        text: 'Header alert pills shared by every dashboard changed',
-      });
+      void recordPills(req, (await getSession(req))?.email, old, body);
       json(res, 200, { ok: true });
       return;
     }

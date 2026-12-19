@@ -899,6 +899,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
 
       {pinFor && (
         <PinPad
+          why="Changing blocks"
           note="Changing blocks needs the PIN. It stays unlocked for 5 minutes after the last change."
           onCancel={() => setPinFor(null)}
           onUnlocked={() => {
@@ -1002,7 +1003,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
       )}
 
       {historyOpen && (
-        <HistoryDialog title="Change history" start="firewall" onClose={() => setHistoryOpen(false)} />
+        <HistoryDialog title="Change history" onClose={() => setHistoryOpen(false)} />
       )}
 
       {syncOpen && (

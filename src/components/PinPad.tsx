@@ -6,10 +6,13 @@ import styles from './pinPad.module.css';
 /** Big on-screen keypad; the server checks the PIN and rate-limits tries. */
 export function PinPad({
   note,
+  why,
   onCancel,
   onUnlocked,
 }: {
   note: string;
+  /** what it is for, in the change history: "changing blocks" */
+  why: string;
   onCancel: () => void;
   onUnlocked: () => void;
 }) {
@@ -27,7 +30,7 @@ export function PinPad({
     if (!value || busy) return;
     setBusy(true);
     try {
-      await unlock(value);
+      await unlock(value, why);
       onUnlocked();
     } catch (e) {
       setErr((e as Error).message);
@@ -130,6 +133,7 @@ export function PinPromptHost() {
   if (!p) return null;
   return (
     <PinPad
+      why={p.reason.replace(/ needs the PIN\.$/, '')}
       note={`${p.reason} It stays unlocked for 5 minutes after the last change.`}
       onCancel={() => p.done(false)}
       onUnlocked={() => p.done(true)}

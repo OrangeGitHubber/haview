@@ -7,22 +7,34 @@ post a message about each one.
 
 | Place | Shows |
 | --- | --- |
-| **History** in the header of the network traffic tile | Blocks switched on and off; the buttons at the top also show everything else |
+| **History** in the header of the network traffic tile | Everything |
 | A block's own popup (tap a cell or a device) | When that block was last switched, and on which screen |
 | **Settings → History** | Everything |
 
 Looking in the traffic tile needs no PIN. Nothing in haview can clear or edit the list.
 
-Each entry has the time, what changed, the screen (its name in UniFi when UniFi is connected,
-otherwise the kind of device), and the login.
+**Everything** has one entry per PIN: what it was asked for ("editing page Main", "opening
+Settings"), and under it all that was done with it, or "Nothing was changed". Each entry also has
+the time, the screen (its name in UniFi when UniFi is connected, otherwise the kind of device) and
+the login. The other buttons show one kind of change, or only the wrong PINs.
 
-What is recorded:
+| What was done | How it reads |
+| --- | --- |
+| A card | Added card Clock on Main · Removed card … · Moved card … |
+| A card's size | Resized card Birthdays (Calendar) on Main: 2×2 → 4×2 |
+| A card's settings | Changed settings of card Birthdays (Calendar) on Main: text size 80 → 100 |
+| A page | Added page Kids with School assignments · Renamed, moved, removed, or its settings changed |
+| A floor tab | Added card Desk lamp on floor Basement · Hid card … · Hid room … |
+| Header, look and other settings | Changed the header: garage pill on → off · Changed accent colour default → #ff8800 |
+| Header pills | Added header pill Freezer (above 10) |
+| Blocks in the traffic tile | YouTube blocked for Tablet |
+| Batteries, Usenet | Batteries of Front door marked as replaced · Usenet block of 50 GB added |
+| Connections, passkeys, the PIN itself | Added, changed or removed. Passwords, keys and addresses are never written down |
 
-- **PIN**: a correct PIN, wrong ones, changes locked after five wrong ones, the PIN set, changed or
-  removed.
-- **Firewall**: an app or a whole device blocked or unblocked in the traffic tile.
-- **Settings**: dashboards (profiles) made, changed or deleted, with what changed in them; shared
-  header pills; connections; passkeys and the authenticator app. Passwords and keys are never in it.
+Dashboards are saved at every step, so one entry holds the difference between the start and the end:
+a card made bigger and then small again is not in it. After an update of haview, the first save also
+stores settings that are new in that version; those are on a line of their own ("New since the last
+haview update").
 
 Changes made in the UniFi app itself are not in this list: those are in UniFi's own log.
 
@@ -57,7 +69,7 @@ refuses a message, so check that it arrived.
 
 - There is **one message per PIN entry**. It is sent 20 seconds after the last change (at most a
   minute after the first), or at once when the screen is locked again. It names the screen and what
-  was changed, or says that nothing was.
+  was changed, or says that nothing changed yet.
 - More changes while the screen is still unlocked follow in a new message.
 - Switching the same block on and off again within one message counts as no change; the history
   shows every step.

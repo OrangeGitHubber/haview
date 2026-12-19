@@ -99,7 +99,8 @@ async function errorOf(r: Response): Promise<string> {
   return b?.error || `Server returned ${r.status}.`;
 }
 
-export async function unlock(pin: string): Promise<void> {
+/** why: what the PIN was asked for, for the change history */
+export async function unlock(pin: string, why = ''): Promise<void> {
   const r = await fetch('/config/pin/unlock', {
     method: 'POST',
     headers: {
@@ -107,7 +108,7 @@ export async function unlock(pin: string): Promise<void> {
       'X-Haview': '1',
       'X-Haview-Profile': encodeURIComponent(currentProfileName()),
     },
-    body: JSON.stringify({ pin }),
+    body: JSON.stringify({ pin, why }),
   });
   if (!r.ok) throw new Error(await errorOf(r));
   const b = (await r.json()) as { token: string; until: number };
@@ -140,7 +141,7 @@ export async function changePin(pin: string): Promise<void> {
   const had = pinInfo.peek()?.required;
   await loadPinInfo();
   // a first PIN: unlock with it, so whoever set it can carry on
-  if (!had && pin) await unlock(pin);
+  if (!had && pin) await unlock(pin, 'setting a PIN');
   if (!pin) {
     token = '';
     setUntil(0);

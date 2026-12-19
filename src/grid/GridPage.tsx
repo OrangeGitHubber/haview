@@ -990,7 +990,7 @@ export default function GridPage({
         {!editing && !readOnly && (
           <button
             class={styles.fab}
-            onClick={() => withPin('Editing pages needs the PIN.', () => setEditing(true))}
+            onClick={() => withPin(`Editing page ${page.title} needs the PIN.`, () => setEditing(true))}
             aria-label="Edit layout"
           >
             <svg viewBox="0 0 24 24">
@@ -1296,7 +1296,7 @@ export default function GridPage({
       {!editing && !readOnly && (
         <button
           class={styles.fab}
-          onClick={() => withPin('Editing pages needs the PIN.', () => setEditing(true))}
+          onClick={() => withPin(`Editing page ${page.title} needs the PIN.`, () => setEditing(true))}
           aria-label="Edit layout"
         >
           <svg viewBox="0 0 24 24">

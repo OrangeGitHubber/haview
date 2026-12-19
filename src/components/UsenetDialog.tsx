@@ -3,6 +3,7 @@ import { Modal } from './Modal';
 import { MdiIcon } from './MdiIcon';
 import { callService } from 'home-assistant-js-websocket';
 import { getConnection } from '../lib/ha/connection';
+import { noteAction } from '../lib/history';
 import { withPin } from '../lib/pin';
 import { fmtGb, type UsenetBlock } from '../lib/ha/usenet';
 import opt from './options.module.css';
@@ -40,7 +41,10 @@ export function UsenetDialog({ block, onClose }: { block: UsenetBlock; onClose: 
       setErr('');
       getConnection()
         .then((conn) => callService(conn, 'script', 'usenet_new_block', data))
-        .then(() => setSent(gb))
+        .then(() => {
+          setSent(gb);
+          noteAction({ what: 'usenetBlock', gb });
+        })
         .catch((e: unknown) =>
           setErr(
             `Home Assistant refused it: ${
