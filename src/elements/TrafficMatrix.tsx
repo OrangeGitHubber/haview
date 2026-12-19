@@ -539,9 +539,9 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
           <Ico d={mdiShieldOutline} class={styles.titleIcon} />
           <span class={styles.titleText}>{title}</span>
         </h2>
-        {!editing && data && (
+        {!editing && (
           <div class={styles.headBtns}>
-            {hasLabels && (
+            {hasLabels && data && (
               <button
                 class={styles.syncBtn}
                 onClick={() => setSyncOpen(true)}
