@@ -15,6 +15,7 @@ connected says so and links here.
 | Slack           | Yes, one per channel  | System alerts (see [system-alerts.md](system-alerts.md))             |
 | Discord         | Yes, one per channel  | System alerts                                                        |
 | Incoming webhook| Yes                   | System alerts: an address senders post to                            |
+| Change messages | No                    | A message for each PIN entry (see [change-history.md](change-history.md)) |
 
 ## Adding or changing one
 
@@ -70,6 +71,7 @@ container** and can't be changed in haview:
 | Infinite Campus | `CAMPUS_URL`, `CAMPUS_DISTRICT`, `CAMPUS_USERNAME`, `CAMPUS_PASSWORD` (or `_FILE`)                   |
 | UniFi           | `UNIFI_HOST`, `UNIFI_SITE`, `UNIFI_USERNAME`, `UNIFI_PASSWORD`, `UNIFI_API_KEY` (or `_FILE`), `UNIFI_VERIFY_TLS` |
 | Unraid          | `UNRAID_URL`, `UNRAID_API_KEY` (or `UNRAID_API_KEY_FILE`)                                            |
+| Change messages | `CHANGES_ACTION`, `CHANGES_CHANNEL`                                                                 |
 
 To manage one in haview instead, remove its variables from the container and restart it.
 

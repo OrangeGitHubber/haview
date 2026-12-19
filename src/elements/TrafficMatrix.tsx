@@ -30,6 +30,7 @@ import {
 } from './trafficApi';
 import { TrafficFlow, type FlowStyle } from './TrafficFlow';
 import { PinPad } from '../components/PinPad';
+import { HistoryDialog, LastChange } from '../components/HistoryView';
 import { isLocked } from '../lib/pin';
 import type { FlowApp, TrafficGroup } from './trafficGroups';
 import styles from './trafficMatrix.module.css';
@@ -62,6 +63,8 @@ const mdiCancel =
   'M12 2C17.5 2 22 6.5 22 12S17.5 22 12 22 2 17.5 2 12 6.5 2 12 2M12 4C10.1 4 8.4 4.6 7.1 5.7L18.3 16.9C19.3 15.5 20 13.8 20 12C20 7.6 16.4 4 12 4M16.9 18.3L5.7 7.1C4.6 8.4 4 10.1 4 12C4 16.4 7.6 20 12 20C13.9 20 15.6 19.4 16.9 18.3Z';
 const mdiSync =
   'M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z';
+const mdiHistory =
+  'M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3';
 const mdiShieldOutline =
   'M21,11C21,16.55 17.16,21.74 12,23C6.84,21.74 3,16.55 3,11V5L12,1L21,5V11M12,21C15.75,20 19,15.54 19,11.22V6.3L12,3.18L5,6.3V11.22C5,15.54 8.25,20 12,21Z';
 const mdiChevronRight = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z';
@@ -167,6 +170,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
   };
   const [busy, setBusy] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   /** device whose flow diagram is open; `day` = last 24 h, else the chosen window */
   const [flow, setFlow] = useState<{ mac: string; name: string; infra: boolean; day: boolean } | null>(null);
   /** Plex (home) cell whose explanation is open */
@@ -535,15 +539,26 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
           <Ico d={mdiShieldOutline} class={styles.titleIcon} />
           <span class={styles.titleText}>{title}</span>
         </h2>
-        {hasLabels && !editing && data && (
-          <button
-            class={styles.syncBtn}
-            onClick={() => setSyncOpen(true)}
-            title="Compare the names you gave devices here with their names in UniFi"
-          >
-            <Ico d={mdiSync} /> Names
-            {nameDiffs.length > 0 && <span class={styles.syncBadge}>{nameDiffs.length}</span>}
-          </button>
+        {!editing && data && (
+          <div class={styles.headBtns}>
+            {hasLabels && (
+              <button
+                class={styles.syncBtn}
+                onClick={() => setSyncOpen(true)}
+                title="Compare the names you gave devices here with their names in UniFi"
+              >
+                <Ico d={mdiSync} /> Names
+                {nameDiffs.length > 0 && <span class={styles.syncBadge}>{nameDiffs.length}</span>}
+              </button>
+            )}
+            <button
+              class={styles.syncBtn}
+              onClick={() => setHistoryOpen(true)}
+              title="Which blocks went on or off, when, and on which screen"
+            >
+              <Ico d={mdiHistory} /> History
+            </button>
+          </div>
         )}
         <div class={el.seg} role="group" aria-label="Time window">
           {WINDOWS.map((w) => (
@@ -986,6 +1001,10 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
         />
       )}
 
+      {historyOpen && (
+        <HistoryDialog title="Change history" start="firewall" onClose={() => setHistoryOpen(false)} />
+      )}
+
       {syncOpen && (
         <SyncNamesDialog
           diffs={nameDiffs}
@@ -1116,6 +1135,7 @@ function CellDialog({
         <p class={styles.dialogLine}>
           haview block: <strong>{blocked ? 'on ⛔' : 'off'}</strong>
         </p>
+        <LastChange mac={cell.mac} app={cell.appId} title={`${cell.app} · ${cell.device}`} />
         {others.length > 0 && (
           <div class={styles.rules}>
             Other UniFi rules for this:
@@ -1211,6 +1231,7 @@ function DeviceDialog({
         <p class={styles.dialogLine}>
           Internet: <strong>{blocked ? 'blocked ⛔' : 'allowed'}</strong>
         </p>
+        <LastChange mac={mac} app="all" title={`All internet · ${name}`} />
         {others.length > 0 && (
           <div class={styles.rules}>
             Other UniFi rules that block this device:

@@ -25,6 +25,7 @@ import { join, dirname } from 'node:path';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { getSession } from './auth.mjs';
 import { DATA, getConnection } from './config-store.mjs';
+import { recordUnlock, recordWrongPin, recordLock, recordChange } from './history.mjs';
 
 const env = process.env;
 export const UNLOCK_MS = 5 * 60 * 1000;
@@ -133,7 +134,7 @@ function mayChangePin(email) {
  * Check a PIN and hand out an unlock token. Shared by /config/pin/unlock and
  * the older /unifi/unlock. Returns [status, body].
  */
-export function tryUnlock(email, pin) {
+export function tryUnlock(req, email, pin) {
   if (!pinRequired()) return [200, { ok: true, token: '', until: 0 }];
   if (!currentPin()) {
     return [503, { ok: false, error: "The PIN file can't be read, so changes are locked. Check TRAFFIC_PIN_FILE." }];
@@ -145,7 +146,9 @@ export function tryUnlock(email, pin) {
   if (!pinMatches(pin)) {
     failures++;
     console.warn(`pin: wrong PIN from ${email} (${failures}/${MAX_TRIES})`);
-    if (failures >= MAX_TRIES) {
+    const out = failures >= MAX_TRIES;
+    void recordWrongPin(req, email, out);
+    if (out) {
       failures = 0;
       lockedUntil = Date.now() + LOCKOUT_MS;
       unlocks.clear();
@@ -160,11 +163,13 @@ export function tryUnlock(email, pin) {
   const until = Date.now() + UNLOCK_MS;
   unlocks.set(token, { email, until });
   console.log(`pin: ${email} unlocked changes`);
+  void recordUnlock(req, email, token);
   return [200, { ok: true, token, until }];
 }
 
 export function dropUnlock(req) {
-  unlocks.delete(String(req.headers['x-haview-unlock'] || ''));
+  const token = String(req.headers['x-haview-unlock'] || '');
+  if (unlocks.delete(token)) recordLock(token);
 }
 
 /**
@@ -224,7 +229,7 @@ export async function handlePin(req, res, path) {
   }
 
   if (path === '/config/pin/unlock' && req.method === 'POST') {
-    const [status, out] = tryUnlock(email, body.pin);
+    const [status, out] = tryUnlock(req, email, body.pin);
     json(res, status, out);
     return;
   }
@@ -252,6 +257,7 @@ export async function handlePin(req, res, path) {
       await unlink(DEFAULT_FILE).catch(() => {});
       unlocks.clear();
       console.log(`pin: ${email} removed the PIN`);
+      void recordChange(req, email, { kind: 'pin', text: 'PIN removed: changes no longer need one' });
       json(res, 200, { ok: true, required: false });
       return;
     }
@@ -266,6 +272,7 @@ export async function handlePin(req, res, path) {
     const keep = String(req.headers['x-haview-unlock'] || '');
     for (const t of [...unlocks.keys()]) if (t !== keep) unlocks.delete(t);
     console.log(`pin: ${email} ${s === 'none' ? 'set' : 'changed'} the PIN`);
+    void recordChange(req, email, { kind: 'pin', text: s === 'none' ? 'PIN set' : 'PIN changed' });
     json(res, 200, { ok: true, required: true });
     return;
   }

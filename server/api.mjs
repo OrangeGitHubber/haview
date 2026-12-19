@@ -6,9 +6,11 @@ import {
   deleteProfile,
   readShared,
   writeShared,
+  safeName,
 } from './config-store.mjs';
 import { handleMedia } from './media.mjs';
 import { handlePin } from './pin.mjs';
+import { handleHistory, recordChange, recordProfile } from './history.mjs';
 import { handleConnections, saveConnection, isAdmin, connectionsOf, NOT_ADMIN } from './connections.mjs';
 import { getSession, reauthUntil, setReauthCookie } from './auth.mjs';
 import { handleStepup } from './stepup.mjs';
@@ -39,6 +41,11 @@ export async function handleConfig(req, res) {
 
   if (url === '/config/pin' || url.startsWith('/config/pin/')) {
     await handlePin(req, res, url);
+    return;
+  }
+
+  if (url === '/config/history') {
+    await handleHistory(req, res);
     return;
   }
 
@@ -121,6 +128,10 @@ export async function handleConfig(req, res) {
         json(res, 400, { ok: false, error: 'Unknown shared setting.' });
         return;
       }
+      void recordChange(req, (await getSession(req))?.email, {
+        kind: 'pills',
+        text: 'Header alert pills shared by every dashboard changed',
+      });
       json(res, 200, { ok: true });
       return;
     }
@@ -152,17 +163,24 @@ export async function handleConfig(req, res) {
         json(res, 400, { ok: false, error: 'Invalid JSON.' });
         return;
       }
+      const old = await readProfile(name);
+      let saved;
       try {
-        await writeProfile(name, body);
+        saved = await writeProfile(name, body);
       } catch {
         json(res, 400, { ok: false, error: 'Invalid profile name.' });
         return;
       }
+      void recordProfile(req, (await getSession(req))?.email, saved, old, body);
       json(res, 200, { ok: true });
       return;
     }
     if (req.method === 'DELETE') {
       await deleteProfile(name);
+      void recordChange(req, (await getSession(req))?.email, {
+        kind: 'profile',
+        text: `Dashboard “${safeName(name)}” deleted`,
+      });
       json(res, 200, { ok: true });
       return;
     }

@@ -80,4 +80,5 @@ The pages in `docs/` describe single parts in more depth, often with the code be
 [weather looks](../weather-looks.md), [EnvView style](../envview-style.md),
 [plugins](../plugins.md), [water alarm](../water-alarm.md),
 [battery questions](../battery-replaced.md), [Usenet quota](../usenet-block.md),
-[recently added](../recently-added.md), [assignments](../assignments.md).
+[recently added](../recently-added.md), [assignments](../assignments.md),
+[change history](../change-history.md).

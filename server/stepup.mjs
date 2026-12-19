@@ -35,6 +35,7 @@ import {
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import { isAdmin } from './connections.mjs';
+import { recordChange } from './history.mjs';
 
 const env = process.env;
 const DATA = env.DATA_DIR || '/data';
@@ -331,6 +332,7 @@ export async function handleStepup(req, res, path, { email, freshUntil, confirm 
     await save();
     setupCode = '';
     console.log(`stepup: ${email} added passkey "${name}"`);
+    void recordChange(req, email, { kind: 'passkey', text: `Passkey “${name}” added` });
     // adding the first one also counts as confirming
     if (p.setup) await confirm(res, email);
     return json(res, 200, { ok: true });
@@ -344,6 +346,7 @@ export async function handleStepup(req, res, path, { email, freshUntil, confirm 
     const [gone] = s.passkeys.splice(i, 1);
     await save();
     console.log(`stepup: ${email} removed passkey "${gone.name}"`);
+    void recordChange(req, email, { kind: 'passkey', text: `Passkey “${gone.name}” removed` });
     if (!hasFactor(s)) await announceSetupCode();
     return json(res, 200, { ok: true });
   }
@@ -382,6 +385,7 @@ export async function handleStepup(req, res, path, { email, freshUntil, confirm 
     await save();
     setupCode = '';
     console.log(`stepup: ${email} set up the authenticator code`);
+    void recordChange(req, email, { kind: 'passkey', text: 'Authenticator code set up' });
     if (p.setup) await confirm(res, email);
     return json(res, 200, { ok: true });
   }
@@ -391,6 +395,7 @@ export async function handleStepup(req, res, path, { email, freshUntil, confirm 
     s.totp = null;
     await save();
     console.log(`stepup: ${email} removed the authenticator code`);
+    void recordChange(req, email, { kind: 'passkey', text: 'Authenticator code removed' });
     if (!hasFactor(s)) await announceSetupCode();
     return json(res, 200, { ok: true });
   }

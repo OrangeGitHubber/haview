@@ -20,6 +20,7 @@ with it. A few belong to **this screen only** (display scale, time zone, the cho
 | [Connections](#connections) | Home Assistant, Plex, UniFi, Unraid, EnvView, school, Slack, Discord, webhooks | Everyone |
 | [Plugins](#plugins) | Extra pages that show another app | Profile |
 | [Profiles](#profiles) | Saved dashboards; which one this screen shows | Screen |
+| [History](#history) | Every PIN entry and what was changed with it | Everyone |
 | [System](#system) | PIN, backup, update banner | Everyone / profile |
 
 ## Look
@@ -92,6 +93,7 @@ haview checks a connection before it saves it, keeps passwords and keys on its s
 | UniFi | No | Network traffic, blocking, device names and pictures | [Network traffic](3-widgets.md#network-traffic-unifi) |
 | Unraid | No | haview's own view of the server; nothing on screen yet | An Unraid 7.2+ API key with the **Viewer** role (Settings → Management Access → API Keys) |
 | Slack, Discord, webhook | Yes | System alerts | [System alerts](3-widgets.md#system-alerts) |
+| Change messages | No | A message for each PIN entry | [Change history](../change-history.md#a-message-for-each-pin-entry) |
 
 ### Who may change connections
 
@@ -155,6 +157,14 @@ server, so every screen can use any of them, and changes save by themselves.
 
 A good start: one profile per kind of screen. A wall tablet with the header, weather and cameras;
 a phone profile with the dock navigation and the Daylight look.
+
+## History
+
+Every PIN entry, newest first, with what was changed, when, and on which screen: app blocks,
+dashboards, pills and connections. The buttons at the top show one kind only. The **History**
+button in the network traffic tile opens the same list without a PIN. Nothing in haview can clear it.
+
+haview can also post a message for each PIN entry: [change history](../change-history.md).
 
 ## System
 

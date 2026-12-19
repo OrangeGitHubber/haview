@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { currentProfileName } from './profiles';
 
 /**
  * One PIN for every change from this screen: firewall blocks and settings
@@ -63,9 +64,14 @@ export function isLocked(): boolean {
   return !info || (info.required && unlockUntil.peek() <= Date.now());
 }
 
-/** headers for a change: the unlock token, and the same-origin marker */
+/** headers for a change: the unlock token, the same-origin marker, and the
+    dashboard this screen shows (for the change history) */
 export function unlockHeaders(): Record<string, string> {
-  return token ? { 'X-Haview': '1', 'X-Haview-Unlock': token } : { 'X-Haview': '1' };
+  return {
+    'X-Haview': '1',
+    'X-Haview-Profile': encodeURIComponent(currentProfileName()),
+    ...(token ? { 'X-Haview-Unlock': token } : {}),
+  };
 }
 
 /** a change went through: the server restarted the unlock, so do the same here */
@@ -96,7 +102,11 @@ async function errorOf(r: Response): Promise<string> {
 export async function unlock(pin: string): Promise<void> {
   const r = await fetch('/config/pin/unlock', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Haview': '1',
+      'X-Haview-Profile': encodeURIComponent(currentProfileName()),
+    },
     body: JSON.stringify({ pin }),
   });
   if (!r.ok) throw new Error(await errorOf(r));

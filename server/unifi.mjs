@@ -25,6 +25,7 @@
 import https from 'node:https';
 import { getSession } from './auth.mjs';
 import { pinRequired, isUnlocked, tryUnlock, dropUnlock } from './pin.mjs';
+import { recordChange, registerScreenNamer } from './history.mjs';
 import { pictureOf, setKnownDevices } from './devicePictures.mjs';
 import {
   registerTest,
@@ -966,6 +967,21 @@ async function setDeviceBlock(mac, block) {
   return { blocked: !!(mine && mine.enabled), reconnect };
 }
 
+/** a block went on or off: into the change history, with names as they are now */
+async function remember(req, email, mac, on, appId) {
+  const device = await clientName(mac);
+  if (appId === undefined) {
+    const text = `All internet ${on ? 'blocked' : 'unblocked'} for ${device}`;
+    return recordChange(req, email, { kind: 'device', text, on, mac, device });
+  }
+  const nm = await names().catch(() => ({ apps: {} }));
+  const app = nm.apps[appId] || `App ${Math.floor(appId / 65536)}/${appId % 65536}`;
+  const text = `${app} ${on ? 'blocked' : 'unblocked'} for ${device}`;
+  return recordChange(req, email, { kind: 'app', text, on, mac, device, appId, app });
+}
+
+registerScreenNamer(clientForIp);
+
 /* ---------- HTTP handler ---------- */
 
 function json(res, status, obj) {
@@ -1093,7 +1109,7 @@ export async function handleUnifi(req, res) {
         json(res, 400, { ok: false, error: 'Invalid JSON.' });
         return;
       }
-      const [status, out] = tryUnlock((await getSession(req))?.email, body.pin);
+      const [status, out] = tryUnlock(req, (await getSession(req))?.email, body.pin);
       json(res, status, out);
       return;
     }
@@ -1126,6 +1142,7 @@ export async function handleUnifi(req, res) {
       const result = await setDeviceBlock(mac, body.block === true);
       const s = await getSession(req);
       console.log(`unifi: ${s?.email} ${body.block === true ? 'blocked' : 'unblocked'} all internet for ${mac}`);
+      if (result.reconnect !== 'unchanged') await remember(req, s?.email, mac, body.block === true);
       json(res, 200, { ok: true, ...result });
       return;
     }
@@ -1159,6 +1176,7 @@ export async function handleUnifi(req, res) {
       const result = await setBlock(mac, appId, body.block === true);
       const s = await getSession(req);
       console.log(`unifi: ${s?.email} ${body.block === true ? 'blocked' : 'unblocked'} app ${appId} for ${mac}`);
+      if (result.reconnect !== 'unchanged') await remember(req, s?.email, mac, body.block === true, appId);
       json(res, 200, { ok: true, ...result });
       return;
     }

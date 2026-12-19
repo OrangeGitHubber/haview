@@ -283,6 +283,30 @@ export const KINDS = {
     ],
     usedBy: ['System alerts'],
   },
+  changes: {
+    name: 'Change messages',
+    multi: false,
+    hint: 'Posts a message each time the PIN is entered on a screen: which screen, and what was changed. It goes through Home Assistant, so the chat app has to be set up there (for example its Slack integration).',
+    fields: [
+      {
+        key: 'action',
+        label: 'Home Assistant action',
+        kind: 'text',
+        required: true,
+        placeholder: 'notify.my_slack',
+        help: 'A notify.… action, or a script.… that takes title, icon, message, source, channel and alert.',
+      },
+      {
+        key: 'channel',
+        label: 'Channel',
+        kind: 'text',
+        placeholder: '#house-notifications',
+        help: 'Where to post, if the action can post to more than one place.',
+      },
+    ],
+    env: { action: 'CHANGES_ACTION', channel: 'CHANGES_CHANNEL' },
+    usedBy: ['History'],
+  },
 };
 
 /* ---------- what the modules register ---------- */
@@ -303,6 +327,13 @@ const infos = {};
 export function registerInfo(kind, fn) {
   infos[kind] = fn;
 }
+
+/** [fn(req, email, kind, text)] called when someone added, changed or removed one (history.mjs) */
+const editListeners = [];
+export function onConnectionEdit(fn) {
+  editListeners.push(fn);
+}
+const edited = (...a) => Promise.all(editListeners.map((fn) => fn(...a)));
 
 export function onConnectionChange(kind, fn) {
   (listeners[kind] ??= []).push(fn);
@@ -801,6 +832,8 @@ export async function handleConnections(req, res, path, email, freshUntil = 0) {
         error: `${def.name} is required. Change it instead.`,
       });
     if (idx < 0) return json(res, 404, { ok: false, error: 'Not found.' });
+    // told before it goes, so removing the messages is itself still in a message
+    await edited(req, email, kind, `Connection ${label(def, old.name)} removed`);
     list.splice(idx, 1);
     await writeKind(kind);
     delete status[`${kind}/${id}`];
@@ -817,8 +850,17 @@ export async function handleConnections(req, res, path, email, freshUntil = 0) {
     return json(res, 400, { ok: false, error: 'Invalid JSON.' });
   }
   const [code, out] = await saveConnection(kind, id, body, email);
+  if (out.ok)
+    void edited(
+      req,
+      email,
+      kind,
+      `Connection ${label(def, getConnectionConfig(kind, out.id)?.name)} ${id === 'new' ? 'added' : 'changed'}`,
+    );
   return json(res, code, out);
 }
+
+const label = (def, name) => (def.multi && name && name !== def.name ? `${def.name} “${name}”` : def.name);
 
 /**
  * Check and save one connection (id 'new' adds one). Also used by the older

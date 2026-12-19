@@ -13,6 +13,7 @@ import { handleAlerts, handleAlertHook } from './alerts.mjs';
 import { guardWrite } from './pin.mjs';
 import { loadConnections } from './connections.mjs';
 import { announceSetupCode } from './stepup.mjs';
+import { loadHistory } from './history.mjs';
 import {
   AUTH_PATHS,
   isAuthConfigured,
@@ -112,6 +113,7 @@ attachWsProxy(server);
 
 // connections are read (and older files moved over) before the first request
 await loadConnections();
+await loadHistory();
 await announceSetupCode();
 
 server.listen(PORT, () => {

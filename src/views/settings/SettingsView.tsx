@@ -1,4 +1,5 @@
 import { PinSettings } from './PinSettings';
+import { HistoryView } from '../../components/HistoryView';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { SettingsRowProps } from '../../plugins/types';
@@ -39,6 +40,7 @@ type CatId =
   | 'screen'
   | 'alarms'
   | 'connections'
+  | 'history'
   | 'plugins'
   | 'profiles'
   | 'system';
@@ -85,6 +87,9 @@ const ICON: Record<CatId, string> = {
   // connection (plug)
   connections:
     'M21.4 7.5C22.2 8.3 22.2 9.6 21.4 10.3L18.6 13.1L10.8 5.3L13.6 2.5C14.4 1.7 15.7 1.7 16.4 2.5L18.2 4.3L21.2 1.3L22.6 2.7L19.6 5.7L21.4 7.5M15.6 13.3L14.2 11.9L11.4 14.7L9.3 12.6L12.1 9.8L10.7 8.4L7.9 11.2L6.4 9.8L3.6 12.6C2.8 13.4 2.8 14.7 3.6 15.4L5.4 17.2L1.4 21.2L2.8 22.6L6.8 18.6L8.6 20.4C9.4 21.2 10.7 21.2 11.4 20.4L14.2 17.6L12.8 16.2L15.6 13.3Z',
+  // history
+  history:
+    'M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3',
   // puzzle
   plugins:
     'M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z',
@@ -105,6 +110,7 @@ const CATEGORIES: { id: CatId; label: string; hint: string }[] = [
   { id: 'connections', label: 'Connections', hint: 'Home Assistant, Plex, UniFi, Unraid, EnvView, school: addresses and keys, for every screen at once' },
   { id: 'plugins', label: 'Plugins', hint: 'Extra pages that show another app. Off until you turn them on, per profile' },
   { id: 'profiles', label: 'Profiles', hint: 'Saved dashboards, shared by every screen. Each screen picks the one it shows; changes save by themselves' },
+  { id: 'history', label: 'History', hint: 'Every PIN entry and what was changed with it, on every screen' },
   { id: 'system', label: 'System', hint: 'PIN, backup, updates, troubleshooting' },
 ];
 
@@ -761,6 +767,12 @@ export default function SettingsView() {
         {cat === 'connections' && (
           <div class={styles.rows}>
             <ConnectionsSettings Subhead={Subhead} />
+          </div>
+        )}
+
+        {cat === 'history' && (
+          <div class={styles.rows}>
+            <HistoryView />
           </div>
         )}
 

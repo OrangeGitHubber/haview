@@ -87,6 +87,9 @@ this tile and every settings change on every screen.
   badge at the top shows this; tap it to lock straight away.
 - **5 wrong PINs lock changes for 15 minutes** (for everyone); every attempt
   is logged in the container log.
+- **History** (top of the tile, or Settings → History) lists every PIN entry
+  and what was changed with it, on which screen. haview can also post a message
+  for each one; see [change-history.md](change-history.md).
 - The server checks the PIN and hands out a short-lived token per screen and
   login; the browser never stores the PIN. Settings saves, uploads, shared
   pills, the Home Assistant and plugin connections and blocks are all refused
@@ -321,3 +324,4 @@ settings) and a specific message when something fails:
 | `UNIFI_VERIFY_TLS` | no | `true` to verify the controller's certificate (off by default: self-signed) |
 | `TRAFFIC_BLOCK_EMAILS` | no | comma-separated logins allowed to block; unset = view only |
 | `TRAFFIC_PIN` / `TRAFFIC_PIN_FILE` | no (recommended) | one PIN for every change: blocks and settings; see "PIN for changes" |
+| `CHANGES_ACTION`, `CHANGES_CHANNEL` | no | a message for each PIN entry; see [change-history.md](change-history.md) |

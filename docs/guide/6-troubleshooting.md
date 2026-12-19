@@ -61,6 +61,7 @@ code.
 | --- | --- |
 | The PIN pad says changes are locked | Five wrong PINs lock changes for 15 minutes, for everyone |
 | Forgot the PIN | A person in `TRAFFIC_BLOCK_EMAILS` can change it in Settings → System. With `TRAFFIC_PIN_FILE`, edit the file |
+| A block or setting changed and nobody knows why | Settings → History, or **History** in the network traffic tile, shows when it changed and on which screen |
 | Can't change a connection | Your login must be in `HAVIEW_ADMIN_EMAILS` (or `TRAFFIC_BLOCK_EMAILS`), and you need the PIN and a passkey or authenticator code |
 | A connection shows "Set by the container" | It comes from a container variable, which wins. Remove the variable and restart to manage it in haview |
 | A passkey doesn't work | Passkeys only work at the `PUBLIC_URL` address, not at an IP address |

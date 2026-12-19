@@ -1,0 +1,167 @@
+.view {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.filter[aria-pressed='true'] {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.note {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  padding: 14px 0 6px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.day:first-child {
+  padding-top: 0;
+}
+
+.entry {
+  --tone: var(--text-dim);
+  display: grid;
+  grid-template-columns: 4.6em 1.25em minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: start;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+
+.entry[data-tone='bad'] {
+  --tone: var(--red);
+}
+
+.entry[data-tone='ok'] {
+  --tone: var(--green);
+}
+
+.entry[data-tone='warn'] {
+  --tone: var(--tone-motion);
+}
+
+.entry[data-tone='key'] {
+  --tone: var(--accent);
+}
+
+.time {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.icon {
+  width: 1.25em;
+  height: 1.25em;
+  margin-top: 0.05em;
+  color: var(--tone);
+}
+
+.body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.where {
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.lines {
+  margin: 4px 0 0;
+  padding-left: 1.1em;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.link {
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lines + .link {
+  font-size: var(--fs-xs);
+}
+
+.more {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.last {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.last strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.dialog {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+
+.dialogHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-top: 8px;
+  font-family: var(--font-display);
+  font-size: var(--fs-title, 1.2rem);
+}
