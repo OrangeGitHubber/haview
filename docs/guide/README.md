@@ -40,6 +40,7 @@ set up says so on the tile and leaves the rest of the dashboard alone.
 | Cameras and camera pop-ups | `camera.*` entities. Pop-ups need UniFi Protect's *Person detected* sensors | Screens must reach Home Assistant on the network for live video | [Cameras](3-widgets.md#cameras) |
 | History graph | A number sensor that the Recorder keeps | – | [History graph](3-widgets.md#history-graph) |
 | Energy use | Sensors with device class *power* (W) and/or *energy* (kWh), best on a device (smart plugs, a UPS) | – | [Energy use](3-widgets.md#energy-use) |
+| Server card | The machine's sensors: Unraid, UniFi, Glances (Linux, Raspberry Pi, VMs) or System Monitor | – | [Server card](3-widgets.md#server-card) |
 | Floor tabs and room pages | Floors, with areas on them, and devices in those areas | – | [Floor tabs](2-pages.md#floor-tabs-and-room-pages) |
 | "Lights on" pill | Lights. Switches that run a light: the **Lights** label, or "light"/"lamp" in the name | – | [House pills](4-header-and-alarms.md#house-pills) |
 | "Unlocked" and "door open" pills | `lock.*`; door, window and garage sensors or covers | – | [House pills](4-header-and-alarms.md#house-pills) |

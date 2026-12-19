@@ -1,0 +1,808 @@
+/* Server card. Sizes follow the card (container units) and the per-card
+   text size (--card-scale); colours come from the theme tokens so the light
+   theme and the card looks work too. */
+
+.server {
+  container-type: size;
+  justify-content: flex-start;
+  gap: calc(0.6rem * var(--card-scale, 1));
+  --u: var(--card-scale, 1);
+}
+
+/* tone → colour, for anything with data-tone */
+.server [data-tone='ok'] {
+  --c: var(--green);
+}
+.server [data-tone='warn'] {
+  --c: var(--yellow);
+}
+.server [data-tone='bad'] {
+  --c: var(--red);
+}
+.server [data-tone='cool'] {
+  --c: var(--tone-cool);
+}
+.server [data-tone='accent'] {
+  --c: var(--accent);
+}
+.server [data-tone='idle'] {
+  --c: var(--text-3);
+}
+
+:where(.server) button {
+  appearance: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  min-width: 0;
+}
+:where(.server) button:disabled {
+  cursor: default;
+}
+:where(.server) button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.server svg {
+  flex: none;
+}
+
+/* ---------- header ---------- */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: calc(0.6rem * var(--u));
+  min-width: 0;
+  flex: none;
+}
+
+.badge {
+  --s: calc(2.3rem * var(--u));
+  width: var(--s);
+  height: var(--s);
+  border-radius: calc(var(--s) * 0.27);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--accent);
+  background: var(--accent-dim);
+  position: relative;
+}
+.badge svg {
+  width: 62%;
+  height: 62%;
+  fill: currentColor;
+}
+/* a small status dot on the badge (the pill hides when the card is narrow) */
+.badge::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px var(--surface-card, var(--surface));
+  display: none;
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.name {
+  font-size: calc(var(--fs-head) * 1.05 * var(--u));
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subtitle {
+  font-size: calc(var(--fs-2xs) * var(--u));
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex: none;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: calc(var(--fs-2xs) * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 15%, transparent);
+}
+.pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.up {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: calc(var(--fs-2xs) * 0.95 * var(--u));
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.up svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
+
+.note {
+  margin: auto 0;
+  color: var(--text-dim);
+  font-size: calc(var(--fs-sm) * var(--u));
+}
+
+/* ---------- body and zones ---------- */
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.7rem * var(--u));
+  overflow: hidden;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(4.4rem * var(--u)), 1fr));
+  gap: calc(0.5rem * var(--u));
+  align-items: stretch;
+}
+
+.middle {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.55rem * var(--u));
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.35rem * var(--u)) calc(0.4rem * var(--u));
+  margin-top: auto;
+}
+
+/* ---------- shared text ---------- */
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: calc(var(--fs-2xs) * var(--u));
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.label svg {
+  width: 1.2em;
+  height: 1.2em;
+  fill: var(--c, var(--text-3));
+}
+
+.value {
+  font-size: min(calc(var(--fs-xl) * 0.92 * var(--u)), 11cqi);
+  font-weight: 720;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.value small {
+  font-size: 0.5em;
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-left: 2px;
+  letter-spacing: 0;
+}
+
+.sub {
+  font-size: calc(var(--fs-2xs) * 0.92 * var(--u));
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+[data-dead] .value,
+[data-dead] b {
+  color: var(--text-3);
+}
+
+/* ---------- sparkline (24 h) ---------- */
+
+.spark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 55%;
+  pointer-events: none;
+}
+.line {
+  fill: none;
+  stroke: var(--c, var(--accent));
+  stroke-width: 1.75px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.fillTop {
+  stop-color: var(--c, var(--accent));
+  stop-opacity: 0.35;
+}
+.fillEnd {
+  stop-color: var(--c, var(--accent));
+  stop-opacity: 0.02;
+}
+
+/* ---------- dial ---------- */
+
+.dial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+.dial svg {
+  width: 100%;
+  max-width: calc(8.5rem * var(--u));
+  /* never taller than about a third of the card */
+  max-height: 30cqh;
+  overflow: visible;
+}
+.track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 11%, transparent);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.arcValue {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 45%, transparent));
+}
+.tick {
+  stroke: var(--c);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.dialText {
+  text-anchor: middle;
+  fill: var(--text);
+  font-size: 22px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+.dialText[data-long] {
+  font-size: 15px;
+}
+.dialUnit {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--text-dim);
+  letter-spacing: 0;
+}
+[data-dead] .dialText {
+  fill: var(--text-3);
+}
+.dial > .sub:empty {
+  display: none;
+}
+.dialLabel {
+  font-size: calc(var(--fs-2xs) * var(--u));
+  color: var(--text-dim);
+  margin-top: calc(-0.35rem * var(--u));
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- number + trend, tile ---------- */
+
+.num,
+.tile {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 1px;
+  min-height: calc(3.9rem * var(--u));
+  padding: calc(0.4rem * var(--u)) calc(0.55rem * var(--u)) calc(0.5rem * var(--u));
+  border-radius: var(--radius-sm);
+  isolation: isolate;
+}
+.num > :not(svg),
+.tile > :not(svg) {
+  position: relative;
+  z-index: 1;
+}
+.num,
+.tile {
+  container-type: inline-size;
+}
+.num .value,
+.tile .value {
+  font-size: clamp(0.95rem, 22cqi, calc(var(--fs-xl) * 0.92 * var(--u)));
+}
+.num .label,
+.tile .label {
+  font-size: clamp(0.62rem, 11cqi, calc(var(--fs-2xs) * var(--u)));
+}
+.num {
+  background: var(--surface-2-card);
+}
+.tile {
+  background: color-mix(in srgb, var(--c, var(--text-3)) 13%, var(--surface-2-card));
+  border: 1px solid color-mix(in srgb, var(--c, var(--text-3)) 36%, transparent);
+}
+.fill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--c);
+  opacity: 0.85;
+  border-radius: 0 2px 0 0;
+}
+
+/* ---------- meter ---------- */
+
+.meter {
+  display: grid;
+  grid-template-columns: auto minmax(4.2rem, 0.9fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: calc(0.5rem * var(--u));
+}
+.meterIcon {
+  width: calc(0.95rem * var(--u));
+  height: calc(0.95rem * var(--u));
+  fill: var(--text-3);
+}
+.meterName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: calc(var(--fs-2xs) * 1.05 * var(--u));
+  color: var(--text-dim);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meterName small {
+  font-size: 0.85em;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meter .value {
+  font-size: calc(var(--fs-base) * var(--u));
+  min-width: 3.2em;
+  text-align: right;
+}
+.vu {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 2px;
+  height: calc(0.95rem * var(--u));
+}
+.vu i {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.vu i[data-tone] {
+  background: var(--c);
+}
+.meterSpark {
+  position: relative;
+  height: calc(1.5rem * var(--u));
+}
+.meterSpark .spark {
+  height: 100%;
+}
+
+/* ---------- groups: drive bays, dots ---------- */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.35rem * var(--u));
+  min-width: 0;
+}
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.groupHead .label svg {
+  fill: var(--text-3);
+}
+.groupSum {
+  font-size: calc(var(--fs-2xs) * var(--u));
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.groupSum b {
+  color: var(--text);
+  font-weight: 650;
+}
+.groupSum[data-tone] {
+  color: var(--c);
+}
+.upd {
+  color: var(--tone-cool);
+}
+
+.bays {
+  display: flex;
+  gap: calc(0.4rem * var(--u));
+}
+.bay {
+  flex: 1 1 0;
+  max-width: calc(3.8rem * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.slot {
+  width: 100%;
+  height: clamp(2.4rem, 15cqh, 4.8rem);
+  border-radius: 6px;
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  border: 1px solid var(--border-card, var(--border));
+}
+.slot[data-empty] {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--text) 4%, transparent) 0 6px,
+    color-mix(in srgb, var(--text) 8%, transparent) 6px 12px
+  );
+}
+.slot > i {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  max-height: calc(100% - 6px);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 55%, transparent);
+}
+.led {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+.led[data-led='ok'] {
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+}
+.led[data-led='bad'] {
+  background: var(--red);
+  box-shadow: 0 0 6px var(--red);
+}
+.led[data-led='sleep'] {
+  background: color-mix(in srgb, var(--tone-cool) 35%, var(--surface-2));
+}
+.bayText {
+  position: absolute;
+  top: 15px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: calc(var(--fs-2xs) * var(--u));
+  font-weight: 700;
+  color: var(--text);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--bg) 80%, transparent);
+}
+.bayText[data-sleep] {
+  color: color-mix(in srgb, var(--tone-cool) 70%, var(--text-3));
+  letter-spacing: 0.06em;
+}
+.bayName {
+  font-size: calc(var(--fs-2xs) * 0.92 * var(--u));
+  color: var(--text-dim);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dots i {
+  width: calc(0.62rem * var(--u));
+  height: calc(0.62rem * var(--u));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.dots i[data-state='on'] {
+  background: var(--green);
+}
+.dots i[data-state='gone'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--red);
+}
+.dots i[data-update] {
+  box-shadow: 0 0 0 2px var(--tone-cool);
+}
+
+/* ---------- chips and lights ---------- */
+
+.chip,
+.light {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: calc(1.75rem * var(--u));
+  padding: 0 calc(0.55rem * var(--u));
+  border-radius: var(--radius-sm);
+  background: var(--surface-2-card);
+  border: 1px solid var(--border-card, var(--border));
+  font-size: calc(var(--fs-2xs) * 1.05 * var(--u));
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.chip svg {
+  width: 1.25em;
+  height: 1.25em;
+  fill: var(--c);
+}
+.chip .value {
+  font-size: 1em;
+  font-weight: 650;
+  color: var(--text);
+  letter-spacing: 0;
+}
+.chip .value small {
+  font-size: 0.85em;
+}
+.light b {
+  color: var(--text);
+  font-weight: 600;
+}
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 6px var(--c);
+}
+.light[data-tone='idle'] .lamp,
+.light[data-dead] .lamp {
+  box-shadow: none;
+}
+
+/* ---------- the small card (starred only) ---------- */
+
+.minis {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  gap: calc(0.4rem * var(--u));
+  align-items: stretch;
+}
+.minis[data-count='1'] {
+  --n: 1;
+}
+.minis[data-count='2'] {
+  --n: 2;
+}
+.minis[data-count='4'] {
+  --n: 4;
+}
+.minis .dial {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, max-content) auto auto;
+  align-content: center;
+  justify-items: center;
+}
+/* the dial takes whatever height is left over its label */
+.minis .dial svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  max-height: calc(9rem * var(--u));
+}
+/* dials line up when only some have a second line */
+.minis .dial > .sub:empty {
+  display: block;
+  visibility: hidden;
+}
+.minis .dial > .sub:empty::before {
+  content: '\a0';
+}
+.minis .dialLabel {
+  margin-top: 0;
+}
+.minis .tile {
+  min-height: 0;
+  justify-content: center;
+}
+.minis .value {
+  font-size: min(calc(var(--fs-lg) * var(--u)), 9cqi, 24cqh);
+}
+
+.server[data-minis] {
+  gap: calc(0.45rem * var(--u));
+}
+.server[data-minis] .badge {
+  --s: calc(1.8rem * var(--u));
+}
+.server[data-minis] .subtitle {
+  display: none;
+}
+
+/* less room: drive bays and dots get smaller (a bar instead of the dots) */
+.dotBar {
+  display: none;
+  height: calc(0.4rem * var(--u));
+  border-radius: 99px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.dotBar i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  border-radius: inherit;
+}
+.server[data-level] .dotBar {
+  display: block;
+}
+.server[data-level] .dots {
+  display: none;
+}
+.server[data-level] .slot {
+  height: calc(1.9rem * var(--u));
+}
+.server[data-level] .bayText {
+  top: 11px;
+  font-size: calc(var(--fs-2xs) * 0.85 * var(--u));
+}
+.server[data-level] .led {
+  top: 3px;
+  width: 6px;
+  height: 6px;
+}
+
+/* wide and low (a full-width card): the middle part goes beside the top
+   part, chips and lights under both */
+@container (min-aspect-ratio: 2) and (min-width: 640px) {
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: calc(1.2rem * var(--u));
+  }
+  .top {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+  }
+  .middle {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .bottom {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .body:not(:has(> .middle)) > .top,
+  .body:not(:has(> .top)) > .middle {
+    grid-column: 1 / -1;
+  }
+}
+
+/* low: no second line under the small dials */
+@container (max-height: 200px) {
+  .minis .sub,
+  .minis .dial > .sub:empty {
+    display: none;
+  }
+}
+
+/* narrow: the pill shrinks to a dot on the badge */
+@container (max-width: 300px) {
+  .pill[data-tone='ok'] {
+    display: none;
+  }
+  .pill:not([data-tone='ok']) + .up {
+    display: none;
+  }
+  .badge::after {
+    display: block;
+  }
+  .up {
+    font-size: calc(var(--fs-2xs) * 0.9 * var(--u));
+  }
+}
+@container (max-width: 210px) {
+  .side {
+    display: none;
+  }
+  .name {
+    font-size: calc(var(--fs-sm) * var(--u));
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.15;
+  }
+  .minis:not([data-count='1']) {
+    --n: 2;
+  }
+}
+@container (max-width: 150px) {
+  .badge {
+    display: none;
+  }
+}

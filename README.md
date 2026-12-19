@@ -26,6 +26,8 @@ it needs in Home Assistant, the settings, and troubleshooting, with screenshots.
   covers, media players, scenes, sensors and more.
 - Widgets: clock, weather, calendar, family presence, cameras, history graphs, media player, alert
   ribbon, and collections (a group of cards behind one tile).
+- A **server card** per machine (Unraid, a UniFi gateway, a Raspberry Pi, a VM): dials, trends,
+  drive bays and container dots from its Home Assistant sensors ([more](docs/server-card.md)).
 - **Floor tabs** turn your Home Assistant floors and areas into room cards and room pages by
   themselves ([more](docs/floor-tabs.md)).
 

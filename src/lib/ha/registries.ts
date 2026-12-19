@@ -25,6 +25,9 @@ export interface DeviceEntry {
   connections?: [string, string][];
   /** the hub/parent this device talks through, e.g. an ecobee remote sensor → its thermostat */
   via_device_id?: string | null;
+  manufacturer?: string | null;
+  model?: string | null;
+  sw_version?: string | null;
 }
 
 export interface EntityEntry {

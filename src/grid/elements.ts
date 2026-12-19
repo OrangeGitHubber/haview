@@ -218,6 +218,18 @@ export const elementDefs: Record<string, ElementDef> = {
     freeSize: true,
     fit: { min: 0.72, max: 1.25 },
   },
+  server: {
+    type: 'server',
+    title: 'Server card',
+    load: () => import('../elements/ServerCard'),
+    optionsLoader: () => import('../elements/ServerCardOptionsEditor'),
+    defaultSize: { w: 8, h: 8 },
+    minSize: { w: 3, h: 3 },
+    tiles: ['s', 'm', 'l', 'w', 'xl', 'full'],
+    defaultTile: 'l',
+    freeSize: true,
+    fit: false,
+  },
   news: {
     type: 'news',
     title: 'News ticker',

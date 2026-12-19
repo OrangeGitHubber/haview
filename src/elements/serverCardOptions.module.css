@@ -1,0 +1,336 @@
+/* Server card settings: machine picker, metric rows by card part, add lists */
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.search,
+.diskRow input[type='text'],
+.nums input,
+.numField input {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  min-width: 0;
+}
+
+.devList {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.devList > li.dim,
+.devList > li:not(:has(button)) {
+  padding: 8px;
+}
+
+.devBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.devBtn:hover {
+  background: var(--surface-2);
+}
+.devBtn[data-on] {
+  background: var(--accent-dim);
+}
+.devBtn > svg {
+  width: 20px;
+  height: 20px;
+  fill: var(--accent);
+  flex: none;
+}
+.devBtn > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.devBtn b {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.devBtn small {
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.addAs {
+  font-style: normal;
+  font-size: var(--fs-2xs);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* ---------- metric rows ---------- */
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.zoneHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: var(--fs-2xs);
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-3);
+}
+.zoneHead::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.row[data-open] {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.rowMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  min-height: 48px;
+  min-width: 0;
+}
+
+.arrows {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+}
+.arrows button {
+  width: 26px;
+  height: 19px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.arrows button:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+.arrows button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.rowIcon {
+  width: 18px;
+  height: 18px;
+  fill: var(--text-3);
+  flex: none;
+}
+
+.rowName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.rowName b {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rowName small {
+  font: var(--fs-2xs) / 1.5 ui-monospace, monospace;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kind,
+.kindSel {
+  flex: none;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-dim);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  display: inline-flex;
+  align-items: center;
+}
+.kindSel {
+  cursor: pointer;
+  max-width: 9.5rem;
+}
+.kindSel option {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.star,
+.small {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.star:hover,
+.small:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.star[data-on] {
+  color: var(--yellow);
+}
+.small[aria-expanded='true'] {
+  color: var(--accent);
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.code {
+  font: var(--fs-2xs) ui-monospace, monospace;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 8px;
+}
+.numField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  min-width: 0;
+}
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.listHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.diskRow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.diskRow input[type='checkbox'],
+.dotItem input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+}
+.diskRow small {
+  color: var(--text-3);
+  font-size: var(--fs-2xs);
+}
+.dotGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 2px 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.dotItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  min-width: 0;
+}
+.dotItem span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}

@@ -24,6 +24,7 @@ says so on the tile and links to the right setting; the rest of the page keeps w
 | School assignments | An Infinite Campus parent login | [Assignments](#school-assignments-infinite-campus) |
 | System alerts | Slack, Discord or a webhook | [System alerts](#system-alerts) |
 | News ticker | Internet access from the container | [News ticker](#news-ticker) |
+| Server card | A machine's sensors in Home Assistant | [Server card](#server-card) |
 
 ## Device cards
 
@@ -316,5 +317,41 @@ open it on your phone.
 
 The server fetches the feeds (most sites don't allow a browser to read them directly) and only from
 public internet addresses.
+
+## Server card
+
+One card per machine (a server, router, Raspberry Pi, virtual machine) with all of its numbers at
+a glance: dials, numbers with a 24-hour trend, meters, drive bays, a dot per container, chips and
+status lights. A pill says **All good**, **2 to watch** or **Offline**.
+
+![Server cards](../images/w-server.png)
+
+**Needs:** the machine's sensors in Home Assistant. Some examples:
+
+- **Unraid**: the Unraid integration (CPU, memory, temperatures, array, each disk, containers, VMs).
+- **UniFi gateway**: the UniFi Network integration (CPU, memory, uptime, firmware).
+- **Raspberry Pi, a Linux box or VM**: run [Glances](https://nicolargo.github.io/glances/) on it in
+  web server mode (`glances -w --disable-webui`, best with `--password`) and add Home Assistant's
+  **Glances** integration.
+- **The Home Assistant machine itself**: the **System Monitor** integration.
+
+1. Add **Server card**, then **⚙ → Machine → Choose…** and pick the device. The list shows the
+   devices that look like a computer (tick the box for every device).
+2. The card fills in a good first set: CPU, memory and temperature dials, drive bays and container
+   dots when the machine has them, disk use, network in and out, a few chips, and the uptime.
+3. Change anything under **Metrics**:
+   - **Show as** picks how a metric looks, and that decides where it goes on the card: dials,
+     numbers and tiles side by side at the top; meters, drive bays and dots in the middle; chips
+     and status lights along the bottom. ▲ ▼ change the order within a part.
+   - **✎** for the name, the scale, from where it turns amber and red, **Full is normal** (for a
+     camera recorder's disk, which is always full), and a small second line from another entity.
+   - **★** marks what a small card shows.
+   - **+ From this machine** lists the device's other entities; **+ Any entity…** adds one from
+     anywhere in Home Assistant.
+
+Any size works. When the card is too small for everything, it first makes drive bays and dots
+smaller, then leaves out status lights, chips, numbers and meters (★ ones stay), and on a very small
+card shows only the ★ metrics, big. Tap a metric for its details and history. Tap nothing in edit
+mode.
 
 [← Pages](2-pages.md) · [Guide](README.md) · Next: [Header, pills and alarms →](4-header-and-alarms.md)
