@@ -39,6 +39,24 @@ import { useElementSize } from '../lib/useElementSize';
 import { deviceTypeInfo, guessDeviceType, isDeviceType, type DeviceType } from './deviceTypes';
 import { placedMacs, sectionsOf, type DeviceSection } from './trafficSections';
 import { DevicePicture } from './DevicePicture';
+import { shortWindow, untilText, windowActive, windowEnded, windowText } from './ruleWindow';
+
+/** a hand-made UniFi rule in a line of a dialog: when it runs, and whether now */
+function ruleWhen(r: OtherRule): string {
+  if (!r.when) return '';
+  if (windowEnded(r.when)) return ` · ${windowText(r.when)} (schedule ended)`;
+  return ` · ${windowText(r.when)}${windowActive(r.when) ? ' · on now' : ''}`;
+}
+
+/** the tag on an app row: "blocks 10:30 PM–8 AM", or "blocked until 8 AM" while it runs */
+function ruleTag(r: OtherRule): { text: string; now: boolean } {
+  const verb = r.action === 'allow' ? ['allows', 'allowed'] : ['blocks', 'blocked'];
+  if (!r.when) return { text: r.scheduled ? 'rule (timed)' : 'UniFi rule', now: false };
+  if (windowEnded(r.when)) return { text: 'rule (ended)', now: false };
+  if (windowActive(r.when)) return { text: `${verb[1]} ${untilText(r.when)}`, now: true };
+  return { text: `${verb[0]} ${shortWindow(r.when)}`, now: false };
+}
+
 /* MDI paths, inlined: importing them from '@mdi/js' pulls the whole 2.8 MB set into this tile */
 const mdiCancel =
   'M12 2C17.5 2 22 6.5 22 12S17.5 22 12 22 2 17.5 2 12 6.5 2 12 2M12 4C10.1 4 8.4 4.6 7.1 5.7L18.3 16.9C19.3 15.5 20 13.8 20 12C20 7.6 16.4 4 12 4M16.9 18.3L5.7 7.1C4.6 8.4 4 10.1 4 12C4 16.4 7.6 20 12 20C13.9 20 15.6 19.4 16.9 18.3Z';
@@ -839,6 +857,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                         key={c.id}
                         class={cls}
                         style={{ '--heat': heat.toFixed(3) } as Record<string, string>}
+                        title={!mine && otherBlock ? `UniFi rule “${otherBlock.name}” blocks this${ruleWhen(otherBlock)}` : undefined}
                       >
                         <button
                           class={styles.cellBtn}
@@ -1104,7 +1123,7 @@ function CellDialog({
               {others.map((r) => (
                 <li key={r.name}>
                   {r.action === 'block' ? '🛡️ blocks' : '✅ allows'}: {r.name}
-                  {r.scheduled ? ' (only at scheduled times)' : ''}
+                  {ruleWhen(r)}
                 </li>
               ))}
             </ul>
@@ -1199,7 +1218,7 @@ function DeviceDialog({
               {others.map((r) => (
                 <li key={r.name}>
                   🛡️ {r.name}
-                  {r.scheduled ? ' (only at scheduled times)' : ''}
+                  {ruleWhen(r)}
                 </li>
               ))}
             </ul>
@@ -1459,7 +1478,17 @@ function DeviceSheet({
                 {a.mine ? (
                   <span class={styles.appTag}>blocked</span>
                 ) : a.rule ? (
-                  <span class={styles.appTagSoft}>{a.rule.scheduled ? 'rule (timed)' : 'UniFi rule'}</span>
+                  (() => {
+                    const t = ruleTag(a.rule);
+                    return (
+                      <span
+                        class={t.now ? styles.appTagRule : styles.appTagSoft}
+                        title={`${a.rule.name}${ruleWhen(a.rule)}`}
+                      >
+                        {t.text}
+                      </span>
+                    );
+                  })()
                 ) : null}
                 <span class={styles.appBytes}>{a.total > 0 ? fmtBytes(a.total) : '–'}</span>
               </button>
@@ -1479,7 +1508,7 @@ function DeviceSheet({
               {others.map((r) => (
                 <li key={r.name}>
                   🛡️ {r.name}
-                  {r.scheduled ? ' (only at scheduled times)' : ''}
+                  {ruleWhen(r)}
                 </li>
               ))}
             </ul>

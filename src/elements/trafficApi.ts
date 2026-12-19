@@ -29,11 +29,26 @@ export interface HaviewBlock {
   enabled: boolean;
 }
 
+/** when a timed UniFi rule runs (the gateway's local time) */
+export interface RuleWindow {
+  allDay: boolean;
+  /** "HH:MM"; an end before the start runs past midnight */
+  start?: string;
+  end?: string;
+  /** 'mon'…'sun'; missing = every day */
+  days?: string[];
+  /** one-off date, or a date range (YYYY-MM-DD) */
+  on?: string;
+  from?: string;
+  to?: string;
+}
+
 export interface OtherRule {
   name: string;
   action: 'block' | 'allow';
   index: number;
   scheduled: boolean;
+  when?: RuleWindow;
 }
 
 export interface DeviceBlock {

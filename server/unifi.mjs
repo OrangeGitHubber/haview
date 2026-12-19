@@ -557,6 +557,33 @@ function isHaviewDevicePolicy(p) {
 }
 
 /**
+ * A UniFi schedule → when the rule runs, for the tile to show: start and end
+ * as "HH:MM" (the gateway's local time; end before start = past midnight),
+ * the weekdays (missing = every day) and, for one-off or date-range
+ * schedules, the dates. undefined for rules that always apply.
+ */
+function scheduleOf(s) {
+  if (!s || !s.mode || s.mode === 'ALWAYS') return undefined;
+  const hhmm = (t) => (/^\d{1,2}:\d{2}$/.test(String(t ?? '')) ? String(t) : '');
+  const w = { allDay: !!s.time_all_day || !hhmm(s.time_range_start) || !hhmm(s.time_range_end) };
+  if (!w.allDay) {
+    w.start = hhmm(s.time_range_start);
+    w.end = hhmm(s.time_range_end);
+  }
+  if (s.mode === 'EVERY_WEEK' || s.mode === 'CUSTOM') {
+    const days = [...new Set((Array.isArray(s.repeat_on_days) ? s.repeat_on_days : []).map((d) => String(d).slice(0, 3).toLowerCase()))];
+    if (days.length && days.length < 7) w.days = days;
+  }
+  // dates only mean something in these two modes (the others keep old ones)
+  if (s.mode === 'ONE_TIME_ONLY' && s.date) w.on = String(s.date);
+  if (s.mode === 'CUSTOM') {
+    if (s.date_start) w.from = String(s.date_start);
+    if (s.date_end) w.to = String(s.date_end);
+  }
+  return w;
+}
+
+/**
  * Hand-made rules that block a whole device (source includes its MAC,
  * destination ANY, action BLOCK/REJECT), e.g. "XXX BLOCK devices
  * completely to EXTERNAL XXX". Shown read-only on the device dialog.
@@ -571,7 +598,8 @@ function otherDeviceRulesFor(all, mac) {
     const mine =
       s.matching_target === 'CLIENT' && (s.client_macs || []).map((m) => String(m).toLowerCase()).includes(mac);
     if (mine && d.matching_target === 'ANY') {
-      hits.push({ name: p.name, action: 'block', index: p.index ?? 0, scheduled: !!p.schedule && p.schedule.mode !== 'ALWAYS' });
+      const when = scheduleOf(p.schedule);
+      hits.push({ name: p.name, action: 'block', index: p.index ?? 0, scheduled: !!when, ...(when ? { when } : {}) });
     }
   }
   return hits;
@@ -598,12 +626,14 @@ function otherRulesFor(all, mac, networkId, appId) {
       (d.matching_target === 'APP' && (d.app_ids || []).includes(appId)) ||
       (d.matching_target === 'APP_CATEGORY' && (d.app_category_ids || []).includes(cat));
     if (srcHit && dstHit) {
+      // only active at certain times (UniFi schedule), not always
+      const when = scheduleOf(p.schedule);
       hits.push({
         name: p.name,
         action: p.action === 'ALLOW' ? 'allow' : 'block',
         index: p.index ?? 0,
-        // only active at certain times (UniFi schedule), not always
-        scheduled: !!p.schedule && p.schedule.mode !== 'ALWAYS',
+        scheduled: !!when,
+        ...(when ? { when } : {}),
       });
     }
   }

@@ -908,6 +908,24 @@
   color: var(--text-3);
 }
 
+/* a timed UniFi rule that is running right now ("blocked until 8 AM") */
+.appTagRule {
+  flex: 0 0 auto;
+  font-size: 0.8em;
+  color: color-mix(in srgb, var(--red) 80%, var(--text));
+}
+
+/* a long window ("blocks Sun–Thu 10 PM–8 AM") goes onto two lines, split
+   between the days and the hours, before the app name is cut short */
+.appTagSoft,
+.appTagRule {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 50%;
+  text-align: right;
+  line-height: 1.2;
+}
+
 .appBytes {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
