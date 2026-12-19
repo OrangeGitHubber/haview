@@ -57,7 +57,7 @@ const GROUPS = {
  * items, newest first: { id, at, kind, group, text, lines?, who, screen, profile?,
  *   on?, mac?, device?, appId?, app?, tries?, post? }
  *   post: 'wait' = not in a message yet, 'sent' = handed to Home Assistant, 'failed' = gave up
- * outbox: messages still to deliver: { id, at, title, icon, message, alert, items, tries, next }
+ * outbox: messages still to deliver: { id, at, event, title, icon, message, alert, items, tries, next }
  */
 const store = { items: [], outbox: [] };
 let loading = null;
@@ -456,7 +456,7 @@ function firewallLines(items) {
   });
 }
 
-/** items of one group (oldest first) that aren't in a message yet → { title, icon, message, alert } */
+/** items of one group (oldest first) that aren't in a message yet → { event, title, icon, message, alert } */
 export function compose(all, fresh) {
   const unlock = all.find((i) => i.kind === 'unlock');
   const first = fresh[0];
@@ -492,7 +492,15 @@ export function compose(all, fresh) {
   for (const i of other)
     parts.push(i.lines?.length ? block(esc(i.text), i.lines.map((l) => `• ${esc(l)}`)) : `*${esc(i.text)}*`);
   if (unlock && isFirst && !fw.length && !other.length) parts.push('Nothing was changed.');
-  return { title: clean(title, 140), icon, message: parts.join('\n\n'), alert: !!lockout };
+  // what happened, for a script that decides where it goes and whether it pings
+  const event = lockout
+    ? 'locked_out'
+    : unlock && isFirst
+      ? 'pin_entered'
+      : wrong && !unlock && !fw.length && !other.length
+        ? 'wrong_pin'
+        : 'changes';
+  return { event, title: clean(title, 140), icon, message: parts.join('\n\n'), alert: !!lockout };
 }
 
 /* ---------- when to post ---------- */
@@ -606,6 +614,7 @@ async function callAction(c, m) {
   const data =
     a[1] === 'script'
       ? {
+          event: m.event,
           title: m.title,
           icon: m.icon,
           message: m.message,
@@ -636,6 +645,7 @@ async function callAction(c, m) {
 
 registerTest('changes', async (c) => {
   await callAction(c, {
+    event: 'test',
     title: 'haview will post here',
     icon: '👋',
     message: 'From now on there is a message here each time the PIN is entered on a haview screen, with what was changed.',

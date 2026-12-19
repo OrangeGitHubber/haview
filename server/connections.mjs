@@ -294,7 +294,7 @@ export const KINDS = {
         kind: 'text',
         required: true,
         placeholder: 'notify.my_slack',
-        help: 'A notify.… action, or a script.… that takes title, icon, message, source, channel and alert.',
+        help: 'A notify.… action, or a script.… that takes event, title, icon, message, source, channel and alert.',
       },
       {
         key: 'channel',

@@ -41,9 +41,16 @@ first (for example its Slack integration).
 | Channel | `CHANGES_CHANNEL` | For example `#house-notifications`; leave empty if the action has only one place to post |
 
 A `notify.…` action gets `message` (its first line is the title) and, with a channel, `target`. A
-script gets the fields `title`, `icon` (one emoji), `message`, `source` (haview's address),
-`channel`, `alert` (true for a lockout) and `wait_seconds` (always 0). The text is in Slack's
-markdown.
+script gets these fields, so it can decide itself where the message goes and whether it pings:
+
+| Field | What is in it |
+| --- | --- |
+| `event` | `pin_entered`, `changes` (more changes after an earlier message, or without a PIN), `wrong_pin`, `locked_out`, or `test` (from **Check and save**) |
+| `title`, `icon`, `message` | The text, in Slack's markdown; the icon is one emoji |
+| `source` | haview's address |
+| `channel` | Only when one is entered here |
+| `alert` | True for `locked_out` |
+| `wait_seconds` | Always 0 |
 
 **Check and save** posts a test message. Home Assistant doesn't tell haview when the chat app
 refuses a message, so check that it arrived.
