@@ -54,20 +54,18 @@ const ICON = {
 
 /**
  * The change history: every PIN entry and everything changed with it, newest
- * first, on which screen. In Settings → History, and behind the History button
- * of the network traffic tile.
+ * first, on which screen. In Settings → History; with a mac (and app) only that
+ * block's, for its popup in the network traffic tile.
  */
 export function HistoryView({
-  start = 'all',
   mac,
   app,
 }: {
-  start?: HistoryFilter;
   /** only this device (and this app) */
   mac?: string;
   app?: number | 'all';
 }) {
-  const [kind, setKind] = useState<HistoryFilter>(start);
+  const [kind, setKind] = useState<HistoryFilter>('all');
   const [page, setPage] = useState<HistoryPage | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -241,18 +239,16 @@ function Entry({ i }: { i: HistoryItem }) {
   );
 }
 
-/** the same list in a popup; with a mac only that device (and app) */
-export function HistoryDialog({
+/** the history of one block (a device, or a device and an app) in a popup */
+function HistoryDialog({
   title,
-  start,
   mac,
   app,
   onClose,
 }: {
   title: string;
-  start?: HistoryFilter;
-  mac?: string;
-  app?: number | 'all';
+  mac: string;
+  app: number | 'all';
   onClose: () => void;
 }) {
   return (
@@ -266,7 +262,7 @@ export function HistoryDialog({
             ✕
           </button>
         </div>
-        <HistoryView start={start} mac={mac} app={app} />
+        <HistoryView mac={mac} app={app} />
       </div>
     </Modal>
   );

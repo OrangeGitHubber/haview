@@ -416,6 +416,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
@@ -423,13 +424,6 @@
   font: inherit;
   font-size: calc(var(--fs-2xs) * var(--card-scale, 1));
   cursor: pointer;
-}
-
-/* Names and History stay together when the header wraps */
-.headBtns {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
 }
 
 .syncBadge {

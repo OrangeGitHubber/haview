@@ -7,11 +7,11 @@ post a message about each one.
 
 | Place | Shows |
 | --- | --- |
-| **History** in the header of the network traffic tile | Everything |
-| A block's own popup (tap a cell or a device) | When that block was last switched, and on which screen |
-| **Settings → History** | Everything |
+| **Settings → History** | Everything, on every screen and whichever cards it has |
+| A block's own popup in the network traffic tile (tap a cell or a device) | When that block was last switched, and on which screen |
 
-Looking in the traffic tile needs no PIN. Nothing in haview can clear or edit the list.
+Settings asks for the PIN, so opening the list is itself an entry in it ("opening Settings").
+Nothing in haview can clear or edit the list.
 
 **Everything** has one entry per PIN: what it was asked for ("editing page Main", "opening
 Settings"), and under it all that was done with it, or "Nothing was changed". Each entry also has

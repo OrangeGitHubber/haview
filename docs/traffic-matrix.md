@@ -87,9 +87,10 @@ this tile and every settings change on every screen.
   badge at the top shows this; tap it to lock straight away.
 - **5 wrong PINs lock changes for 15 minutes** (for everyone); every attempt
   is logged in the container log.
-- **History** (top of the tile, or Settings → History) lists every PIN entry
-  and what was changed with it, on which screen. haview can also post a message
-  for each one; see [change-history.md](change-history.md).
+- **Settings → History** lists every PIN entry and what was changed with it, on
+  which screen. A block's own popup in this tile says when that block was last
+  switched. haview can also post a message for each PIN entry; see
+  [change-history.md](change-history.md).
 - The server checks the PIN and hands out a short-lived token per screen and
   login; the browser never stores the PIN. Settings saves, uploads, shared
   pills, the Home Assistant and plugin connections and blocks are all refused

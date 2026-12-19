@@ -226,8 +226,9 @@ pill](4-header-and-alarms.md#plex), and the Plex column in the network tile.
 A grid of **devices × apps**: how much each device used YouTube, Netflix, TikTok, Steam… in the last
 5 minutes to 7 days, from your UniFi gateway. **Now** is each device's current download speed,
 **24 h** its total. Tap a number to see where the traffic went. People in
-`TRAFFIC_BLOCK_EMAILS` can **block** an app for a device from here. **History** shows which blocks
-went on or off, when, and on which screen ([change history](../change-history.md)).
+`TRAFFIC_BLOCK_EMAILS` can **block** an app for a device from here. A block's popup says when it
+was last switched and on which screen; all of them are in
+[Settings → History](5-settings.md#history).
 
 ![The network traffic matrix](../images/traffic-matrix.png)
 
