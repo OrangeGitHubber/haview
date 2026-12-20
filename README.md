@@ -244,7 +244,7 @@ place, **Settings → Connections**, for all screens at once ([Connections](docs
 | Extra                  | What you get                                                                 | Setup                           |
 | ---------------------- | ---------------------------------------------------------------------------- | ------------------------------- |
 | EnvView plugin         | A page with your servers, apps and network                                   | [Plugin guide](docs/plugins.md) |
-| House plugin           | A 3D model of your home with its lights and doors                            | [Plugin guide](docs/plugins.md#house) |
+| House plugin           | A 3D model of your home: lights, doors and TVs                               | [Plugin guide](docs/plugins.md#house) |
 | Network traffic matrix | Which device uses which app, from a UniFi gateway, with a button to block it | [Guide](docs/traffic-matrix.md) |
 | Recently added (Plex)  | Posters of new movies and episodes                                           | [Guide](docs/recently-added.md) |
 | School assignments     | Homework and grades from Infinite Campus                                     | [Guide](docs/assignments.md)    |

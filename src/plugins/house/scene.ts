@@ -1,14 +1,17 @@
 import {
   ACESFilmicToneMapping,
   Box3,
+  CanvasTexture,
   Color,
   CylinderGeometry,
   DirectionalLight,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
+  PlaneGeometry,
   PointLight,
   Raycaster,
   Scene,
@@ -45,9 +48,23 @@ export interface LightLook {
   rgb?: [number, number, number];
 }
 
+/** what a TV shows */
+export interface TvShow {
+  app: string;
+  title: string;
+  paused: boolean;
+  color: string;
+  /** SVG path of the app's icon, 24 × 24 */
+  icon?: string;
+}
+
 export interface HouseScene {
   setLight(entity: string, look: LightLook): void;
   setDoor(entity: string, state: DoorState): void;
+  /** null = nothing plays: the screen is dark */
+  setTv(entity: string, show: TvShow | null): void;
+  /** an element of the page that stays just above a TV while the house turns */
+  pinToTv(entity: string, el: HTMLElement | null): void;
   setFurniture(on: boolean): void;
   setDaylight(light: boolean): void;
   resize(width: number, height: number): void;
@@ -92,6 +109,77 @@ function ownMaterials(o: Object3D): Material[] {
     if (m.material.length === 1) m.material = m.material[0];
     return materialsOf(m);
   });
+}
+
+/** the app and the title, large enough to read from the other side of the house */
+function drawScreen(canvas: HTMLCanvasElement, show: TvShow): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const { width: w, height: h } = canvas;
+  const font = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  g.globalAlpha = 1;
+  g.fillStyle = '#0b0d11';
+  g.fillRect(0, 0, w, h);
+  const wash = g.createLinearGradient(0, 0, w, h);
+  wash.addColorStop(0, show.color);
+  wash.addColorStop(1, '#0b0d11');
+  // white and yellow apps: less of their colour, or the white text disappears
+  const { r, g: green, b } = new Color(show.color);
+  g.globalAlpha = 0.2126 * r + 0.7152 * green + 0.0722 * b > 0.3 ? 0.25 : 0.55;
+  g.fillStyle = wash;
+  g.fillRect(0, 0, w, h);
+  g.globalAlpha = 1;
+  g.textBaseline = 'middle';
+  g.fillStyle = '#fff';
+
+  const fit = (text: string, max: number) => {
+    if (g.measureText(text).width <= max) return text;
+    let t = text;
+    while (t && g.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+    return `${t.trimEnd()}…`;
+  };
+  /** the title on at most three lines */
+  const linesOf = (text: string, max: number) => {
+    const lines: string[] = [];
+    let words = text.split(/\s+/).filter(Boolean);
+    while (words.length && lines.length < 3) {
+      if (lines.length === 2) return [...lines, fit(words.join(' '), max)];
+      let n = words.length;
+      while (n > 1 && g.measureText(words.slice(0, n).join(' ')).width > max) n--;
+      lines.push(fit(words.slice(0, n).join(' '), max));
+      words = words.slice(n);
+    }
+    return lines;
+  };
+
+  const pad = w * 0.07;
+  const icon = h * (show.title ? 0.2 : 0.34);
+  g.font = `700 ${h * (show.title ? 0.12 : 0.17)}px ${font}`;
+  const name = fit(show.app, w - 2 * pad - (show.icon ? icon * 1.25 : 0));
+  // the app alone stands in the middle; with a title it is the line above it
+  const row = show.title ? 0 : (w - 2 * pad - (show.icon ? icon * 1.25 : 0) - g.measureText(name).width) / 2;
+  const y = show.title ? h * 0.2 : h * (show.paused ? 0.42 : 0.5);
+  if (show.icon) {
+    g.save();
+    g.translate(pad + row, y - icon / 2);
+    g.scale(icon / 24, icon / 24);
+    g.fill(new Path2D(show.icon));
+    g.restore();
+  }
+  g.fillText(name, pad + row + (show.icon ? icon * 1.25 : 0), y);
+  if (show.title) {
+    g.font = `600 ${h * 0.125}px ${font}`;
+    linesOf(show.title, w - 2 * pad).forEach((line, i) => g.fillText(line, pad, h * (0.43 + i * 0.155)));
+  }
+  if (show.paused) {
+    const s = h * 0.08;
+    g.font = `700 ${h * 0.09}px ${font}`;
+    const x = show.title ? pad : (w - s * 1.3 - g.measureText('Paused').width) / 2;
+    const py = show.title ? h * 0.9 : h * 0.68;
+    g.fillRect(x, py - s / 2, s * 0.3, s);
+    g.fillRect(x + s * 0.5, py - s / 2, s * 0.3, s);
+    g.fillText('Paused', x + s * 1.3, py);
+  }
 }
 
 export async function createHouse(
@@ -213,6 +301,7 @@ export async function createHouse(
     for (const [key, step] of moves) if (!step(now)) moves.delete(key);
     fadeWalls();
     renderer.render(scene, camera);
+    placePins();
     if (moves.size) draw();
   };
   const draw = (withShadows = false) => {
@@ -320,6 +409,74 @@ export async function createHouse(
     ghost(d, true);
     if (d.entity) touch.push({ hit: d.leaf, entity: d.entity });
   }
+
+  /* ---------- TVs ---------- */
+
+  const size = { width: 1, height: 1 };
+  /** the four corners of a box's top */
+  const topOf = ({ min, max }: Box3) =>
+    [min.x, max.x].flatMap((x) => [min.z, max.z].map((z) => new Vector3(x, max.y, z)));
+  const sets = of('television').flatMap((tv) => {
+    const at = new Box3().setFromObject(tv).getCenter(new Vector3());
+    const mine = house.tvs
+      .map((t) => ({ entity: t.entity, d: place(t.at).setY(at.y).distanceTo(at) }))
+      .sort((a, b) => a.d - b.d)[0];
+    if (!mine || mine.d > 1.2) return [];
+    // the screen is the TV's one flat part; it faces the TV's own +z
+    const boxes = meshesOf(tv).map((m) => {
+      m.geometry.computeBoundingBox();
+      return m.geometry.boundingBox ?? new Box3();
+    });
+    const depth = (b: Box3) => b.max.z - b.min.z;
+    const face = boxes.sort((a, b) => depth(a) - depth(b))[0];
+    const picture = document.createElement('canvas');
+    picture.width = 768;
+    picture.height = Math.round((768 * (face.max.y - face.min.y)) / (face.max.x - face.min.x));
+    const map = new CanvasTexture(picture);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const screen = new Mesh(
+      new PlaneGeometry(face.max.x - face.min.x, face.max.y - face.min.y),
+      new MeshBasicMaterial({ map, toneMapped: false }),
+    );
+    const middleOfFace = face.getCenter(new Vector3());
+    screen.position.set(middleOfFace.x, middleOfFace.y, face.max.z + 0.01);
+    screen.visible = false;
+    const glow = new PointLight(0xffffff, 0, 4, 1.6);
+    glow.position.set(middleOfFace.x, middleOfFace.y, face.max.z + 1);
+    tv.add(screen, glow);
+    touch.push({ hit: tv, entity: mine.entity });
+    return [
+      {
+        entity: mine.entity,
+        screen,
+        glow,
+        picture,
+        map,
+        top: topOf(new Box3().setFromObject(tv)),
+        pin: null as HTMLElement | null,
+      },
+    ];
+  });
+  const spot = new Vector3();
+  const placePins = () => {
+    for (const t of sets) {
+      if (!t.pin) continue;
+      // over the middle of the TV, and above its highest corner in the picture
+      const corners = t.top.map((c) => spot.copy(c).project(camera).clone());
+      spot.set(
+        corners.reduce((sum, c) => sum + c.x, 0) / 4,
+        Math.max(...corners.map((c) => c.y)),
+        Math.max(...corners.map((c) => c.z)),
+      );
+      const half = t.pin.offsetWidth / 2;
+      const x = Math.min(size.width - half, Math.max(half, ((spot.x + 1) / 2) * size.width));
+      const y = Math.max(t.pin.offsetHeight, ((1 - spot.y) / 2) * size.height - 6);
+      t.pin.style.transform = `translate(${Math.round(x - half)}px, ${Math.round(y - t.pin.offsetHeight)}px)`;
+      // zoomed in past the TV: not in the picture
+      t.pin.style.visibility = spot.z < 1 && Math.abs(spot.x) < 1.1 && Math.abs(spot.y) < 1.1 ? 'visible' : 'hidden';
+    }
+  };
 
   /* ---------- the viewer ---------- */
 
@@ -462,8 +619,25 @@ export async function createHouse(
         glide(d, d.now, state === 'open' ? OPEN_ANGLE : 0, 600, (v) => turn(d, v));
       }
     },
+    setTv(entity, show) {
+      for (const t of sets) {
+        if (t.entity !== entity) continue;
+        t.screen.visible = !!show;
+        t.glow.intensity = show ? (show.paused ? 0.6 : 1.6) : 0;
+        if (show) {
+          t.glow.color.set(show.color);
+          drawScreen(t.picture, show);
+          t.map.needsUpdate = true;
+        }
+      }
+      draw();
+    },
+    pinToTv(entity, el) {
+      for (const t of sets) if (t.entity === entity) t.pin = el;
+      draw();
+    },
     setFurniture(on) {
-      for (const o of furniture) o.visible = on;
+      for (const o of furniture) o.visible = on || sets.some((t) => t.screen.parent === o);
       draw(true);
     },
     setDaylight(light) {
@@ -473,6 +647,8 @@ export async function createHouse(
     },
     resize(width, height) {
       if (!width || !height) return;
+      size.width = width;
+      size.height = height;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);

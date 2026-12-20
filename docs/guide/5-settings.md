@@ -146,8 +146,8 @@ details, the tile size, and the list of what needs a look. On a wall screen, lin
 
 The page only shows things: it can't start, stop or change anything. More: [plugins](../plugins.md).
 
-The second plugin is **House**: a 3D model of your own home, with its lights and doors as they are
-now. It needs a scan of your home: see [House](../plugins.md#house).
+The second plugin is **House**: a 3D model of your own home, with its lights, doors and TVs as they
+are now. It needs a scan of your home: see [House](../plugins.md#house).
 
 ## Profiles
 

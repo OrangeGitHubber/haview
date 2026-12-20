@@ -15,7 +15,7 @@ import s from './plexPopup.module.css';
 import t from './tvPopup.module.css';
 
 /** an app's look on the popup: its icon and brand colour */
-interface AppLook {
+export interface AppLook {
   icon: string;
   color: string;
 }
@@ -48,7 +48,7 @@ function inkOn(hex: string): string {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#14110a' : '#fff';
 }
 
-function lookOf(app: string): AppLook {
+export function lookOf(app: string): AppLook {
   return (
     APPS.find(([re]) => re.test(app))?.[1] ?? { icon: 'mdi:television-play', color: '#e5a00d' }
   );

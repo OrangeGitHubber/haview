@@ -135,7 +135,7 @@ never shows a door as closed when it doesn't know.
    GLB files of **5DPlan** (iPhone or iPad with LiDAR).
 2. On the haview server, make the folder `plugins/house` in haview's data folder. Put the scan there
    as `house.glb`.
-3. Put a `house.json` next to it that says where the lights and doors are:
+3. Put a `house.json` next to it that says where the lights, doors and TVs are:
 
    ```json
    {
@@ -144,12 +144,13 @@ never shows a door as closed when it doesn't know.
        { "entity": "light.bedside_lamp", "kind": "lamp", "at": [-3.6, -0.7, 0.5] },
        { "entity": "switch.bedroom_ceiling", "kind": "ceiling", "at": [-0.9, 1.1, -0.6] }
      ],
-     "doors": [{ "entity": "binary_sensor.front_door", "at": [0.5, -0.5, -3.0] }]
+     "doors": [{ "entity": "binary_sensor.front_door", "at": [0.5, -0.5, -3.0] }],
+     "tvs": [{ "entity": "sensor.bedroom_tv_now_playing", "at": [1.7, -0.8, -0.4] }]
    }
    ```
 
    `at` is a place in metres in the scan's own directions: x, y (up) and z. A door belongs to the
-   entry within 1.2 metres of its hinge. 5DPlan makes its files 20 times too small, so `scale` is 20.
+   entry within 1.2 metres of its hinge, a TV to the entry within 1.2 metres of it. 5DPlan makes its files 20 times too small, so `scale` is 20.
 
 4. Open **Settings → Plugins** and turn on **House**.
 
@@ -166,6 +167,9 @@ A new scan or list shows after reloading the page. No restart is needed.
 
 - The model is a full map of your home. It stays on the haview server and is only sent to screens
   that are signed in. Don't put it in a public place.
+- A TV shows the app and the title on its screen, and on a label above it, while something plays. Its
+  entity is a "now playing" sensor whose state reads `App - Title`, `App - Title (paused)` or `idle`,
+  or a `media_player`. Tapping it opens the same popup as the TV's pill in the header.
 - The page draws only when something changes, so it costs a wall screen little while nothing happens.
 - The first 8 lights in the list cast shadows. The others shine through walls a little.
 

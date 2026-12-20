@@ -14,6 +14,13 @@ export interface HouseDoor {
   at: [number, number, number];
 }
 
+export interface HouseTv {
+  /** the TV's "now playing" sensor (sensor.*_now_playing), or a media_player.* */
+  entity: string;
+  /** near the TV */
+  at: [number, number, number];
+}
+
 export interface House {
   /** address of the model */
   model: string;
@@ -21,6 +28,7 @@ export interface House {
   scale: number;
   lights: HouseLight[];
   doors: HouseDoor[];
+  tvs: HouseTv[];
 }
 
 const isPlace = (v: unknown): v is [number, number, number] =>
@@ -45,5 +53,6 @@ export async function loadHouse(): Promise<House | null> {
       kind: l.kind === 'lamp' ? 'lamp' : 'ceiling',
     })),
     doors: listOf<HouseDoor>(j.doors, /^(binary_sensor|cover)\./),
+    tvs: listOf<HouseTv>(j.tvs, /^(sensor|media_player)\./),
   };
 }
