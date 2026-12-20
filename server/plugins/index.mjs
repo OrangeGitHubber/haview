@@ -4,9 +4,11 @@
  * src/plugins/. See docs/plugins.md.
  */
 import { handleEnvview } from './envview.mjs';
+import { handleHouse } from './house.mjs';
 
 const plugins = {
   envview: handleEnvview,
+  house: handleHouse,
 };
 
 export async function handlePlugins(req, res) {

@@ -18,7 +18,7 @@ with it. A few belong to **this screen only** (display scale, time zone, the cho
 | [Screen](#screen) | Size, time zone, night dimming and screensaver | Screen / profile |
 | Alarms | Water, package, camera pop-ups ([Alarms](4-header-and-alarms.md#water-leak-alarm)) | Profile |
 | [Connections](#connections) | Home Assistant, Plex, UniFi, Unraid, EnvView, school, Slack, Discord, webhooks | Everyone |
-| [Plugins](#plugins) | Extra pages that show another app | Profile |
+| [Plugins](#plugins) | Extra pages: another app, or your home in 3D | Profile |
 | [Profiles](#profiles) | Saved dashboards; which one this screen shows | Screen |
 | [History](#history) | Every PIN entry and what was changed with it | Everyone |
 | [System](#system) | PIN, backup, update banner | Everyone / profile |
@@ -145,6 +145,9 @@ details, the tile size, and the list of what needs a look. On a wall screen, lin
 ![A service's details](../images/envview-details.png)
 
 The page only shows things: it can't start, stop or change anything. More: [plugins](../plugins.md).
+
+The second plugin is **House**: a 3D model of your own home, with its lights and doors as they are
+now. It needs a scan of your home: see [House](../plugins.md#house).
 
 ## Profiles
 

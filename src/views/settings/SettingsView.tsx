@@ -108,7 +108,7 @@ const CATEGORIES: { id: CatId; label: string; hint: string }[] = [
   { id: 'screen', label: 'Screen', hint: 'Size, time zone, night dimming and screensaver' },
   { id: 'alarms', label: 'Alarms', hint: 'Takes over the screen when something is wrong' },
   { id: 'connections', label: 'Connections', hint: 'Home Assistant, Plex, UniFi, Unraid, EnvView, school: addresses and keys, for every screen at once' },
-  { id: 'plugins', label: 'Plugins', hint: 'Extra pages that show another app. Off until you turn them on, per profile' },
+  { id: 'plugins', label: 'Plugins', hint: 'Extra pages, such as another app or a 3D model of your home. Off until you turn them on, per profile' },
   { id: 'profiles', label: 'Profiles', hint: 'Saved dashboards, shared by every screen. Each screen picks the one it shows; changes save by themselves' },
   { id: 'history', label: 'History', hint: 'Every PIN entry and what was changed with it, on every screen' },
   { id: 'system', label: 'System', hint: 'PIN, backup, updates, troubleshooting' },

@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin adds one page to haview that shows another app. Plugins are optional. You turn each one on
+A plugin adds one page to haview, for example one that shows another app. Plugins are optional. You turn each one on
 in **Settings → Plugins**, for each profile separately, and nothing of it is downloaded before that.
 Turning a plugin on adds its page to the navigation. Turning it off removes the page but remembers
 your options.
@@ -8,6 +8,7 @@ your options.
 | Plugin              | What its page shows                                                          |
 | ------------------- | ---------------------------------------------------------------------------- |
 | [EnvView](#envview) | Your servers, apps and network: what is online, uptime, versions and updates |
+| [House](#house)     | A 3D model of your home: which lights are on and which doors are open        |
 
 ## EnvView
 
@@ -108,6 +109,65 @@ options say. A site opened there can't be closed. Scan the QR code with your pho
 - QR codes are drawn in your browser, not by a website.
 - haview asks EnvView for the board about every 30 seconds while a screen shows the page, and not at
   all otherwise. Screens that ask at the same moment share one answer.
+
+## House
+
+A 3D model of your own home, made from a scan with a phone. Lights that are on glow in their room,
+and doors with a sensor swing open and closed.
+
+### What you see
+
+- **At the top**: how many lights are on and how many doors are open.
+- **The model**: drag to turn it, pinch or scroll to zoom. Walls between you and the room turn
+  see-through. **Reset view** puts it back.
+- **The list below**: every light and door in the model with its state, also when the screen can't
+  show 3D.
+
+Tap a light, in the model or in the list, to switch it. Hold it for its details. Tap a door for its
+details.
+
+A door without an open/closed sensor is see-through. So is a door whose sensor is offline: haview
+never shows a door as closed when it doesn't know.
+
+### Set it up
+
+1. Scan your home with an app that keeps walls and doors as separate parts. This was made for the
+   GLB files of **5DPlan** (iPhone or iPad with LiDAR).
+2. On the haview server, make the folder `plugins/house` in haview's data folder. Put the scan there
+   as `house.glb`.
+3. Put a `house.json` next to it that says where the lights and doors are:
+
+   ```json
+   {
+     "scale": 20,
+     "lights": [
+       { "entity": "light.bedside_lamp", "kind": "lamp", "at": [-3.6, -0.7, 0.5] },
+       { "entity": "switch.bedroom_ceiling", "kind": "ceiling", "at": [-0.9, 1.1, -0.6] }
+     ],
+     "doors": [{ "entity": "binary_sensor.front_door", "at": [0.5, -0.5, -3.0] }]
+   }
+   ```
+
+   `at` is a place in metres in the scan's own directions: x, y (up) and z. A door belongs to the
+   entry within 1.2 metres of its hinge. 5DPlan makes its files 20 times too small, so `scale` is 20.
+
+4. Open **Settings → Plugins** and turn on **House**.
+
+A new scan or list shows after reloading the page. No restart is needed.
+
+### Options
+
+| Option          | What it does                                                      |
+| --------------- | ----------------------------------------------------------------- |
+| Tapping a light | **Switch it** (default), or **Show details**                      |
+| Furniture       | Shows the beds and cabinets the scan found. On by default         |
+
+### Good to know
+
+- The model is a full map of your home. It stays on the haview server and is only sent to screens
+  that are signed in. Don't put it in a public place.
+- The page draws only when something changes, so it costs a wall screen little while nothing happens.
+- The first 8 lights in the list cast shadows. The others shine through walls a little.
 
 ## Adding a plugin
 

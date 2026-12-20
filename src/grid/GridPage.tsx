@@ -30,6 +30,7 @@ import { withPin } from '../lib/pin';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { GRID_COLS, type GridElement, type GridRect, type TileSize, type NamedTile } from './types';
 import { collides, stackOrder } from './layout';
+import { spaceBelow } from '../lib/spaceBelow';
 import {
   TILE_GAP,
   TILE_LABEL,
@@ -98,18 +99,6 @@ interface TileDrag {
 function tileUnitPx(): number {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   return rem * 8;
-}
-
-/** padding, borders and margins between an element's bottom and the page's */
-function spaceBelow(el: HTMLElement): number {
-  let sum = 0;
-  for (let n: HTMLElement | null = el; n && n !== document.documentElement; n = n.parentElement) {
-    const cs = getComputedStyle(n);
-    // (a negative margin is the grid's own: 1 % rows hiding the last tile's gap)
-    sum += Math.max(0, parseFloat(cs.marginBottom) || 0);
-    if (n !== el) sum += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
-  }
-  return sum;
 }
 
 function clamp(v: number, lo: number, hi: number): number {

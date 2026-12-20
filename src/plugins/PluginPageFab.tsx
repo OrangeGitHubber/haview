@@ -34,11 +34,11 @@ export function PluginPageFab({ pluginId }: { pluginId?: string }) {
               </button>
             </header>
             <p>
-              This is the <strong>{name}</strong> page: {name} fills the whole page with its own
-              board, so there are no cards to add or move here, and a card can't be moved onto it.
+              This is the <strong>{name}</strong> page: it fills the whole page by itself, so there are
+              no cards to add or move here, and a card can't be moved onto it.
             </p>
             <p>
-              What a tap does, the tile size and whether this page shows at all are in{' '}
+              What a tap does, how it looks and whether this page shows at all are in{' '}
               <strong>Settings → Plugins → {name}</strong>.
             </p>
             <div class={styles.actions}>
