@@ -24,7 +24,7 @@ import { SystemAlertPill } from './SystemAlertPill';
 import { BatteryReplacedDialog } from './BatteryReplacedDialog';
 import { useReplacedQuestions, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
 import { VacuumHelpDialog } from './VacuumHelpDialog';
-import { useStuckVacuums, type StuckVacuum } from '../lib/ha/vacuumHelp';
+import { useFullBins, useStuckVacuums, type StuckVacuum } from '../lib/ha/vacuumHelp';
 import styles from './pageHeader.module.css';
 
 /** re-render on each minute boundary (the shared minuteTick drifts up to 59 s) */
@@ -78,6 +78,8 @@ interface Chip {
   batteryNew?: boolean;
   /** the stuck-vacuum pill: tapping opens the vacuums that need a hand */
   vacuums?: boolean;
+  /** the full-bin pill: tapping opens the vacuums to empty */
+  vacuumBin?: boolean;
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
@@ -312,6 +314,18 @@ function vacuumChip(stuck: StuckVacuum[]): Chip | null {
   };
 }
 
+function binChip(full: StuckVacuum[]): Chip | null {
+  if (!full.length) return null;
+  return {
+    key: 'vacuumBin',
+    text: full.length > 1 ? `${full.length} vacuum bins are full` : `${full[0].name}: empty the bin`,
+    hint: full.map((x) => `${x.name}: ${x.problem}`).join(', '),
+    icon: 'mdi:delete-alert-outline',
+    tone: 'battery',
+    vacuumBin: true,
+  };
+}
+
 function WeatherChip() {
   const all = useEntitiesByDomain('weather').value;
   const id = settings.value.weather.entityId ?? all[0]?.entity_id ?? '__none__';
@@ -343,9 +357,12 @@ export function PageHeader({ title }: { title: string }) {
   const newChip = h.batteryNew ? batteryNewChip(questions) : null;
   const stuck = useStuckVacuums();
   const vacChip = h.vacuums ? vacuumChip(stuck) : null;
+  const bins = useFullBins();
+  const fullChip = h.vacuumBin ? binChip(bins) : null;
   const chips = [
     ...(vacChip ? [vacChip] : []),
     ...useHouseChips(h),
+    ...(fullChip ? [fullChip] : []),
     ...(batChip ? [batChip] : []),
     ...(newChip ? [newChip] : []),
     ...(netChip ? [netChip] : []),
@@ -371,6 +388,7 @@ export function PageHeader({ title }: { title: string }) {
   const [netOpen, setNetOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [vacOpen, setVacOpen] = useState(false);
+  const [binOpen, setBinOpen] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
   return (
@@ -402,6 +420,8 @@ export function PageHeader({ title }: { title: string }) {
               ? () => setNewOpen(true)
               : c.vacuums
               ? () => setVacOpen(true)
+              : c.vacuumBin
+              ? () => setBinOpen(true)
               : c.list
               ? () => setList(c.list ?? null)
               : c.plex && c.entityId
@@ -457,6 +477,7 @@ export function PageHeader({ title }: { title: string }) {
         <BatteryReplacedDialog questions={questions} onClose={() => setNewOpen(false)} />
       )}
       {vacOpen && <VacuumHelpDialog stuck={stuck} onClose={() => setVacOpen(false)} />}
+      {binOpen && <VacuumHelpDialog stuck={bins} bin onClose={() => setBinOpen(false)} />}
       {plex && (
         <PlexPopup
           user={plex.user}

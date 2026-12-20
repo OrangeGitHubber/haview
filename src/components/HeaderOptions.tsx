@@ -271,7 +271,7 @@ export function HeaderOptions() {
   };
 
   const pill = (
-    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'vacuums' | 'systemAlerts',
+    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'vacuums' | 'vacuumBin' | 'systemAlerts',
     label: string,
     info: string,
   ) => (
@@ -445,6 +445,11 @@ export function HeaderOptions() {
           'vacuums',
           'Robot vacuum needs help',
           'A red pill while a robot vacuum is stuck, or stopped somewhere and not on its dock: which one, and what is wrong. Tap it to start it again, send it home or let it beep. It goes away by itself once the vacuum is moving again or back on its dock; “Clear” hides it on that screen until then. A vacuum that is just cleaning never shows here. Home Assistant decides it, with its robot_vacuum_help package (binary_sensor.…_needs_help); without that, only a vacuum that reports an error counts.',
+        )}
+        {pill(
+          'vacuumBin',
+          'Robot vacuum bin full',
+          'A yellow pill while a robot vacuum says its bin is full. It goes away by itself once the bin was taken out, emptied and put back; “Clear” hides it on that screen until then. From the vacuum’s own sensor in Home Assistant (binary_sensor.…_bin_full), which knows full or not full, not how full. A vacuum without that sensor, such as a Shark, never shows here.',
         )}
         {pill(
           'systemAlerts',

@@ -69,6 +69,19 @@ Docked or moving again = no pill. **Clear** keeps the sensor's `since` in this b
 (`haview.vacuumPillCleared`), so it hides the pill on that screen only, until the vacuum was helped
 and gets stuck again: then `since` is a new one.
 
+## Full vacuum bin (2026-12-20)
+
+House pill option **Robot vacuum bin full** (`header.vacuumBin`, default on): a yellow pill while
+`binary_sensor.<vacuum>_bin_full` is on, "<name>: empty the bin" ("2 vacuum bins are full" for more).
+It opens the same dialog as the stuck pill (`VacuumHelpDialog`, `bin`): each one with its room and
+since when. `useFullBins` in `src/lib/ha/vacuumHelp.ts` reads it.
+
+That sensor is the vacuum's own (iRobot Roomba): full or not full, no percentage. It goes off once
+the bin was taken out and put back, and the pill with it. **Clear** keeps the sensor's `last_changed`
+in this browser (`haview.vacuumBinPillCleared`): the pill is back when the bin is full again, and
+also after a restart of Home Assistant. A vacuum without the sensor (a Shark reports nothing about
+its bin or its dock's) never shows here.
+
 ## Plex viewer pills (2026-12-09)
 
 House pill option **Plex** (`header.plex`, default on): one pill per stream, "<user> · <title>",

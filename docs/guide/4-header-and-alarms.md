@@ -146,6 +146,19 @@ Shark never reports *error*; a vacuum with an empty battery just stops) Home Ass
 
 Turn it on or off under **House pills → Robot vacuum needs help**.
 
+## Full vacuum bin
+
+A yellow pill, *Upstairs Roomba: empty the bin*, while a robot vacuum says its bin is full. Tap it
+for which one and since when.
+
+The pill goes away by itself once you took the bin out, emptied it and put it back. **Clear** hides
+it on that screen until then.
+
+**Needs:** a vacuum that reports its bin to Home Assistant, as `binary_sensor.<vacuum>_bin_full`. An
+**iRobot Roomba** does (full or not full, not how full); a **Shark** doesn't.
+
+Turn it on or off under **House pills → Robot vacuum bin full**.
+
 ## Usenet quota
 
 A red pill, *Usenet: 3.4 GB left*, while a prepaid Usenet block is running out. Tap it, pick the

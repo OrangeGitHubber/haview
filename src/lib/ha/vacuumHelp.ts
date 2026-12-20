@@ -46,30 +46,34 @@ export function helpOf(e: HassEntity | undefined): VacuumHelp | null {
 
 /* ---------- the header pill ---------- */
 
-const CLEARED_KEY = 'haview.vacuumPillCleared';
-
-/** vacuum → the `since` the pill was cleared for, on this screen */
+/** vacuum → the `since` a pill was cleared for, on this screen */
 type Cleared = Record<string, string>;
 
-function readCleared(): Cleared {
-  try {
-    const v = JSON.parse(localStorage.getItem(CLEARED_KEY) ?? '{}') as unknown;
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Cleared) : {};
-  } catch {
-    return {};
-  }
+function clearedStore(key: string) {
+  const read = (): Cleared => {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) ?? '{}') as unknown;
+      return v && typeof v === 'object' && !Array.isArray(v) ? (v as Cleared) : {};
+    } catch {
+      return {};
+    }
+  };
+  const marks = signal<Cleared>(read());
+  const clear = (list: StuckVacuum[]): void => {
+    const next = { ...marks.value };
+    for (const v of list) next[v.entityId] = v.since;
+    marks.value = next;
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* private mode: cleared until reload */
+    }
+  };
+  return { marks, clear };
 }
 
-const cleared = signal<Cleared>(readCleared());
-
-function writeCleared(next: Cleared): void {
-  cleared.value = next;
-  try {
-    localStorage.setItem(CLEARED_KEY, JSON.stringify(next));
-  } catch {
-    /* private mode: cleared until reload */
-  }
-}
+const helpCleared = clearedStore('haview.vacuumPillCleared');
+const binCleared = clearedStore('haview.vacuumBinPillCleared');
 
 export interface StuckVacuum {
   entityId: string;
@@ -81,18 +85,42 @@ export interface StuckVacuum {
 
 /** "Clear": the pill leaves this screen until the vacuum has been helped and
     gets into trouble again (HA then gives a new `since`) */
-export function clearVacuumPill(list: StuckVacuum[]): void {
-  const next = { ...cleared.value };
-  for (const v of list) next[v.entityId] = v.since;
-  writeCleared(next);
-}
+export const clearVacuumPill = helpCleared.clear;
 
 /** the vacuums that need a hand, without the ones cleared on this screen */
 export function useStuckVacuums(): StuckVacuum[] {
-  const marks = cleared.value;
+  const marks = helpCleared.marks.value;
   return useEntitiesByDomain('vacuum').value.flatMap((e) => {
     const help = helpOf(e);
     if (!help || marks[e.entity_id] === help.since) return [];
     return [{ entityId: e.entity_id, name: displayName(e, e.entity_id), ...help }];
+  });
+}
+
+/* ---------- the "empty the bin" pill ---------- */
+
+/** "Clear" on the bin pill: off this screen until the bin was emptied and is
+    full again (or Home Assistant restarted: that gives the sensor a new time) */
+export const clearBinPill = binCleared.clear;
+
+/**
+ * The vacuums whose bin is full, without the ones cleared on this screen:
+ * `binary_sensor.<vacuum>_bin_full`, the vacuum's own sensor. A Roomba only
+ * knows full or not full, and calls it empty once the bin was out and back in.
+ */
+export function useFullBins(): StuckVacuum[] {
+  const marks = binCleared.marks.value;
+  return useEntitiesByDomain('vacuum').value.flatMap((e) => {
+    const key = e.entity_id.slice(e.entity_id.indexOf('.') + 1);
+    const s = useEntity(`binary_sensor.${key}_bin_full`).value;
+    if (s?.state !== 'on' || marks[e.entity_id] === s.last_changed) return [];
+    return [
+      {
+        entityId: e.entity_id,
+        name: displayName(e, e.entity_id),
+        problem: 'The bin is full',
+        since: s.last_changed,
+      },
+    ];
   });
 }

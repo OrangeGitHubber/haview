@@ -573,6 +573,14 @@
   color: color-mix(in srgb, var(--red) 70%, var(--text));
 }
 
+.binRow .batIcon {
+  color: var(--yellow);
+}
+
+.binRow .vacProblem {
+  color: color-mix(in srgb, var(--yellow) 70%, var(--text));
+}
+
 /* ---------- system alerts (SystemAlertPill: Slack, Discord, webhooks) ---------- */
 
 .sysAlert {

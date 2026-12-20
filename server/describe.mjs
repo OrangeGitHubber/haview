@@ -94,6 +94,7 @@ const LABEL = {
   batteryNew: 'new batteries pill',
   garage: 'garage pill',
   vacuums: 'vacuums pill',
+  vacuumBin: 'vacuum bin pill',
   locks: 'locks pill',
   lights: 'lights pill',
   open: 'doors pill',

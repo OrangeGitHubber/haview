@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { MdiIcon } from './MdiIcon';
 import { placesOf, type EntityPlace } from '../lib/ha/areaOf';
-import { clearVacuumPill, type StuckVacuum } from '../lib/ha/vacuumHelp';
+import { clearBinPill, clearVacuumPill, type StuckVacuum } from '../lib/ha/vacuumHelp';
 import { DevicePopup } from '../elements/DevicePopup';
 import { settings } from '../lib/settings';
 import { useAutoClose } from '../lib/useAutoClose';
@@ -22,13 +22,16 @@ function since(t: string): string {
  * Behind the stuck-vacuum pill: each vacuum that needs a hand, what it says is
  * wrong and since when. A row opens the vacuum's own popup (start, send home,
  * find it). It closes once every vacuum was helped; "Clear" hides the pill on
- * this screen until then.
+ * this screen until then. With `bin` it is the list behind the full-bin pill:
+ * the vacuums to empty, and it closes once every bin was emptied.
  */
 export function VacuumHelpDialog({
   stuck,
+  bin = false,
   onClose,
 }: {
   stuck: StuckVacuum[];
+  bin?: boolean;
   onClose: () => void;
 }) {
   const [places, setPlaces] = useState<Record<string, EntityPlace>>({});
@@ -53,16 +56,24 @@ export function VacuumHelpDialog({
     if (done) onClose();
   }, [done]);
   const clear = () => {
-    clearVacuumPill(stuck);
+    (bin ? clearBinPill : clearVacuumPill)(stuck);
     onClose();
   };
   const own = details && <DevicePopup key="own" entityId={details} onClose={() => setDetails(null)} />;
   if (!stuck.length) return <>{own}</>;
   return (
     <>
-    <Modal key="list" onClose={onClose} maxWidth={520} label="Robot vacuums that need help">
+    <Modal key="list" onClose={onClose} maxWidth={520} label={bin ? 'Robot vacuums with a full bin' : 'Robot vacuums that need help'}>
       <header class={opt.header}>
-        <span>{stuck.length > 1 ? `Vacuums that need help · ${stuck.length}` : 'Vacuum needs help'}</span>
+        <span>
+          {bin
+            ? stuck.length > 1
+              ? `Vacuum bins to empty · ${stuck.length}`
+              : 'Empty the vacuum’s bin'
+            : stuck.length > 1
+              ? `Vacuums that need help · ${stuck.length}`
+              : 'Vacuum needs help'}
+        </span>
         <button class={opt.close} onClick={onClose} aria-label="Close">
           ✕
         </button>
@@ -73,10 +84,13 @@ export function VacuumHelpDialog({
             <li key={v.entityId}>
               <button
                 type="button"
-                class={`${styles.batRow} ${styles.vacRow}`}
+                class={`${styles.batRow} ${styles.vacRow}${bin ? ` ${styles.binRow}` : ''}`}
                 onClick={() => setDetails(v.entityId)}
               >
-                <MdiIcon names={['mdi:robot-vacuum-alert', 'mdi:robot-vacuum']} class={styles.batIcon} />
+                <MdiIcon
+                  names={bin ? ['mdi:delete-alert-outline'] : ['mdi:robot-vacuum-alert', 'mdi:robot-vacuum']}
+                  class={styles.batIcon}
+                />
                 <span class={styles.batName}>
                   {v.name}
                   {places[v.entityId]?.area && <small>{places[v.entityId].area}</small>}
@@ -90,7 +104,11 @@ export function VacuumHelpDialog({
           ))}
         </ul>
         <div class={styles.batFoot}>
-          <span class={opt.dim}>Tap a vacuum to start it, send it home or find it.</span>
+          <span class={opt.dim}>
+            {bin
+              ? 'Take the bin out, empty it and put it back: this goes away by itself.'
+              : 'Tap a vacuum to start it, send it home or find it.'}
+          </span>
           <button type="button" class={styles.allOff} onClick={clear}>
             <MdiIcon names={['mdi:check']} />
             Clear

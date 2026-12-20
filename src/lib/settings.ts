@@ -199,6 +199,9 @@ export interface HeaderOptions {
   /** a robot vacuum is stuck or needs a hand; goes away once it is moving
       again or on its dock, clearing hides it on that screen until then */
   vacuums: boolean;
+  /** a robot vacuum's bin is full; goes away once it was emptied, clearing
+      hides it on that screen until then */
+  vacuumBin: boolean;
   /** bell pill while a System alert (Slack, Discord, webhook) is unread on
       this profile; tap to read and mark read */
   systemAlerts: boolean;
@@ -245,6 +248,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   usenet: true,
   batteryNew: true,
   vacuums: true,
+  vacuumBin: true,
   systemAlerts: true,
   lightCount: {},
   lightLabel: 'lights',
@@ -292,6 +296,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     usenet: r.usenet !== false,
     batteryNew: r.batteryNew !== false,
     vacuums: r.vacuums !== false,
+    vacuumBin: r.vacuumBin !== false,
     systemAlerts: r.systemAlerts !== false,
     lightCount: Object.fromEntries(
       Object.entries(
