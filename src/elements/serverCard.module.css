@@ -484,6 +484,10 @@
 .upd {
   color: var(--tone-cool);
 }
+/* "/3" instead of " of 3 running", where two groups share a line */
+.short {
+  display: none;
+}
 
 .bays {
   display: flex;
@@ -740,7 +744,9 @@
   .body {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    /* never less than its contents: with 0 here the parts slid over the chips
+       instead of making the body overflow, which is what the fit check sees */
+    grid-template-rows: minmax(min-content, 1fr) auto;
     column-gap: calc(1.2rem * var(--u));
   }
   .top {
@@ -755,6 +761,48 @@
   .bottom {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+  /* short of room: the top part on one line, groups of dots next to each
+     other (Containers | VMs) and less air, so the chips and lights can stay */
+  .server[data-level] .body {
+    row-gap: calc(0.5rem * var(--u));
+  }
+  .server[data-level] .top:not(:has(> :nth-child(7))) {
+    display: flex;
+    gap: calc(0.35rem * var(--u));
+  }
+  .server[data-level] .top > * {
+    flex: 1 1 0;
+  }
+  .server[data-level] .top > .num,
+  .server[data-level] .top > .tile {
+    flex-grow: 0.9;
+    padding-inline: calc(0.4rem * var(--u));
+  }
+  .server[data-level] .top .dialLabel {
+    font-size: calc(var(--fs-2xs) * 0.9 * var(--u));
+  }
+  .server[data-level] .middle {
+    gap: calc(0.35rem * var(--u)) calc(1rem * var(--u));
+  }
+  .server[data-level] .middle:has(> .dotGroup + .dotGroup) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: start;
+  }
+  .server[data-level] .middle > :not(.dotGroup) {
+    grid-column: 1 / -1;
+  }
+  .server[data-level] .group {
+    gap: calc(0.2rem * var(--u));
+  }
+  .server[data-level] .dotGroup:has(+ .dotGroup) .long,
+  .server[data-level] .dotGroup + .dotGroup .long {
+    display: none;
+  }
+  .server[data-level] .dotGroup:has(+ .dotGroup) .short,
+  .server[data-level] .dotGroup + .dotGroup .short {
+    display: inline;
   }
   .body:not(:has(> .middle)) > .top,
   .body:not(:has(> .top)) > .middle {

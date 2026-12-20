@@ -49,8 +49,8 @@ Picking a device (`serverModel.ts` `suggest()`) looks at its enabled entities, a
 
 Any size (`freeSize`). The card measures its body after each render and on size changes of its parts (icons and trend lines arrive late):
 
-1. too tall: drive bays and dots get smaller (dots become a bar);
-2. still too tall: metrics are left out one at a time: status lights, then chips, numbers and tiles, meters, groups (★ never);
+1. too tall: drive bays and dots get smaller (dots become a bar); on a wide card the top part also goes on one line and groups of dots sit next to each other;
+2. still too tall: metrics are left out one at a time: status lights, then chips, numbers and tiles, meters, groups (★ never; on a wide card meters go first, as its chips and lights share one line);
 3. once it fits, the ones left out before the last are tried again, most important first, and kept if they fit;
 4. if even the ★ metrics don't fit (or the card is under 210 × 150 px), only they show, filling the card.
 

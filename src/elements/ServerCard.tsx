@@ -111,7 +111,9 @@ export default function ServerCard({ element, editing }: ElementProps) {
   const small = starred.length
     ? starred
     : [...new Set([...metrics.filter((m) => ZONE_OF[m.show] === 'top'), ...metrics])].slice(0, 3);
-  const order = dropOrder(metrics, new Set(small.map((m) => m.id)));
+  // the two-column layout of serverCard.module.css (@container)
+  const wide = size.width >= 640 && size.width >= 2 * size.height;
+  const order = dropOrder(metrics, new Set(small.map((m) => m.id)), wide);
   const tiny = size.width > 0 && (size.width < 210 || size.height < 150);
   const fit = fitState.key === fitKey ? fitState : { ...FIT0, key: fitKey };
   const level = fit.level;
@@ -221,11 +223,14 @@ const FIT0: Fit = { key: '', level: 0, settled: false, next: -1, back: [] };
 /** which metrics go first when the card is short of room (starred ones never) */
 const DROP_RANK: Record<string, number> = { light: 0, chip: 1, number: 2, tile: 2, meter: 3, bays: 4, dots: 4, dial: 5 };
 
-function dropOrder(metrics: ServerMetric[], keep: Set<string>): string[] {
+function dropOrder(metrics: ServerMetric[], keep: Set<string>, wide: boolean): string[] {
+  // a wide card has its chips and lights on one line under both columns, so
+  // losing them one by one frees nothing: there a meter's line goes first
+  const rank = (m: ServerMetric) => (wide && m.show === 'meter' ? -1 : DROP_RANK[m.show]);
   return metrics
     .map((m, i) => ({ m, i }))
     .filter(({ m }) => !keep.has(m.id))
-    .sort((a, b) => DROP_RANK[a.m.show] - DROP_RANK[b.m.show] || b.i - a.i)
+    .sort((a, b) => rank(a.m) - rank(b.m) || b.i - a.i)
     .map(({ m }) => m.id);
 }
 
@@ -640,11 +645,13 @@ function Dots({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
   const label = m.label?.trim() || 'Running';
   const icon = /vm/i.test(label) ? 'mdi:monitor' : 'mdi:docker';
   return (
-    <div class={s.group}>
+    <div class={`${s.group} ${s.dotGroup}`}>
       <div class={s.groupHead}>
         <Label icon={icon} text={label} />
         <span class={s.groupSum}>
-          <b>{on}</b> of {dots.length} running
+          <b>{on}</b>
+          <span class={s.long}> of {dots.length} running</span>
+          <span class={s.short}>/{dots.length}</span>
           {updates > 0 && (
             <span class={s.upd}> · {updates === 1 ? '1 update' : `${updates} updates`}</span>
           )}
