@@ -439,7 +439,7 @@ export function HeaderOptions() {
         {pill(
           'batteryNew',
           'New batteries?',
-          'When Battery Notes sees a battery jump up (e.g. 59 % → 97 %), a green pill asks whether you replaced it. “Yes” (PIN) presses that device’s Battery replaced button, so its replaced date becomes today; “No” drops the question. Needs Home Assistant’s battery_replaced package (sensor.battery_replaced_questions).',
+          'When Battery Notes sees a battery jump up (e.g. 59 % → 97 %), a green pill asks whether you replaced it. “Yes” (PIN) presses that device’s Battery replaced button, so its replaced date becomes today; “No” drops the question. Rechargeable batteries (Battery Notes type “Rechargeable…”) are never asked: a jump there is just a charge. Needs Home Assistant’s battery_replaced package (sensor.battery_replaced_questions).',
         )}
         {pill(
           'vacuums',

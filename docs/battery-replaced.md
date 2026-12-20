@@ -15,6 +15,10 @@ The list lives in HA, so answering on one screen clears every screen. Pressing
 the Battery replaced button in HA yourself also clears it. No question is added
 when the battery was already marked replaced in the last 6 hours.
 
+Rechargeable batteries never get the question: when the device's Battery Notes
+battery type contains "Rechargeable" (e.g. "Rechargeable", "Rechargeable
+USB-C"), a jump just means it was charged, so HA leaves it off the list.
+
 Settings → Header → House pills → **New batteries?** turns the pill off.
 
 ## Home Assistant side
@@ -54,6 +58,9 @@ close in practice.
 #   - or it is dismissed (event haview_battery_not_replaced).
 # No question is added when the battery was already marked replaced in the
 # last 6 hours (button pressed before the device reported its new level).
+# No question for rechargeable batteries (Battery Notes battery type contains
+# "Rechargeable", e.g. the UC remotes, "Rechargeable USB-C" buttons): a jump
+# there just means it was charged (2026-12-20).
 # Trigger-based template sensors restore their attributes after a restart.
 
 template:
@@ -80,13 +87,17 @@ template:
             {%- set lr = trigger.event.data.battery_last_replaced | default(none) -%}
             {%- set t = as_datetime(lr, none) if lr is not none else none -%}
             {{ t is not none and (now() - t).total_seconds() < 6 * 3600 }}
+          rechargeable: >-
+            {%- set e = trigger.event.data -%}
+            {{ 'rechargeable' in ((e.battery_type | default('')) ~ ' '
+               ~ (e.battery_type_and_quantity | default(''))) | lower }}
           button: >-
             {%- set dev = trigger.event.data.device_id | default('') -%}
             {%- set ids = device_entities(dev) if dev else [] -%}
             {{ ids | select('match', 'button\\..*battery_replaced') | first | default('') }}
           pending: >-
             {%- set e = trigger.event.data -%}
-            {%- if trigger.id == 'add' and key and not replaced_recently -%}
+            {%- if trigger.id == 'add' and key and not replaced_recently and not rechargeable -%}
             {{ rest + [{
                 'key': key,
                 'device_id': e.device_id | default(''),
