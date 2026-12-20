@@ -454,20 +454,40 @@ Raspberry Pi (Large), an offline VM, and two small ones that show only their ★
    devices that look like a computer (tick the box for every device).
 2. The card fills in a good first set: CPU, memory and temperature dials, drive bays and container
    dots when the machine has them, disk use, network in and out, a few chips, and the uptime.
-3. Change anything under **Metrics**:
+3. Change anything under **Metrics** (**On the card**):
    - **Show as** picks how a metric looks, and that decides where it goes on the card: dials,
      numbers and tiles side by side at the top; meters, drive bays and dots in the middle; chips
      and status lights along the bottom. ▲ ▼ change the order within a part.
    - **✎** for the name, the scale, from where it turns amber and red, **Full is normal** (for a
      camera recorder's disk, which is always full), and a small second line from another entity.
    - **★** marks what a small card shows.
-   - **+ From this machine** lists the device's other entities; **+ Any entity…** adds one from
-     anywhere in Home Assistant.
+   - **+ Add** next to **Top**, **Middle** or **Bottom** adds to that part, also when it is empty:
+     something from the machine, or **Any entity** in Home Assistant. What you add at the bottom
+     starts as a chip or status light, in the middle as a meter. The middle also offers the drive
+     bays, containers and VMs when they are not on the card.
+   - **Start over with suggested metrics** puts the first set back.
 
 Any size works. When the card is too small for everything, it first makes drive bays and dots
 smaller, then leaves out status lights, chips, numbers and meters (★ ones stay), and on a very small
-card shows only the ★ metrics, big. Tap a metric for its details and history. Tap nothing in edit
-mode.
+card shows only the ★ metrics, big.
+
+**The big view.** Tap a small card and the machine opens in a large window: every dial with its last
+24 hours, the drives, and each container and VM by name. On a larger card a tap on a metric opens
+that metric's details and history, and a tap on the card's name opens the big view. The window closes
+by itself after the time set for the other popups
+([Header → Weather popup](4-header-and-alarms.md)).
+
+![The big view of a server](../images/popup-server.png)
+
+It has its own settings, under **⚙ → Metrics → In the big view**:
+
+- **Automatic** (until you change something): everything on the card, plus the rest of what the
+  machine has. New containers show up by themselves.
+- Add, remove, reorder or restyle anything and it becomes its own list, separate from the card.
+  **Back to automatic** undoes that. **Show it** opens the big view right there to see the result.
+- **A tap on the card opens**: **Automatic** (as above), always **The big view**, or always
+  **The reading** you tapped (the name then still opens the big view).
+- Its own **text size**, and with **✎** on a group of dots: names next to the dots, or just dots.
 
 ## Robot vacuums
 

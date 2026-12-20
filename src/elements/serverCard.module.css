@@ -7,6 +7,22 @@
   justify-content: flex-start;
   gap: calc(0.6rem * var(--card-scale, 1));
   --u: var(--card-scale, 1);
+  position: relative;
+}
+
+/* the tap area that opens the big view: the whole card, or just its header */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: var(--radius);
+}
+.head .cover {
+  inset: calc(-0.3rem * var(--u));
+  border-radius: var(--radius-sm);
+}
+:where(.server) .cover:focus-visible {
+  outline-offset: -2px;
 }
 
 /* tone → colour, for anything with data-tone */
@@ -61,6 +77,7 @@
   gap: calc(0.6rem * var(--u));
   min-width: 0;
   flex: none;
+  position: relative;
 }
 
 .badge {
@@ -852,5 +869,235 @@
 @container (max-width: 150px) {
   .badge {
     display: none;
+  }
+}
+
+/* ---------- the big view (ServerPopup) ---------- */
+
+/* as tall as its contents (the window scrolls), so no size container and no
+   height units: those would follow the screen here */
+.server.big {
+  container-type: inline-size;
+  --u: calc(var(--card-scale, 1) * 1.15);
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.9rem * var(--u));
+  padding: calc(1.1rem * var(--u)) calc(1.2rem * var(--u));
+}
+.big .badge {
+  --s: calc(2.8rem * var(--u));
+}
+.big .name {
+  font-size: calc(var(--fs-lg) * 1.1 * var(--u));
+}
+.big .subtitle,
+.big .pill,
+.big .up {
+  font-size: calc(var(--fs-xs) * var(--u));
+}
+.bigClose {
+  flex: none;
+  margin-left: calc(0.3rem * var(--u));
+}
+.bigBody {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.7rem * var(--u));
+}
+
+.big .top {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9.5rem * var(--u))), 1fr));
+  gap: calc(0.7rem * var(--u));
+}
+.big .middle {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: calc(0.7rem * var(--u));
+}
+.big .middle > * {
+  flex: 1 1 calc(20rem * var(--u));
+  min-width: 0;
+}
+.big .middle > .dotGroup[data-many] {
+  flex-basis: 100%;
+}
+.big .bottom {
+  margin-top: 0;
+  gap: calc(0.5rem * var(--u));
+}
+
+/* every part sits in its own panel */
+.big .dial,
+.big .num,
+.big .tile,
+.big .meter,
+.big .group {
+  padding: calc(0.7rem * var(--u)) calc(0.8rem * var(--u));
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.big .tile {
+  background: color-mix(in srgb, var(--c, var(--text-3)) 13%, var(--surface-2));
+}
+.big .label,
+.big .dialLabel,
+.big .groupSum,
+.big .sub {
+  font-size: calc(var(--fs-xs) * var(--u));
+}
+.big .num .label,
+.big .tile .label {
+  font-size: calc(var(--fs-xs) * var(--u));
+}
+
+.big .dial {
+  justify-content: space-between;
+}
+.big .dial svg:not(.spark) {
+  max-height: none;
+}
+.dialTrend {
+  position: relative;
+  width: 100%;
+  height: calc(2rem * var(--u));
+  margin-top: calc(0.3rem * var(--u));
+}
+.big .dialTrend .spark {
+  max-width: none;
+  height: 100%;
+}
+.big .num,
+.big .tile {
+  min-height: calc(8rem * var(--u));
+}
+/* the trend stays under the number */
+.big .num > .spark,
+.big .tile > .spark {
+  height: 46%;
+}
+.big .num .value,
+.big .tile .value {
+  font-size: clamp(1.1rem, 22cqi, calc(var(--fs-xl) * 1.25 * var(--u)));
+}
+
+.big .meter {
+  grid-template-columns: auto minmax(min-content, 0.8fr) minmax(0, 2fr) auto;
+}
+.big .meterName {
+  font-size: calc(var(--fs-sm) * var(--u));
+}
+.big .meterIcon {
+  width: calc(1.2rem * var(--u));
+  height: calc(1.2rem * var(--u));
+}
+.big .vu {
+  height: calc(1.3rem * var(--u));
+}
+.big .meter .value {
+  font-size: calc(var(--fs-lg) * var(--u));
+}
+
+.big .groupHead {
+  align-items: center;
+}
+.big .bays {
+  justify-content: space-around;
+}
+.big .bay {
+  max-width: calc(5rem * var(--u));
+}
+.big .slot {
+  height: calc(4.4rem * var(--u));
+}
+.big .bayText {
+  font-size: calc(var(--fs-sm) * var(--u));
+  top: calc(1.2rem * var(--u));
+}
+.big .bayName {
+  font-size: calc(var(--fs-xs) * var(--u));
+}
+
+/* containers and VMs by name */
+.dotNames {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(11rem * var(--u))), 1fr));
+  gap: calc(0.25rem * var(--u)) calc(0.8rem * var(--u));
+}
+.dotNames li {
+  display: flex;
+  align-items: center;
+  gap: calc(0.4rem * var(--u));
+  min-width: 0;
+  font-size: calc(var(--fs-xs) * var(--u));
+  color: var(--text);
+}
+.dotNames li[data-state='off'] {
+  color: var(--text-3);
+}
+.dotNames li[data-state='gone'] {
+  color: var(--red);
+}
+.dotNames span {
+  min-width: 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.dotNames i {
+  flex: none;
+  width: calc(0.6rem * var(--u));
+  height: calc(0.6rem * var(--u));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+}
+.dotNames i[data-state='on'] {
+  background: var(--green);
+}
+.dotNames i[data-state='gone'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--red);
+}
+.dotNames i[data-update] {
+  box-shadow: 0 0 0 2px var(--tone-cool);
+}
+
+.big .chip,
+.big .light {
+  height: calc(2.2rem * var(--u));
+  padding: 0 calc(0.7rem * var(--u));
+  font-size: calc(var(--fs-xs) * var(--u));
+  background: var(--surface-2);
+}
+
+@media (max-width: 700px) {
+  .server.big {
+    --u: var(--card-scale, 1);
+    padding: 0.9rem;
+  }
+  .big .top {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(8.5rem * var(--u))), 1fr));
+  }
+  .dotNames {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(8.5rem * var(--u))), 1fr));
+    gap: calc(0.35rem * var(--u)) calc(0.6rem * var(--u));
+  }
+  /* how it is doing on a line of its own, so the name has room */
+  .big .head {
+    flex-wrap: wrap;
+  }
+  .big .side {
+    order: 1;
+    flex: 1 0 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: calc(0.6rem * var(--u));
+  }
+}
+/* two side by side on a phone: an odd one at the end takes the full width */
+@media (max-width: 480px) {
+  .big .top > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }

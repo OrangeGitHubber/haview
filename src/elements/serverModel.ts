@@ -81,6 +81,8 @@ export interface ServerMetric {
   fullOk?: boolean;
   /** also shown when the card is small */
   star?: boolean;
+  /** dots in the big view: false = just the dots, without names */
+  names?: boolean;
 }
 
 export type ServerIcon = 'server' | 'router' | 'pi' | 'vm' | 'nas' | 'desktop' | 'ha';
@@ -110,7 +112,15 @@ export interface ServerOptions {
       needn't load the device registry just to print them */
   deviceName?: string;
   deviceSub?: string;
+  /** what a tap on the card opens; unset = the big view from a small card,
+      the reading that was tapped from a larger one */
+  tap?: 'detail' | 'reading';
+  /** the big view (ServerPopup). No list of its own = everything on the card
+      plus whatever else the machine has (autoDetail) */
+  detail?: { metrics?: ServerMetric[]; fontScale?: number };
 }
+
+export const serverName = (o: ServerOptions): string => o.title?.trim() || o.deviceName || 'Server';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'cool' | 'accent' | 'idle';
 
@@ -354,6 +364,15 @@ export function guessShow(e: HassEntity | undefined, entityId: string): ShowAs {
   return 'number';
 }
 
+/** the kind a metric starts as when it is added to one part of the card */
+export function showIn(zone: Zone, e: HassEntity | undefined, entityId: string): ShowAs {
+  const guess = guessShow(e, entityId);
+  if (ZONE_OF[guess] === zone) return guess;
+  if (zone === 'bottom') return 'chip';
+  if (zone === 'middle') return 'meter';
+  return unitOf(e) === '%' ? 'dial' : 'tile';
+}
+
 /* ---------- suggestions from a device ---------- */
 
 export interface DeviceLike {
@@ -532,6 +551,40 @@ export function suggest(
     return (dc === 'timestamp' || dc === 'uptime') && /up_?since|uptime|last_boot/.test(id);
   });
   return { metrics, uptimeEntity, icon: guessIcon(device) };
+}
+
+/** a group with more names than this takes a full row of the big view */
+export const MANY_NAMES = 6;
+
+/**
+ * The big view's metrics while none were picked for it: the suggested set in
+ * its usual order, with the card's own version of a metric where it has one
+ * (its name, limits, kind), then whatever else is on the card. Containers and
+ * VMs come from the machine as it is now, so new ones show up by themselves.
+ */
+export function autoDetail(card: ServerMetric[], suggested: ServerMetric[]): ServerMetric[] {
+  const left = [...card];
+  const same = (a: ServerMetric, b: ServerMetric) =>
+    a.entity
+      ? a.entity === b.entity
+      : a.show === b.show && (a.show === 'bays' || (a.label ?? '') === (b.label ?? ''));
+  const out = suggested.map((x) => {
+    const i = left.findIndex((m) => same(m, x));
+    if (i < 0) return x;
+    const [own] = left.splice(i, 1);
+    if (x.show === 'dots') return { ...own, entities: x.entities };
+    if (x.show === 'bays') {
+      const key = (d: DiskDef) => d.usage ?? d.health ?? d.spin ?? d.name;
+      const have = new Set((own.disks ?? []).map(key));
+      return { ...own, disks: [...(own.disks ?? []), ...(x.disks ?? []).filter((d) => !have.has(key(d)))] };
+    }
+    return own;
+  });
+  // the containers fill a row of their own: after the smaller parts, so those
+  // can sit next to each other
+  const long = (m: ServerMetric) => m.show === 'dots' && (m.entities?.length ?? 0) > MANY_NAMES;
+  const all = [...out, ...left];
+  return [...all.filter((m) => !long(m)), ...all.filter(long)];
 }
 
 const KINDS = new Set<string>(Object.keys(ZONE_OF));

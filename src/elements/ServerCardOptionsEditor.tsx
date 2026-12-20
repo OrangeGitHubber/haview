@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { OptionsDialog, Section, Field, CheckItem, WideField } from '../components/OptionsDialog';
 import { showToast } from '../components/Toast';
 import { MdiIcon } from '../components/MdiIcon';
@@ -17,6 +18,7 @@ import { displayName } from '../lib/names';
 import { DEFAULT_FONT_SCALE } from '../lib/fontSizePresets';
 import { EntityPicker } from '../grid/EntityPicker';
 import { TextSizeRow } from './TextSizeRow';
+import { likeOf, ServerPopup, useDetailMetrics } from './ServerPopup';
 import type { EditorProps } from './domainOptionsEditor';
 import {
   autoSubtitle,
@@ -25,22 +27,22 @@ import {
   findDisks,
   findDotGroups,
   guessIcon,
-  guessShow,
   isSkippedDisk,
   metricIcon,
   newMetricId,
   SERVER_ICONS,
   SHOW_LABEL,
   shortLabel,
+  showIn,
   SINGLE_KINDS,
   suggest,
   ZONE_OF,
   ZONES,
-  type DeviceLike,
   type DiskDef,
   type ServerMetric,
   type ServerOptions,
   type ShowAs,
+  type Zone,
 } from './serverModel';
 import opt from '../components/options.module.css';
 import s from './serverCardOptions.module.css';
@@ -49,23 +51,29 @@ type Opts = ServerOptions & { fontScale?: number };
 
 const stateOf = (id: string) => useEntity(id).peek();
 
-const likeOf = (d: DeviceEntry): DeviceLike => ({
-  id: d.id,
-  name: deviceName(d),
-  manufacturer: d.manufacturer,
-  model: d.model,
-  sw_version: d.sw_version,
-});
-
 /** devices that look like a computer: CPU, memory, disk or uptime sensors */
 const MACHINE_RE = /(cpu|processor|memory|_ram_|ram_usage|disk_usage|_load_|uptime|up_since)/;
+
+const TAPS: { id: ServerOptions['tap']; name: string }[] = [
+  { id: undefined, name: 'Automatic' },
+  { id: 'detail', name: 'The big view' },
+  { id: 'reading', name: 'The reading' },
+];
 
 export default function ServerCardOptionsEditor({ pageId, element, onClose }: EditorProps) {
   const o = (element.options ?? {}) as Opts;
   const set = (patch: Partial<Opts>) => updateElementOptions(pageId, element.id, patch);
-  const metrics = cleanMetrics(o.metrics);
-  const setMetrics = (next: ServerMetric[]) => set({ metrics: next });
+  // the card and its big view each have a list of metrics; the same rows edit
+  // both. The big view follows the card until something is changed in it.
+  const [part, setPart] = useState<'card' | 'big'>('card');
+  const big = part === 'big';
+  const detail = useDetailMetrics(o);
+  const metrics = big ? detail.metrics : cleanMetrics(o.metrics);
+  const setMetrics = (next: ServerMetric[]) =>
+    set(big ? { detail: { ...o.detail, metrics: next } } : { metrics: next });
   const [editing, setEditing] = useState<string | null>(null);
+  const [adding, setAdding] = useState<Zone | null>(null);
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => {
     ensureRegistries();
@@ -90,7 +98,7 @@ export default function ServerCardOptionsEditor({ pageId, element, onClose }: Ed
     };
     const sug = suggest(like, entityEntries.peek(), stateOf);
     if (!o.icon) patch.icon = sug.icon;
-    if (metrics.length === 0) {
+    if (cleanMetrics(o.metrics).length === 0) {
       patch.metrics = sug.metrics;
       if (!o.uptimeEntity) patch.uptimeEntity = sug.uptimeEntity;
     }
@@ -113,9 +121,15 @@ export default function ServerCardOptionsEditor({ pageId, element, onClose }: Ed
     setMetrics(metrics.map((m) => (m.id === id ? { ...m, ...patch } : m)));
 
   const removeMetric = (id: string) => {
-    const before = o.metrics;
+    const before: Partial<Opts> = big ? { detail: o.detail } : { metrics: o.metrics };
     setMetrics(metrics.filter((m) => m.id !== id));
-    showToast({ message: 'Metric removed', actionLabel: 'Undo', onAction: () => set({ metrics: before }) });
+    showToast({ message: 'Metric removed', actionLabel: 'Undo', onAction: () => set(before) });
+  };
+
+  const followCard = () => {
+    const before = { detail: o.detail };
+    set({ detail: { ...o.detail, metrics: undefined } });
+    showToast({ message: 'The big view is automatic again', actionLabel: 'Undo', onAction: () => set(before) });
   };
 
   /** move up/down among the metrics in the same part of the card */
@@ -131,10 +145,9 @@ export default function ServerCardOptionsEditor({ pageId, element, onClose }: Ed
     setMetrics(next);
   };
 
-  const addEntity = (entityId: string) => {
+  const addEntity = (zone: Zone, entityId: string) => {
     if (metrics.some((m) => m.entity === entityId)) return;
-    const e = stateOf(entityId);
-    const show = guessShow(e, entityId);
+    const show = showIn(zone, stateOf(entityId), entityId);
     const m: ServerMetric = { id: newMetricId(), show, entity: entityId };
     setMetrics([...metrics, m]);
   };
@@ -160,13 +173,6 @@ export default function ServerCardOptionsEditor({ pageId, element, onClose }: Ed
         info="The Home Assistant device this card is about: a server, router, Raspberry Pi or virtual machine. Its name and model fill in the card's title, and picking it puts in a good first set of metrics, which you can change below."
       >
         <DevicePicker current={device} loaded={loaded} onPick={pickDevice} />
-        {device && (
-          <div class={s.inline}>
-            <button type="button" class={opt.segBtn} onClick={fillSuggested}>
-              Start over with suggested metrics
-            </button>
-          </div>
-        )}
         <WideField label="Name">
           <input
             type="text"
@@ -221,24 +227,127 @@ export default function ServerCardOptionsEditor({ pageId, element, onClose }: Ed
         title="Metrics"
         info={
           <>
-            Any Home Assistant entity can go on the card. "Show as" picks how it looks, and that also
+            The card and its big view (a large window that opens when you tap the card) each have their own
+            metrics. Any Home Assistant entity can go on them. "Show as" picks how it looks, and that also
             decides where it goes: dials, numbers and tiles sit side by side at the top, meters and
             groups run full width in the middle, chips and status lights wrap along the bottom. Use the
             arrows to change the order within a part. ★ metrics are the ones a small card shows.
           </>
         }
       >
+        <div class={opt.seg} role="group" aria-label="Which metrics">
+          {(['card', 'big'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              class={`${opt.segBtn}${part === p ? ` ${opt.segActive}` : ''}`}
+              aria-pressed={part === p}
+              onClick={() => {
+                setPart(p);
+                setEditing(null);
+                setAdding(null);
+              }}
+            >
+              {p === 'card' ? 'On the card' : 'In the big view'}
+            </button>
+          ))}
+        </div>
+        {big && (
+          <>
+            <Field
+              label="A tap on the card opens"
+              info="Automatic: a small card opens the big view. On a larger card a tap on a reading opens that reading, and a tap on the card's name opens the big view."
+            >
+              <select
+                value={o.tap ?? ''}
+                onChange={(e) => set({ tap: ((e.target as HTMLSelectElement).value || undefined) as Opts['tap'] })}
+              >
+                {TAPS.map((t) => (
+                  <option key={t.name} value={t.id ?? ''}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div class={s.bigNote}>
+              <p class={opt.dim}>
+                {detail.auto
+                  ? 'Automatic: everything on the card, plus the rest of what this machine has. Change anything below to make it your own.'
+                  : 'This is your own list. Changes on the card no longer show up here.'}
+              </p>
+              <button type="button" class={opt.segBtn} onClick={() => setPreview(true)}>
+                Show it
+              </button>
+            </div>
+          </>
+        )}
         {metrics.length === 0 && <p class={opt.dim}>No metrics yet. Pick a machine above, or add them below.</p>}
         {ZONES.map((z) => {
           const list = metrics.filter((m) => ZONE_OF[m.show] === z.id);
-          if (!list.length) return null;
+          const open = adding === z.id;
           return (
             <div key={z.id} class={s.zone}>
-              <div class={s.zoneHead}>{z.name}</div>
+              <div class={s.zoneHead}>
+                <span>{z.name}</span>
+                <button
+                  type="button"
+                  class={s.zoneAdd}
+                  aria-expanded={open}
+                  aria-label={open ? 'Done adding' : `Add to: ${z.name}`}
+                  onClick={() => setAdding(open ? null : z.id)}
+                >
+                  {open ? 'Done' : '+ Add'}
+                </button>
+              </div>
+              {open && (
+                <AddMetric
+                  key={`${part}-${z.id}`}
+                  zone={z.id}
+                  deviceEntities={deviceEntities}
+                  deviceLabel={o.deviceName}
+                  used={used}
+                  onAdd={(id) => addEntity(z.id, id)}
+                >
+                  {z.id === 'middle' && ((disks.length > 0 && !hasBays) || missingGroups.length > 0) && (
+                    <>
+                      {disks.length > 0 && !hasBays && (
+                        <button
+                          type="button"
+                          class={opt.segBtn}
+                          onClick={() =>
+                            setMetrics([
+                              ...metrics,
+                              { id: newMetricId(), show: 'bays', label: 'Drives', disks: disks.map((d) => d.disk) },
+                            ])
+                          }
+                        >
+                          + Drive bays ({disks.length})
+                        </button>
+                      )}
+                      {missingGroups.map((g) => (
+                        <button
+                          key={g.label}
+                          type="button"
+                          class={opt.segBtn}
+                          onClick={() =>
+                            setMetrics([
+                              ...metrics,
+                              { id: newMetricId(), show: 'dots', label: g.label, entities: g.entities },
+                            ])
+                          }
+                        >
+                          + {g.label} as dots ({g.entities.length})
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </AddMetric>
+              )}
               {list.map((m, i) => (
                 <MetricRow
                   key={m.id}
                   m={m}
+                  big={big}
                   deviceName={o.deviceName ?? ''}
                   first={i === 0}
                   last={i === list.length - 1}
@@ -250,53 +359,40 @@ export default function ServerCardOptionsEditor({ pageId, element, onClose }: Ed
                   devIds={devIds}
                 />
               ))}
+              {list.length === 0 && !open && <p class={s.zoneEmpty}>Nothing here yet.</p>}
             </div>
           );
         })}
-        <AddMetric
-          deviceEntities={deviceEntities}
-          deviceLabel={o.deviceName}
-          used={used}
-          onAdd={addEntity}
-        />
-        {(disks.length > 0 && !hasBays) || missingGroups.length > 0 ? (
+        {!big && device && (
           <div class={s.inline}>
-            {disks.length > 0 && !hasBays && (
-              <button
-                type="button"
-                class={opt.segBtn}
-                onClick={() =>
-                  setMetrics([
-                    ...metrics,
-                    { id: newMetricId(), show: 'bays', label: 'Drives', disks: disks.map((d) => d.disk) },
-                  ])
-                }
-              >
-                + Drive bays ({disks.length})
-              </button>
-            )}
-            {missingGroups.map((g) => (
-              <button
-                key={g.label}
-                type="button"
-                class={opt.segBtn}
-                onClick={() =>
-                  setMetrics([...metrics, { id: newMetricId(), show: 'dots', label: g.label, entities: g.entities }])
-                }
-              >
-                + {g.label} as dots ({g.entities.length})
-              </button>
-            ))}
+            <button type="button" class={opt.segBtn} onClick={fillSuggested}>
+              Start over with suggested metrics
+            </button>
           </div>
-        ) : null}
+        )}
+        {big && !detail.auto && (
+          <div class={s.inline}>
+            <button type="button" class={opt.segBtn} onClick={followCard}>
+              Back to automatic
+            </button>
+          </div>
+        )}
       </Section>
 
-      <Section title="Text">
-        <TextSizeRow
-          scale={typeof o.fontScale === 'number' ? o.fontScale : DEFAULT_FONT_SCALE}
-          onChange={(pct) => set({ fontScale: pct })}
-        />
+      <Section title={big ? 'Text in the big view' : 'Text'}>
+        {big ? (
+          <TextSizeRow
+            scale={typeof o.detail?.fontScale === 'number' ? o.detail.fontScale : DEFAULT_FONT_SCALE}
+            onChange={(pct) => set({ detail: { ...o.detail, fontScale: pct } })}
+          />
+        ) : (
+          <TextSizeRow
+            scale={typeof o.fontScale === 'number' ? o.fontScale : DEFAULT_FONT_SCALE}
+            onChange={(pct) => set({ fontScale: pct })}
+          />
+        )}
       </Section>
+      {preview && <ServerPopup options={o} preview onClose={() => setPreview(false)} />}
     </OptionsDialog>
   );
 }
@@ -407,6 +503,7 @@ function DevicePicker({
 
 function MetricRow({
   m,
+  big,
   deviceName: devName,
   first,
   last,
@@ -418,6 +515,8 @@ function MetricRow({
   devIds,
 }: {
   m: ServerMetric;
+  /** a row of the big view: no ★ (that is for small cards) */
+  big: boolean;
   deviceName: string;
   first: boolean;
   last: boolean;
@@ -478,16 +577,18 @@ function MetricRow({
             ))}
           </select>
         )}
-        <button
-          type="button"
-          class={s.star}
-          data-on={m.star || undefined}
-          onClick={() => onPatch({ star: !m.star })}
-          aria-label={m.star ? 'Shown on the small card' : 'Not on the small card'}
-          title="Show on the small card"
-        >
-          {m.star ? '★' : '☆'}
-        </button>
+        {!big && (
+          <button
+            type="button"
+            class={s.star}
+            data-on={m.star || undefined}
+            onClick={() => onPatch({ star: !m.star })}
+            aria-label={m.star ? 'Shown on the small card' : 'Not on the small card'}
+            title="Show on the small card"
+          >
+            {m.star ? '★' : '☆'}
+          </button>
+        )}
         <button type="button" class={s.small} aria-expanded={open} onClick={onToggle} title="More settings">
           ✎
         </button>
@@ -506,6 +607,13 @@ function MetricRow({
             />
           </WideField>
           {m.show === 'bays' && <BaysEditor m={m} devIds={devIds} onPatch={onPatch} />}
+          {m.show === 'dots' && big && (
+            <CheckItem
+              checked={m.names !== false}
+              onChange={(v) => onPatch({ names: v ? undefined : false })}
+              label="Names next to the dots"
+            />
+          )}
           {m.show === 'dots' && <DotsEditor m={m} devIds={devIds} deviceName={devName} onPatch={onPatch} />}
           {!group && <SingleEditor m={m} onPatch={onPatch} devName={devName} />}
         </div>
@@ -706,46 +814,61 @@ function DotsEditor({
 /* ---------- adding ---------- */
 
 function AddMetric({
+  zone,
   deviceEntities,
   deviceLabel,
   used,
   onAdd,
+  children,
 }: {
+  zone: Zone;
   deviceEntities: EntityEntry[];
   deviceLabel?: string;
   used: Set<string>;
   onAdd: (id: string) => void;
+  /** more to add in this part: the machine's groups */
+  children?: ComponentChildren;
 }) {
-  const [mode, setMode] = useState<'device' | 'any' | null>(null);
+  const [any, setAny] = useState(deviceEntities.length === 0);
   const [q, setQ] = useState('');
+  // opened from a heading low in the window: bring the list into view
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.scrollIntoView({ block: 'nearest' }), []);
   const free = deviceEntities
     .map((en) => en.entity_id)
     // one entity per container is what the dots are for
     .filter((id) => !used.has(id) && !/_container_(?!updates_available)/.test(id))
     .filter((id) => /^(sensor|binary_sensor|update|switch|number)\./.test(id))
+    // a meter needs a number
+    .filter((id) => zone !== 'middle' || isNumber(stateOf(id)?.state))
     .filter((id) => !q || `${id} ${nameOf(id, deviceLabel)}`.toLowerCase().includes(q.toLowerCase()))
     .sort();
   return (
-    <div class={s.add}>
+    <div class={s.add} ref={box}>
       <div class={s.inline}>
         {deviceEntities.length > 0 && (
           <button
             type="button"
-            class={`${opt.segBtn}${mode === 'device' ? ` ${opt.segActive}` : ''}`}
-            onClick={() => setMode(mode === 'device' ? null : 'device')}
+            class={`${opt.segBtn}${any ? '' : ` ${opt.segActive}`}`}
+            aria-pressed={!any}
+            onClick={() => setAny(false)}
           >
-            + From {deviceLabel || 'this machine'}
+            From {deviceLabel || 'this machine'}
           </button>
         )}
         <button
           type="button"
-          class={`${opt.segBtn}${mode === 'any' ? ` ${opt.segActive}` : ''}`}
-          onClick={() => setMode(mode === 'any' ? null : 'any')}
+          class={`${opt.segBtn}${any ? ` ${opt.segActive}` : ''}`}
+          aria-pressed={any}
+          onClick={() => setAny(true)}
         >
-          + Any entity…
+          Any entity
         </button>
+        {children}
       </div>
-      {mode === 'device' && (
+      {any ? (
+        <EntityPicker onPick={onAdd} />
+      ) : (
         <div class={s.picker}>
           <input
             type="search"
@@ -756,25 +879,31 @@ function AddMetric({
           />
           <ul class={s.devList}>
             {free.map((id) => (
-              <FreeEntity key={id} id={id} deviceLabel={deviceLabel} onAdd={onAdd} />
+              <FreeEntity key={id} id={id} zone={zone} deviceLabel={deviceLabel} onAdd={onAdd} />
             ))}
-            {free.length === 0 && <li class={opt.dim}>Everything from this machine is on the card.</li>}
+            {free.length === 0 && (
+              <li class={opt.dim}>{q ? 'Nothing matches.' : 'Nothing left from this machine for this part.'}</li>
+            )}
           </ul>
         </div>
-      )}
-      {mode === 'any' && (
-        <EntityPicker
-          onPick={(id) => {
-            onAdd(id);
-            setMode(null);
-          }}
-        />
       )}
     </div>
   );
 }
 
-function FreeEntity({ id, deviceLabel, onAdd }: { id: string; deviceLabel?: string; onAdd: (id: string) => void }) {
+const isNumber = (v: string | undefined) => !!v?.trim() && Number.isFinite(Number(v));
+
+function FreeEntity({
+  id,
+  zone,
+  deviceLabel,
+  onAdd,
+}: {
+  id: string;
+  zone: Zone;
+  deviceLabel?: string;
+  onAdd: (id: string) => void;
+}) {
   const e = useEntity(id).value;
   const unit = typeof e?.attributes.unit_of_measurement === 'string' ? ` ${e.attributes.unit_of_measurement}` : '';
   const state = e ? `${e.state}${unit}` : '';
@@ -788,7 +917,7 @@ function FreeEntity({ id, deviceLabel, onAdd }: { id: string; deviceLabel?: stri
             {id} · {state}
           </small>
         </span>
-        <em class={s.addAs}>{SHOW_LABEL[guessShow(e, id)]}</em>
+        <em class={s.addAs}>{SHOW_LABEL[showIn(zone, e, id)]}</em>
       </button>
     </li>
   );

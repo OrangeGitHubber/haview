@@ -45,6 +45,15 @@ Picking a device (`serverModel.ts` `suggest()`) looks at its enabled entities, a
 - chips for CPU power, container updates, load and firmware; lights for parity check, mover and state;
 - the uptime from a `timestamp`/`uptime` sensor named like uptime / up since / last boot.
 
+## The big view
+
+`ServerPopup.tsx`: the same parts in a `Modal` as tall as its contents (it scrolls), drawn with `ctx.big`: a 24 h trend under each dial, names next to the dots (off per group with `names: false`), disk temperatures under the bays.
+
+- **What a tap opens** (`options.tap`): unset = the whole card opens the big view when it is small (under 20 rem wide or 14 rem tall, or showing only its ★ metrics), otherwise the tapped reading's popup; `detail` = always the big view; `reading` = always the reading. The header opens the big view whenever the rest of the card doesn't. The tap area is one button over the card, absent in edit mode.
+- **What it shows** (`options.detail.metrics`): its own list once something was changed in the settings. Until then `autoDetail()`: the suggested set, with the card's own version of a metric where it has one (name, limits, kind), then the card's extras; containers and VMs as the machine has them now. This needs the device registry, loaded on the first open; until it is in (at most 3 s) the window says "Reading the machine…", after that it shows the card's metrics.
+- `options.detail.fontScale`: its text size.
+- It closes by itself after `header.weatherClose` seconds (not when opened with **Show it** from the settings). A reading's popup opens on top; Esc closes only the top one (`Modal`).
+
 ## Fitting
 
 Any size (`freeSize`). The card measures its body after each render and on size changes of its parts (icons and trend lines arrive late):
@@ -59,5 +68,7 @@ It starts over when the card's size or its metric list changes. A card at least 
 ## Files
 
 - `src/elements/serverModel.ts`: options, reading an entity (value, text, tone, scale), labels, icons, disk/dot discovery, suggestions
-- `src/elements/ServerCard.tsx` + `serverCard.module.css`: the card
-- `src/elements/ServerCardOptionsEditor.tsx` + `serverCardOptions.module.css`: settings (machine, name, second line, icon, uptime, metrics by part, add from the machine or any entity, text size)
+- `src/elements/ServerCard.tsx` + `serverCard.module.css`: the card and how it fits
+- `src/elements/serverParts.tsx`: the header and one component per kind, shared by the card and the big view
+- `src/elements/ServerPopup.tsx`: the big view
+- `src/elements/ServerCardOptionsEditor.tsx` + `serverCardOptions.module.css`: settings (machine, name, second line, icon, uptime; metrics by part for the card and for the big view, each part with its own + Add; text size of each)

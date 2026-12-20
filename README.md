@@ -153,7 +153,7 @@ The same tiles in nine of the fourteen [looks](docs/guide/5-settings.md#look):
 
 ### Network and servers
 
-**[Server card](docs/guide/3-widgets.md#server-card)**: one card per machine, from a full overview to a small tile.
+**[Server card](docs/guide/3-widgets.md#server-card)**: one card per machine, from a full overview to a small tile. Tap a small one for its big view.
 
 ![Server cards: a server with two things to watch, a gateway, a Raspberry Pi and an offline VM](docs/images/ex-servers.png)
 

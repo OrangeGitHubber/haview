@@ -99,6 +99,8 @@ const LABEL = {
   lights: 'lights pill',
   open: 'doors pill',
   systemAlerts: 'alert bell',
+  tap: 'a tap opens',
+  detail: 'big view',
 };
 
 const OP = { on: 'is on', off: 'is off', gt: 'above', lt: 'below', eq: 'is', ne: 'is not' };
@@ -159,7 +161,7 @@ function setting(k, x, y, names) {
     return `${l}: ${parts.length ? parts.join(', ') : 'put in another order'}`;
   }
   if (Array.isArray(y) && y.length && [...list(x), ...y].every((i) => isMap(i) && i.id !== undefined)) {
-    const say = (v) => some(v.map((i) => nameOf(i.name || i.title || i.label || i.entityId || 'one', names)));
+    const say = (v) => some(v.map((i) => nameOf(i.name || i.title || i.label || i.entityId || i.entity || 'one', names)));
     const was = new Map(list(x).map((i) => [i.id, i]));
     const plus = y.filter((i) => !was.has(i.id));
     const minus = list(x).filter((i) => !y.some((j) => j.id === i.id));

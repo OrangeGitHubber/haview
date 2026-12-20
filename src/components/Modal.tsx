@@ -6,6 +6,9 @@ import { useKeyboardSurface } from './OnScreenKeyboard';
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** the open dialogs, in order: the keyboard belongs to the last one */
+const stack: object[] = [];
+
 /**
  * Shared modal primitive: fixed overlay, Esc and backdrop-click close.
  * The panel is an empty shell — callers bring their own padding/layout.
@@ -57,8 +60,12 @@ export function Modal({
     // move focus into the dialog so screen readers and keyboards land here
     const first = panel.current?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel.current)?.focus();
+    const me = {};
+    stack.push(me);
 
     const onKey = (e: KeyboardEvent) => {
+      // a dialog opened on top of this one: Esc closes that one only
+      if (stack[stack.length - 1] !== me) return;
       if (e.key === 'Escape') {
         closeRef.current();
         return;
@@ -83,6 +90,7 @@ export function Modal({
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      stack.splice(stack.indexOf(me), 1);
       opener?.focus?.();
     };
   }, []);

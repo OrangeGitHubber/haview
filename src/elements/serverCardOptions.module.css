@@ -118,11 +118,52 @@
   letter-spacing: 0.07em;
   color: var(--text-3);
 }
-.zoneHead::after {
+.zoneHead > span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.zoneHead > span::after {
   content: '';
   flex: 1;
   height: 1px;
   background: var(--border);
+}
+.zoneAdd {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.zoneEmpty {
+  margin: 0;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+/* what the big view follows, with the button that shows it */
+.bigNote {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bigNote p {
+  flex: 1;
+  margin: 0;
+}
+.bigNote button {
+  flex: none;
 }
 
 .row {
@@ -333,4 +374,24 @@
   flex-direction: column;
   gap: 8px;
   margin-top: 6px;
+  /* clear of the dialog's footer when scrolled into view */
+  scroll-margin-block: 5.5rem;
+}
+
+/* on a phone "Show as" goes under the name, which had no room left beside it */
+@media (max-width: 480px) {
+  .rowMain {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .rowMain .kindSel {
+    order: 1;
+    flex: 0 1 calc(100% - 34px);
+    max-width: none;
+    margin: 0 0 4px 34px;
+  }
+  /* a group has nothing to choose here */
+  .rowMain .kind {
+    display: none;
+  }
 }
