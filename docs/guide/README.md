@@ -39,6 +39,7 @@ set up says so on the tile and leaves the rest of the dashboard alone.
 | Family presence | `person.*` entities. For battery and "last seen": the Home Assistant Companion app on each phone. Optional: its *Geocoded location* and *Activity* sensors | – | [Family](3-widgets.md#family-presence) |
 | Cameras and camera pop-ups | `camera.*` entities. Pop-ups need UniFi Protect's *Person detected* sensors | Screens must reach Home Assistant on the network for live video | [Cameras](3-widgets.md#cameras) |
 | History graph | A number sensor that the Recorder keeps | – | [History graph](3-widgets.md#history-graph) |
+| Thermostats | `climate.*` entities. Room sensors show for thermostats that have them (ecobee) | – | [Thermostats](3-widgets.md#thermostats) |
 | Energy use | Sensors with device class *power* (W) and/or *energy* (kWh), best on a device (smart plugs, a UPS) | – | [Energy use](3-widgets.md#energy-use) |
 | Server card | The machine's sensors: Unraid, UniFi, Glances (Linux, Raspberry Pi, VMs) or System Monitor | – | [Server card](3-widgets.md#server-card) |
 | Floor tabs and room pages | Floors, with areas on them, and devices in those areas | – | [Floor tabs](2-pages.md#floor-tabs-and-room-pages) |

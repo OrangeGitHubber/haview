@@ -4,6 +4,8 @@ A tile (Add → **Server card**) for one machine: a server, router, Raspberry Pi
 
 ![Server cards](images/w-server.png)
 
+![More server cards: one with two things to watch, a gateway, a Raspberry Pi and an offline VM](images/ex-servers.png)
+
 ## Data
 
 Everything comes from Home Assistant; the card needs no connection of its own. Useful integrations:

@@ -29,6 +29,10 @@ with it. A few belong to **this screen only** (display scale, time zone, the cho
 
 ![Look settings](../images/settings-look.png)
 
+The same tiles in nine of the looks:
+
+![The same tiles in nine looks](../images/ex-looks.png)
+
 **① Style**: the shapes.
 
 - **haview**: rounded cards with a soft glow and big state colours; room cards with photos.

@@ -116,6 +116,8 @@ holding eight lights. It shows as a tile that opens a popup with the cards, or a
 cards inline. Tap the tile's **Edit the cards inside** button to fill it, or move a card into it
 with **↗**.
 
+![A collection as a panel, and as tiles](../images/ex-collection.png)
+
 ## Floor tabs and room pages
 
 **Needs in Home Assistant:** floors (Settings → Areas, labels & zones → **Floors**), areas on those

@@ -6,6 +6,9 @@ Add a widget with **✎ → + Add → Widgets**, then set it up with **⚙** on 
 below says what the widget shows, what it needs, and the steps. A widget whose service isn't set up
 says so on the tile and links to the right setting; the rest of the page keeps working.
 
+Most sections end with **more examples**: one page with the same widget in several sizes and
+settings, from left to right and top to bottom.
+
 | Widget | Needs | Section |
 | --- | --- | --- |
 | Device cards | Entities | [Device cards](#device-cards) |
@@ -16,6 +19,7 @@ says so on the tile and links to the right setting; the rest of the page keeps w
 | Family presence | `person` entities, the Companion app | [Family presence](#family-presence) |
 | Cameras | `camera` entities | [Cameras](#cameras) |
 | History graph | A number sensor kept by the Recorder | [History graph](#history-graph) |
+| Thermostats | `climate` entities | [Thermostats](#thermostats) |
 | Energy use | Power or energy sensors | [Energy use](#energy-use) |
 | Alert ribbon | Rules you make | [Alert ribbon](#alert-ribbon) |
 | Collection | Cards you put in it | [Collections](2-pages.md#collections) |
@@ -51,6 +55,11 @@ room, and when it last changed.
 
 ![A device popup](../images/popup-device.png)
 
+**More examples**: lights that are on, dimmed and off, a fan and a scene; locks, covers, motion, a door
+and a thermostat; sensors, a helper, a person and a speaker.
+
+![Device cards of many kinds](../images/ex-cards.png)
+
 ## Media player
 
 **Needs:** a `media_player` entity: Sonos, Google Cast, Apple TV, an Echo through Alexa Media
@@ -64,11 +73,19 @@ A Media page with recently added, system alerts and the media player:
 
 ![A Media page](../images/media-page.png)
 
+**More examples**: Extra large, Large, and two Wide ones, the last with nothing playing.
+
+![Media players in three sizes](../images/ex-media.png)
+
 ## Clock
 
 **Needs:** nothing. Settings: size, colour, and whether to show it on phones. The time zone is the
 screen's (Settings → Screen → Timezone). The [page header](4-header-and-alarms.md) has a clock too,
 so you rarely need this one on the main page.
+
+**More examples**: Strip with size XL, Large, Wide and Small, each with its own colour.
+
+![Clocks in several sizes and colours](../images/ex-clock.png)
 
 ## Weather
 
@@ -81,6 +98,11 @@ National Weather Service, Pirate Weather, AccuWeather and others. `sun.sun` adds
 3. Choose **Forecast days** and whether the small tile shows the next hours.
 
 ![The weather tile](../images/w-weather.png)
+
+**More examples**: Extra large with days and hours, Large, Strip and Wide. The second and last show
+another place: give each tile its own weather entity.
+
+![Weather tiles in four sizes](../images/ex-weather.png)
 
 Tap the weather (or the clock in the header) for the **weather popup**: a sky that follows the
 weather and the time of day, humidity, wind, UV, sunrise, sunset and pressure, a temperature curve
@@ -104,6 +126,11 @@ calendar through *Remote Calendar*.
 ![A week calendar](../images/w-calendar.png)
 
 The calendar reads Home Assistant every few minutes. All-day events are listed first.
+
+**More examples**: four days over the full width with a bar as marker; two days of one calendar with
+dots; and the **Next entries** layout, a list of what comes next.
+
+![Calendars with different settings](../images/ex-calendar.png)
 
 ## Family presence
 
@@ -130,6 +157,11 @@ Zones (Settings → Areas, labels & zones → Zones) give the place name: *Work*
 The ring shows home, a zone, or driving; someone away is shown faded. Tap a person for a map
 (from OpenStreetMap) with where they are.
 
+**More examples**: the widget picks the layout that keeps the text readable in the size you give it,
+from full cards to only faces. **⚙** can fix one layout, or show some of the people.
+
+![Family presence in seven shapes](../images/ex-presence.png)
+
 ## Cameras
 
 **Needs:** `camera.*` entities: UniFi Protect, Reolink, Frigate, Amcrest, Generic Camera, and so
@@ -155,6 +187,10 @@ Live video closes by itself after the same time as the other popups
 ([header options](4-header-and-alarms.md), **Closes by itself**), counted from when the video
 starts. Any tap starts the time again; **Never** keeps it open.
 
+**More examples**: three cameras in three columns, one camera Large, two cameras and one camera Wide.
+
+![Camera tiles in several sizes](../images/ex-cameras.png)
+
 For a camera that pops up by itself when someone is at the door, see
 [camera pop-ups](4-header-and-alarms.md#camera-pop-ups).
 
@@ -170,6 +206,30 @@ The Recorder keeps 10 days by default.
 ![A history graph](../images/w-graph.png)
 
 Tap the graph for a bigger one with low, average and high, and a choice of 3 hours to 7 days.
+
+**More examples**: 2 days Extra large, 12 hours Large, three as **Compact tile**, and a Strip.
+
+![History graphs in five sizes](../images/ex-graph.png)
+
+## Thermostats
+
+One card for one or more thermostats: the temperature now, what it is set to, what it is doing
+(orange heating, blue cooling, teal only the fan), the humidity, and the last 24 hours as a bar.
+
+**Needs:** `climate` entities from any integration. Room sensors show for thermostats that have
+remote sensors, such as an **ecobee**: each sensor's temperature, with a green dot when someone is
+in that room.
+
+1. Add **Thermostats**. It shows every thermostat in Home Assistant, also ones you add later. Pick
+   some under **⚙ → Show** to leave others out, or to give one its own card.
+2. **Show on the card**: turn the last 24 hours or the room sensors off for a calmer card.
+
+![Thermostat cards: two on one card with room sensors, one cooling, and two small ones](../images/ex-thermostats.png)
+
+Tap a thermostat for its popup: the set point, the mode, the fan, the comfort setting (ecobee), how
+long it heated or cooled in the last 24 hours, and the room sensors. **Resume schedule** ends a hold.
+
+![The popup of a thermostat](../images/popup-thermostat.png)
 
 ## Energy use
 
@@ -189,6 +249,11 @@ itself; the token's user must be an administrator.
 
 Tap a group to open it, or a device for its numbers. Names come from Home Assistant's device names.
 
+**More examples**: 24 hours with the **Strings** look, the table, and the **Sankey** look with small
+users hidden.
+
+![Energy use as strings, as a table and as bands](../images/ex-energy.png)
+
 ## Alert ribbon
 
 **Needs:** rules you make. A ribbon is a row of alert pills on a page, each shown only while its
@@ -201,6 +266,11 @@ rule holds, for example *Freezer · over 10 °F* or *Garage door · Open*.
 
 The same rules can show in the page header instead, shared by every profile; see
 [alert pills](4-header-and-alarms.md#alert-pills). The header is usually the better place.
+
+**Examples**: doors, a lock, the washer, a light and motion in the first ribbon; a power limit, a
+temperature limit, the heating and the TV in the second. The colour follows the kind of device.
+
+![Two alert ribbons](../images/ex-alerts.png)
 
 ## Recently added (Plex)
 
@@ -218,6 +288,11 @@ first. Several new episodes of one show share one poster. Tap a poster for its s
 
 ![Recently added](../images/w-recently-added.png)
 
+**More examples**: everything Extra large, movies only, episodes only, and a Strip. The number on a
+poster counts its new episodes.
+
+![Recently added as posters and as rows](../images/ex-recently-added.png)
+
 The same Plex connection gives the big **now playing** popup behind the [Plex
 pill](4-header-and-alarms.md#plex), and the Plex column in the network tile.
 
@@ -231,6 +306,14 @@ was last switched and on which screen; all of them are in
 [Settings → History](5-settings.md#history).
 
 ![The network traffic matrix](../images/traffic-matrix.png)
+
+**More examples**: your own sections with sub headings (parents, kids), and a *Seen* column.
+
+![The matrix with sections](../images/ex-traffic.png)
+
+Tap a device's **24 h** number for where it went, by kind of app:
+
+![Where a device's traffic went](../images/popup-traffic-flow.png)
 
 **Needs:**
 
@@ -262,6 +345,10 @@ One column per student: missing work first, then what is due today and the next 
 
 ![School assignments](../images/assignments.png)
 
+**More examples**: three cards that open on **Due**, **Grades** and **Recent**.
+
+![School assignments: due, grades and recent](../images/ex-assignments.png)
+
 **Needs:** a parent account for your school district's **Infinite Campus** (Campus Parent).
 
 1. Find the district's Campus address and name: sign in on the web, and look at the login page
@@ -281,6 +368,10 @@ can send a web request: Unraid notifications, Uptime Kuma, Sonarr and Radarr, a 
 automation, a script. Red, yellow, green or grey by severity; unread ones are bold.
 
 ![System alerts](../images/w-system-alerts.png)
+
+**More examples**: with the source of each alert, and without it under its own title.
+
+![Two system alerts cards](../images/ex-system-alerts.png)
 
 **Needs one of:**
 
@@ -316,6 +407,15 @@ open it on your phone.
 
 ![The news ticker](../images/w-news.png)
 
+**More examples**: labels with the source, with the category, only exchange rates, and headlines
+without labels in a Full-width strip with bigger text.
+
+![Four news tickers](../images/ex-news.png)
+
+A headline opened:
+
+![A story from the ticker](../images/popup-news.png)
+
 **Needs:** internet access from the haview container. No accounts.
 
 1. Add **News ticker** (Full-width strip or Thin strip).
@@ -335,6 +435,11 @@ a glance: dials, numbers with a 24-hour trend, meters, drive bays, a dot per con
 status lights. A pill says **All good**, **2 to watch** or **Offline**.
 
 ![Server cards](../images/w-server.png)
+
+**More examples**: a server with two things to watch (memory and a full disk), a gateway and a
+Raspberry Pi (Large), an offline VM, and two small ones that show only their ★ metrics.
+
+![Server cards in several sizes](../images/ex-servers.png)
 
 **Needs:** the machine's sensors in Home Assistant. Some examples:
 
@@ -370,6 +475,11 @@ Every robot vacuum on one card: the battery as a ring around the robot, what it 
 needs (bin full, water tank empty), and its buttons.
 
 ![The robot vacuums card](../images/w-vacuums.png)
+
+**More examples**: all of them on one card, one vacuum Large, two Wide, and a wide card with room for
+the last 7 days.
+
+![Robot vacuum cards in several sizes](../images/ex-vacuums.png)
 
 **Needs:** the vacuum in Home Assistant, as a `vacuum` entity. Any integration works; it was written
 against **iRobot Roomba** and **Shark IQ**. The battery, bin and tank sensors are found by
