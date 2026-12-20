@@ -1,6 +1,7 @@
 import type { HassEntity } from '../lib/types';
 import { fmtDate, fmtTime } from '../lib/datetime';
 import { displayName, nicknameOf } from '../lib/names';
+import { minuteTick } from '../lib/clock';
 
 /**
  * What an entity card says on a room page (options.room): a short name, a big
@@ -121,6 +122,8 @@ const ISO = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/;
 export function momentText(entity: HassEntity): string | null {
   if (!ISO.test(entity.state)) return null;
   const t = Date.parse(entity.state);
+  // read the tick so a card that just sits there keeps its "5 min ago" right
+  void minuteTick.value;
   return Number.isFinite(t) ? relativeTime(t) : null;
 }
 

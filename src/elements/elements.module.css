@@ -725,15 +725,18 @@
   height: calc(var(--tu) * 0.16);
 }
 
-:global([data-tile='l']) .glyph,
-:global([data-tile='xl']) .glyph {
+/* Size rules for the cards below look at the tile the card itself sits in
+   (tile > content > card), not at any tile further out: a collection shown as
+   a panel is a big tile with small tiles in it. */
+:global([data-tile='l'] > *) > .card .glyph,
+:global([data-tile='xl'] > *) > .card .glyph {
   width: calc(var(--tu) * 0.36);
   height: calc(var(--tu) * 0.36);
 }
 
 /* a large entity tile shows its value big */
-:global([data-tile='l']) .state,
-:global([data-tile='xl']) .state {
+:global([data-tile='l'] > *) > .card .state,
+:global([data-tile='xl'] > *) > .card .state {
   font-size: calc(var(--fs-2xl) * var(--card-scale, 1));
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -765,8 +768,8 @@
   display: none;
 }
 
-:global([data-tile='l']) .stateWord,
-:global([data-tile='xl']) .stateWord {
+:global([data-tile='l'] > *) > .card .stateWord,
+:global([data-tile='xl'] > *) > .card .stateWord {
   display: block;
   flex: 1;
   min-width: 0;
@@ -904,10 +907,10 @@
   display: none;
 }
 
-:global(html[data-state-cards='soft'] [data-tile='m']) .toneWord,
-:global(html[data-state-cards='soft'] [data-tile='w']) .toneWord,
-:global(html[data-state-cards='strong'] [data-tile='m']) .toneWord,
-:global(html[data-state-cards='strong'] [data-tile='w']) .toneWord {
+:global(html[data-state-cards='soft'] [data-tile='m'] > *) > .card .toneWord,
+:global(html[data-state-cards='soft'] [data-tile='w'] > *) > .card .toneWord,
+:global(html[data-state-cards='strong'] [data-tile='m'] > *) > .card .toneWord,
+:global(html[data-state-cards='strong'] [data-tile='w'] > *) > .card .toneWord {
   display: block;
 }
 

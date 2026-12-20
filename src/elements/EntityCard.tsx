@@ -176,6 +176,10 @@ export function stateText(entity: HassEntity): string {
   const { state } = entity;
   if (state === 'unavailable') return 'Unavailable';
   if (state === 'unknown') return '—';
+  // a moment (a used scene, a pressed button, "next alarm"): never the raw
+  // "2026-12-15T20:00:00+00:00"
+  const moment = momentText(entity);
+  if (moment) return moment;
   const domain = entity.entity_id.split('.')[0];
   if (domain === 'binary_sensor' && (state === 'on' || state === 'off')) {
     const dc = entity.attributes.device_class;
@@ -482,6 +486,11 @@ export default function EntityCard({ element, editing }: ElementProps) {
       const b = entity.attributes.brightness;
       if (typeof b === 'number') mainText = `${Math.round((b / 255) * 100)}%`;
     }
+  } else if ((domain === 'scene' || domain === 'button') && !unavailable) {
+    // their state is only when they were last used: the icon and the name do
+    // on a small card, the words come where there is room for them
+    stateWord = 'Tap to run';
+    mainText = '';
   }
 
   // fixed decimals for numeric (temperature etc.) sensors, when configured

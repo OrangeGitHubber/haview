@@ -943,17 +943,18 @@
   --tu: calc(var(--tile-u) * var(--tk) * var(--fit, 1));
 }
 
-.tileItem[data-tile='m'] .itemContent,
-.tileItem[data-tile='w'] .itemContent,
-.tileItem[data-tile='line'] .itemContent,
-.tileItem[data-tile='bar'] .itemContent {
+/* (>: a tile inside a collection panel takes its own step, not the panel's) */
+.tileItem[data-tile='m'] > .itemContent,
+.tileItem[data-tile='w'] > .itemContent,
+.tileItem[data-tile='line'] > .itemContent,
+.tileItem[data-tile='bar'] > .itemContent {
   --tk: 1.06;
 }
 
-.tileItem[data-tile='l'] .itemContent,
-.tileItem[data-tile='xl'] .itemContent,
-.tileItem[data-tile='x8'] .itemContent,
-.tileItem[data-tile='full'] .itemContent {
+.tileItem[data-tile='l'] > .itemContent,
+.tileItem[data-tile='xl'] > .itemContent,
+.tileItem[data-tile='x8'] > .itemContent,
+.tileItem[data-tile='full'] > .itemContent {
   --tk: 1.2;
 }
 
