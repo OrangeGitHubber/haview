@@ -284,8 +284,9 @@ export function useStatusLine(view: VacuumView, history: CleanHistory): StatusLi
     case 'paused': {
       const c = history.cleans[history.cleans.length - 1];
       const since = Date.parse(view.entity?.last_changed ?? '');
+      // a clean only counts after a minute: until then the last one in the week is an older clean
       const ms =
-        c && view.doing === 'cleaning'
+        c && view.doing === 'cleaning' && !(c.end <= since)
           ? c.ms
           : Number.isFinite(since)
             ? Date.now() - since
