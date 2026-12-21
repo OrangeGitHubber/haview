@@ -11,6 +11,14 @@ import { Spinner } from '../../components/Spinner';
 import { CloseTimer } from '../../elements/ThermostatPopup';
 import { useSnapshot } from './useSnapshot';
 import { cameraName, mediumChannelOf } from './channels';
+import {
+  SAMPLE_MS,
+  cantKeepUp,
+  rememberTooMuch,
+  sampleVideo,
+  wasTooMuch,
+  type VideoSample,
+} from './videoHealth';
 import styles from './cameras.module.css';
 
 const START_TIMEOUT_MS = 30_000;
@@ -18,6 +26,8 @@ const START_TIMEOUT_MS = 30_000;
     a screen without hardware H.264 decoding (Raspberry Pi 5) can take a
     while over a 4K camera, and HLS is slower still once it gets going */
 const FIRST_FRAME_MS = 15_000;
+/** the same when a lighter channel can take over: don't wait that long */
+const FIRST_FRAME_LIGHTER_MS = 7_000;
 /** no new video frame for this long → show the refreshing snapshot again
     (a slow decoder's hiccups shouldn't swap the live video for stills) */
 const STALL_MS = 8_000;
@@ -35,16 +45,29 @@ const SNAP_FAST_MS = 2_000;
  * the camera snapshot shows, refreshed every 2 s. A hard timeout guarantees
  * feedback instead of an endless spinner. The player alone (16:9 box);
  * StreamModal and the door camera takeover put it on screen.
+ *
+ * With `lighter` (the same camera in a smaller size) it also watches whether
+ * the screen keeps up, and asks for that one through onTooHeavy when it
+ * doesn't.
  */
 export function LiveVideo({
   entity,
   label,
+  lighter,
+  still,
   onSettled,
+  onTooHeavy,
 }: {
   entity: HassEntity;
   label?: string;
+  /** a smaller channel of this camera to fall back to */
+  lighter?: HassEntity;
+  /** the entity whose snapshot shows while there is no moving picture (default: `entity`) */
+  still?: HassEntity;
   /** the video plays, or it gave up and shows snapshots */
   onSettled?: () => void;
+  /** this screen can't keep up with the video: play `lighter` instead */
+  onTooHeavy?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,10 +78,11 @@ export function LiveVideo({
   useEffect(() => {
     if (!starting) onSettled?.();
   }, [starting]);
+  const picture = still ?? entity;
   const { src: snapshotSrc } = useSnapshot(
-    entity.entity_id,
+    picture.entity_id,
     0,
-    entity.attributes.entity_picture as string | undefined,
+    picture.attributes.entity_picture as string | undefined,
     moving ? undefined : SNAP_FAST_MS,
   );
 
@@ -110,8 +134,31 @@ export function LiveVideo({
         if (!video.paused && t !== lastTime) sawFrame();
         lastTime = t;
       }
-      if (started) setStalled(performance.now() - lastFrameAt > STALL_MS);
+      if (!started) return;
+      const frozen = performance.now() - lastFrameAt > STALL_MS;
+      setStalled(frozen);
+      if (frozen && pc) tooHeavy();
     }, 500);
+
+    // does the screen keep up? (WebRTC only: HLS already plays the lighter channel)
+    let samples: VideoSample[] = [];
+    let asked = false;
+    const tooHeavy = () => {
+      if (cancelled || asked || !lighter || !onTooHeavy) return;
+      asked = true;
+      onTooHeavy();
+    };
+    const health = window.setInterval(async () => {
+      if (cancelled || !started || !pc || !lighter) return;
+      if (document.hidden) {
+        samples = []; // a hidden page draws nothing: that says nothing about the screen
+        return;
+      }
+      const s = await sampleVideo(pc, performance.now()).catch(() => null);
+      if (cancelled || !s) return;
+      samples = [...samples.slice(-9), s];
+      if (cantKeepUp(samples)) tooHeavy();
+    }, SAMPLE_MS);
     const waitFrame = (ms: number) =>
       new Promise<boolean>((resolve) => {
         const until = performance.now() + ms;
@@ -267,7 +314,8 @@ export function LiveVideo({
         const conn = await getConnection();
         const { url } = await conn.sendMessagePromise<{ url: string }>({
           type: 'camera/stream',
-          entity_id: entity.entity_id,
+          // HLS is the heavier way to play, so take the lighter channel
+          entity_id: (lighter ?? entity).entity_id,
         });
         const streamUrl = haBase() + url; // HLS served through the reverse proxy
         if (cancelled) return;
@@ -323,8 +371,12 @@ export function LiveVideo({
       if (rtcOk) {
         // connected, but is there a picture? (audio alone, or a codec this
         // browser can't show, gives a connected stream with no frames)
-        if (await waitFrame(FIRST_FRAME_MS)) return;
+        if (await waitFrame(lighter ? FIRST_FRAME_LIGHTER_MS : FIRST_FRAME_MS)) return;
         if (cancelled) return;
+        if (lighter && onTooHeavy) {
+          tooHeavy();
+          return;
+        }
         webrtcDiag = 'WebRTC connected but sent no picture';
         if (unsub) (unsub as () => void)();
         unsub = null;
@@ -343,6 +395,7 @@ export function LiveVideo({
       if (pc) pc.close();
       if (hls) hls.destroy();
       window.clearInterval(poll);
+      window.clearInterval(health);
       if (video && rvfc) video.cancelVideoFrameCallback(rvfc);
       if (video) {
         video.pause();
@@ -382,16 +435,19 @@ export function LiveVideo({
   );
 }
 
-/** a camera's live view in a dialog (camera tiles). Plays the camera's medium
-    resolution channel when Home Assistant has it (see mediumChannelOf), so
-    a tile set up with a 4K high channel still plays smoothly on a Pi. Closes
-    by itself like the other popups (header.weatherClose), counted from when
-    the video plays: a slow start would eat most of a short time. */
+/** a camera's live view in a dialog (camera tiles). Plays the channel the tile
+    is set up with; when that is a high resolution one this screen can't keep up
+    with (4K on a Raspberry Pi), it goes on with the camera's medium channel, if
+    Home Assistant has it (see mediumChannelOf). Closes by itself like the other
+    popups (header.weatherClose), counted from when the video plays: a slow start
+    would eat most of a short time. */
 export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: () => void }) {
   const pressedBackdrop = useRef(false);
   const mediumId = mediumChannelOf(entity.entity_id);
   const medium = useEntity(mediumId ?? entity.entity_id).value;
-  const live = mediumId && medium && medium.state !== 'unavailable' ? medium : entity;
+  const lighter = mediumId && medium && medium.state !== 'unavailable' ? medium : undefined;
+  const [light, setLight] = useState(() => wasTooMuch(entity.entity_id));
+  const live = light && lighter ? lighter : entity;
   // the channel shown can differ from the tile's, so no "High resolution channel" in the title
   const name = cameraName(entity.attributes.friendly_name as string | undefined, entity.entity_id);
   const [settled, setSettled] = useState(false);
@@ -423,7 +479,17 @@ export function StreamModal({ entity, onClose }: { entity: HassEntity; onClose: 
             ✕
           </button>
         </header>
-        <LiveVideo key={live.entity_id} entity={live} onSettled={() => setSettled(true)} />
+        <LiveVideo
+          key={live.entity_id}
+          entity={live}
+          lighter={live === entity ? lighter : undefined}
+          still={entity}
+          onSettled={() => setSettled(true)}
+          onTooHeavy={() => {
+            rememberTooMuch(entity.entity_id);
+            setLight(true);
+          }}
+        />
         {/* the bar's room is there from the start, so nothing moves when it appears */}
         {settings.value.header.weatherClose > 0 && (
           <div class={styles.timerSlot}>

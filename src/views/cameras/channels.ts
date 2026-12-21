@@ -15,11 +15,9 @@ export function cameraName(friendly: string | undefined, id: string): string {
 
 /** the medium resolution channel of a high resolution channel entity
     (camera.g5_pro_high_resolution_channel → camera.g5_pro_medium_resolution_channel),
-    else null. Live video plays it when Home Assistant has it: 720p starts
-    quickly and decodes easily, where a 4K / 2.7K high channel stutters on a
-    screen without hardware H.264 decoding (Raspberry Pi 5) until the player
-    gives up and shows a picture every 2 seconds. Snapshots keep the channel
-    the card was set up with. */
+    else null. Live video goes on with it when the screen can't keep up with
+    the high one: 720p decodes easily, where 4K is at the limit of a screen
+    without hardware H.264 decoding (Raspberry Pi 5). */
 export function mediumChannelOf(entityId: string): string | null {
   return /_high_resolution_channel$/.test(entityId)
     ? entityId.replace(/_high_resolution_channel$/, '_medium_resolution_channel')

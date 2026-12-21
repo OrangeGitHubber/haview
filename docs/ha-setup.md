@@ -38,6 +38,23 @@ Point a kiosk browser at the dashboard URL, e.g.:
 - **Raspberry Pi / any Linux box**: Chromium in kiosk mode, e.g. under the `cage` Wayland kiosk
   compositor (`cage -s -- chromium --kiosk https://your-dashboard/`) started by a systemd service
 
+### Kiosks on a separate network: live video
+
+Chromium hides a device's local address from web pages. When a firewall also stops the kiosk from
+contacting Home Assistant (a separate IoT network), neither side can find the other: live video hangs
+on "Connecting live view…" and falls back to a picture every 2 seconds. Two things make it work:
+
+1. The firewall lets **Home Assistant contact the kiosk** (UDP). The other direction can stay blocked.
+2. Chromium tells your dashboard, and only your dashboard, the kiosk's address:
+
+```bash
+sudo mkdir -p /etc/chromium/policies/managed
+sudo tee /etc/chromium/policies/managed/haview-webrtc.json >/dev/null <<'EOF'
+{ "WebRtcLocalIpsAllowedUrls": ["https://your-dashboard"] }
+EOF
+sudo systemctl restart kiosk   # or however your kiosk browser is started
+```
+
 ### Linux kiosks: install an emoji font
 
 Minimal Linux installs (Raspberry Pi OS Lite, Debian without a desktop) often have **no emoji
