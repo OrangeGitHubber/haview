@@ -55,6 +55,20 @@ EOF
 sudo systemctl restart kiosk   # or however your kiosk browser is started
 ```
 
+Open `chrome://policy` on the kiosk to check that the browser has read the file. The folder depends on
+the browser:
+
+| Browser | Folder |
+| --- | --- |
+| Chromium on Debian and Raspberry Pi OS | `/etc/chromium/policies/managed` |
+| Google Chrome on Linux | `/etc/opt/chrome/policies/managed` |
+| Chromium from another distribution | Can differ, see its documentation |
+
+**Android tablets** (Fully Kiosk Browser, WallPanel) hide their address too, and this file doesn't work
+there. Let the firewall allow the tablet to contact Home Assistant instead: **TCP port 18555**, the WebRTC
+port of the go2rtc server that Home Assistant runs itself. With your own go2rtc server it is the port in
+its `webrtc` settings (8555 unless you changed it). This way has not been tested on a tablet yet.
+
 ### Linux kiosks: install an emoji font
 
 Minimal Linux installs (Raspberry Pi OS Lite, Debian without a desktop) often have **no emoji
