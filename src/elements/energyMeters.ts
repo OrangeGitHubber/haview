@@ -30,8 +30,11 @@ export interface EnergyUseOptions {
   hideIdle?: boolean;
   /** look of the flow (on the tile and full size), same as the traffic tile's */
   flowStyle?: 'strings' | 'sankey';
-  /** what the tile shows: the flow diagram (default) or the table with bars */
-  body?: 'flow' | 'table';
+  /** what the tile shows: the flow diagram (default), the table with bars, or
+   *  the graph of power over time */
+  body?: 'flow' | 'table' | 'graph';
+  /** the time the graph opens on, in hours (24 by default) */
+  graphHours?: number;
 }
 
 export interface Meter {
@@ -43,6 +46,13 @@ export interface Meter {
   power: string | null;
   /** "today" energy sensor (kWh), when the device has one */
   today: string | null;
+}
+
+/** a meter in the tree of what is plugged into what */
+export interface EnergyNode {
+  meter: Meter;
+  value: number | null;
+  children: EnergyNode[];
 }
 
 interface RawSensor {
@@ -130,6 +140,29 @@ export function useMeters(): { meters: Meter[] | null; error: string | null } {
   return { meters, error };
 }
 
+/** a history item's number; null for unknown, unavailable or no state at all */
+function reading(state: unknown): number | null {
+  if (typeof state !== 'string' || state.trim() === '') return null;
+  const v = Number(state);
+  return Number.isFinite(v) ? v : null;
+}
+
+/** hours of the window a sensor had a reading; 0 = it never had one */
+export function hoursRead(
+  items: { state: string; last_changed?: string }[],
+  end: number,
+  from = 0,
+): number {
+  let ms = 0;
+  items.forEach((it, i) => {
+    if (reading(it.state) === null) return;
+    const t0 = Math.max(Date.parse(it.last_changed ?? ''), from);
+    const t1 = i + 1 < items.length ? Date.parse(items[i + 1].last_changed ?? '') : end;
+    if (Number.isFinite(t0) && Number.isFinite(t1)) ms += Math.max(t1 - t0, 0);
+  });
+  return ms / 3_600_000;
+}
+
 /** kWh from a power sensor's history (each reading holds until the next), in
  *  the sensor's own unit-hours / 1000: W → kWh, kW → MWh (the caller converts) */
 export function integrateKwh(
@@ -139,11 +172,11 @@ export function integrateKwh(
 ): number {
   let wh = 0;
   for (let i = 0; i < items.length; i++) {
-    const v = Number(items[i].state);
+    const v = reading(items[i].state);
     // the first item is the state at the window start; count from there
     const t0 = Math.max(Date.parse(items[i].last_changed ?? ''), from);
     const t1 = i + 1 < items.length ? Date.parse(items[i + 1].last_changed ?? '') : end;
-    if (!Number.isFinite(v) || !Number.isFinite(t0) || !Number.isFinite(t1)) continue;
+    if (v === null || !Number.isFinite(t0) || !Number.isFinite(t1)) continue;
     wh += (v * Math.max(t1 - t0, 0)) / 3_600_000;
   }
   return wh / 1000;
@@ -158,8 +191,8 @@ export function counterRise(items: { state: string }[]): number {
   let sum = 0;
   let prev: number | null = null;
   for (const it of items) {
-    const v = Number(it.state);
-    if (it.state === '' || !Number.isFinite(v)) continue;
+    const v = reading(it.state);
+    if (v === null) continue;
     if (prev !== null) {
       if (v >= prev) sum += v - prev;
       else if (v < prev * 0.5) sum += v;
@@ -171,6 +204,8 @@ export function counterRise(items: { state: string }[]): number {
 
 const DAY = 24 * 3600_000;
 const last24 = new Map<string, number>();
+/** hours of those 24 a sensor had readings (a meter added today: a few) */
+export const last24Hours = new Map<string, number>();
 
 /**
  * Use over the last 24 hours, per sensor, from Home Assistant's history:
@@ -203,7 +238,11 @@ export function useLast24h(
         for (const series of data) {
           const id = series[0]?.entity_id;
           if (!id) continue;
-          last24.set(id, energy.has(id) ? counterRise(series) : integrateKwh(series, now, now - DAY));
+          const read = hoursRead(series, now, now - DAY);
+          last24Hours.set(id, read);
+          // never a reading is not "used nothing": its devices count instead
+          if (!read) last24.delete(id);
+          else last24.set(id, energy.has(id) ? counterRise(series) : integrateKwh(series, now, now - DAY));
         }
         if (!stop) setVals(new Map(last24));
       } catch {

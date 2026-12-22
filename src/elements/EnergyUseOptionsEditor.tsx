@@ -2,6 +2,7 @@ import { OptionsDialog, Section, Field, WideField } from '../components/OptionsD
 import { updateElementOptions } from '../lib/settings';
 import type { EditorProps } from './domainOptionsEditor';
 import { EnergyTree } from './EnergyTree';
+import { GRAPH_WINDOWS } from './GraphCard';
 import { useMeters, type EnergyUseOptions } from './energyMeters';
 import opt from '../components/options.module.css';
 import styles from './energyUse.module.css';
@@ -67,12 +68,28 @@ export default function EnergyUseOptionsEditor({ pageId, element, onClose }: Edi
         </Field>
         <Field label="Tile shows">
           <div class={opt.seg}>
-            <button class={seg(o.body !== 'table')} onClick={() => set({ body: 'flow' })}>
+            <button class={seg((o.body ?? 'flow') === 'flow')} onClick={() => set({ body: 'flow' })}>
               Flow
             </button>
             <button class={seg(o.body === 'table')} onClick={() => set({ body: 'table' })}>
               Table
             </button>
+            <button class={seg(o.body === 'graph')} onClick={() => set({ body: 'graph' })}>
+              Graph
+            </button>
+          </div>
+        </Field>
+        <Field label="Graph opens on">
+          <div class={opt.seg}>
+            {GRAPH_WINDOWS.map((w) => (
+              <button
+                key={w.hours}
+                class={seg((o.graphHours ?? 24) === w.hours)}
+                onClick={() => set({ graphHours: w.hours })}
+              >
+                {w.label}
+              </button>
+            ))}
           </div>
         </Field>
         <Field label="Flow look">

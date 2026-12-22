@@ -10,7 +10,7 @@ import face from './roomFace.module.css';
 const HOUR = 3_600_000;
 
 /** round value labels: 3–5 lines that enclose the readings */
-function valueTicks(min: number, max: number, span: number): number[] {
+export function valueTicks(min: number, max: number, span: number): number[] {
   const grow = Math.max(span - (max - min), 0) / 2;
   const lo = min - grow;
   const hi = max + grow;
@@ -25,7 +25,7 @@ function valueTicks(min: number, max: number, span: number): number[] {
 }
 
 /** labels on round local hours: every hour for 3 h, every day for a week */
-function timeTicks(t0: number, t1: number, hours: number): { t: number; text: string }[] {
+export function timeTicks(t0: number, t1: number, hours: number): { t: number; text: string }[] {
   const every = hours <= 3 ? 1 : hours <= 12 ? 3 : hours <= 24 ? 6 : hours <= 48 ? 12 : 24;
   const out: { t: number; text: string }[] = [];
   for (let t = Math.ceil(t0 / HOUR) * HOUR; t <= t1; t += HOUR) {
@@ -41,7 +41,7 @@ function timeTicks(t0: number, t1: number, hours: number): { t: number; text: st
   return out;
 }
 
-function when(t: number, hours: number): string {
+export function when(t: number, hours: number): string {
   const d = new Date(t);
   const time = fmtTime(d, { hour: 'numeric', minute: '2-digit' });
   return hours > 12 ? `${fmtDate(d, { weekday: 'short' })} ${time}` : time;

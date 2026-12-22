@@ -244,7 +244,7 @@ itself; the token's user must be an administrator.
    power through. A lamp onto its circuit, the server onto the UPS: haview then draws them as a tree,
    as many levels deep as you like, and counts each watt once. Drop it on **Top level** to take it out
    again, or tap the dots to pick from a list. Untick a device to leave it off the tile.
-3. **What to show**: the flow or a table, **24 h** (kWh, the default) or **Now** (watts), whether to show the
+3. **What to show**: the flow, a table or a **graph** over time, **24 h** (kWh, the default) or **Now** (watts), whether to show the
    unmetered rest of a parent as *Other*, and whether to hide devices
    using nothing. In the flow, idle devices only show under a parent.
 
@@ -252,6 +252,17 @@ itself; the token's user must be an administrator.
 
 Tap a group to open it, or a device for its numbers. A device marked **›** has devices of its own: a
 tap opens that level, and **← Back** goes up one. Names come from Home Assistant's device names.
+
+The three buttons at the top switch this screen between the flow, the table and the **graph**. The graph
+shows the watts over the last 3 hours to 7 days, stacked, so the top edge is the total:
+
+- Point at a moment (or touch it) to read the total and every device at that time.
+- In the list, the **coloured square** hides a device, its **name** shows it alone, and **›** opens what is
+  behind it. The eight biggest have their own colour; the rest are together under *smaller ones*.
+- Tap the number at the top for the graph in a large window.
+
+It uses the 5-minute averages Home Assistant keeps for sensors with a *state class* (hourly ones for 7
+days), so a short peak is lower than on the meter itself.
 
 **More examples**: 24 hours with the **Strings** look, the table, and the **Sankey** look with small
 users hidden.

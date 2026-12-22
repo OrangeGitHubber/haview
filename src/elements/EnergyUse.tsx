@@ -4,12 +4,17 @@ import type { ElementProps } from '../grid/elements';
 import { useTile } from '../grid/tileContext';
 import { useEntity } from '../lib/ha/entities';
 import { GraphPopup } from './GraphPopup';
+import { GRAPH_WINDOWS } from './GraphCard';
+import { EnergyGraph } from './EnergyGraph';
+import { Modal } from '../components/Modal';
 import { TrafficFlow } from './TrafficFlow';
 import type { FlowApp, FlowLevels, TrafficGroup } from './trafficGroups';
 import {
+  last24Hours,
   shownParent,
   useLast24h,
   useMeters,
+  type EnergyNode,
   type EnergyUseOptions,
   type Meter,
 } from './energyMeters';
@@ -26,11 +31,7 @@ import { TitleIcon } from './TitleIcon';
 
 type View = 'now' | 'today';
 
-interface Node {
-  meter: Meter;
-  value: number | null;
-  children: Node[];
-}
+type Node = EnergyNode;
 
 function num(state: string | undefined): number | null {
   if (state === undefined) return null;
@@ -48,13 +49,27 @@ function kwh(state: string | undefined, unit: unknown): number | null {
 const fmtNow = (v: number) => fmt(v, 'now');
 const fmtToday = (v: number) => fmt(v, 'today');
 
-/* MDI "chart-sankey", inlined (importing '@mdi/js' pulls the whole set in) */
+/* two bands running apart, like the flow */
 const mdiFlow =
-  'M3 3V21H21V19H5V3H3M19 5C16.4 5 14.6 6.4 13.3 8.1 12.1 9.8 11.3 11.6 10.4 12.9 9.5 14.2 8.6 15 7 15V17C9.4 17 10.9 15.6 12 14 13.1 12.4 13.9 10.6 14.9 9.2 15.9 7.9 17 7 19 7V5Z';
+  'M3 4H8C14 4 12 9.5 21 9.5V13C10 13 12 7.5 8 7.5H3V4M3 11H8C12 11 13 16.5 21 16.5V20C11 20 12 14.5 8 14.5H3V11Z';
 
 /* MDI "table" */
 const mdiTable =
   'M5 4H19A2 2 0 0 1 21 6V18A2 2 0 0 1 19 20H5A2 2 0 0 1 3 18V6A2 2 0 0 1 5 4M5 8V12H11V8H5M13 8V12H19V8H13M5 14V18H11V14H5M13 14V18H19V14H13Z';
+
+/* MDI "chart-areaspline" */
+const mdiGraph =
+  'M17.45,15.18L22,7.31V19L22,21H2V3H4V15.54L9.5,6L16,9.78L20.24,2.45L21.97,3.45L16.74,12.5L10.23,8.75L4.31,19H6.57L10.96,11.44L17.45,15.18Z';
+
+type Body = 'flow' | 'table' | 'graph';
+const BODIES: { id: Body; label: string; icon: string }[] = [
+  { id: 'flow', label: 'Show as a flow', icon: mdiFlow },
+  { id: 'table', label: 'Show as a table', icon: mdiTable },
+  { id: 'graph', label: 'Show as a graph over time', icon: mdiGraph },
+];
+
+/** under this many hours with readings, a meter only saw part of the 24 */
+const WHOLE_DAY = 22;
 
 /**
  * What a device uses as far as the drawing goes: its own reading, or what the
@@ -73,7 +88,6 @@ function drawn(n: Node): number {
 function flowOf(
   tree: Node[],
   minOther: number,
-  view: View,
   /** the meters in a fixed order: ids must not change when values do, or the
    *  open level and the picked item would jump to another device */
   order: Map<string, number>,
@@ -93,7 +107,7 @@ function flowOf(
   const idOf = (n: Node) => (order.get(n.meter.key) ?? 0) + 1;
   const gidOf = (n: Node) => `m${idOf(n)}`;
   const item = (n: Node): FlowApp => {
-    const target = view === 'today' && n.meter.today ? n.meter.today : n.meter.power;
+    const target = n.meter.power ?? n.meter.today;
     if (target) targets.set(idOf(n), target).set(gidOf(n), target);
     return { id: idOf(n), label: n.meter.name, down: drawn(n), up: 0 };
   };
@@ -177,16 +191,19 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   // Now / 24 h is picked per screen (no settings write, so no PIN); the card
   // settings set the view a screen opens on
   const [viewPick, setView] = useState<View | null>(null);
-  const view: View = viewPick ?? (o.view === 'now' ? 'now' : 'today');
   const tile = useTile();
   const { meters, error } = useMeters();
   const [graph, setGraph] = useState<string | null>(null);
   const [flowOpen, setFlowOpen] = useState(false);
   // what the tile body shows: the flow (default) or the table. The button in
   // the header switches it on this screen only; the card settings set the default
-  const [bodyPick, setBodyPick] = useState<'flow' | 'table' | null>(null);
+  const [bodyPick, setBodyPick] = useState<Body | null>(null);
   const small = tile === 's' || tile === 'm';
-  const shows = bodyPick ?? (o.body === 'table' || small ? 'table' : 'flow');
+  const shows: Body = bodyPick ?? (small ? 'table' : (o.body ?? 'flow'));
+  // the graph is about watts: its numbers next to it are the live ones
+  const view: View = shows === 'graph' ? 'now' : (viewPick ?? (o.view === 'now' ? 'now' : 'today'));
+  const [hoursPick, setHours] = useState<number | null>(null);
+  const hours = hoursPick ?? (GRAPH_WINDOWS.some((w) => w.hours === o.graphHours) ? o.graphHours! : 24);
 
   const hidden = new Set(o.hidden ?? []);
   const shown = (meters ?? []).filter((m) => !hidden.has(m.key));
@@ -207,6 +224,24 @@ export default function EnergyUse({ element, editing }: ElementProps) {
 
   const title = o.title?.trim() || 'Energy use';
 
+  const windows = (
+    <div class={el.seg} role="group" aria-label="Time">
+      {GRAPH_WINDOWS.map((w) => (
+        <button
+          key={w.hours}
+          class={`${el.segBtn}${hours === w.hours ? ` ${el.segOn}` : ''}`}
+          aria-pressed={hours === w.hours}
+          onClick={(e) => {
+            e.stopPropagation();
+            setHours(w.hours);
+          }}
+        >
+          {w.label}
+        </button>
+      ))}
+    </div>
+  );
+
   const shell = (body: ComponentChildren, total?: number | null) => (
     <div class={`${el.card} ${styles.card}`} data-tile={tile ?? undefined}>
       <div class={styles.head}>
@@ -224,41 +259,51 @@ export default function EnergyUse({ element, editing }: ElementProps) {
               e.stopPropagation();
               setFlowOpen(true);
             }}
-            title="Open the flow full size"
+            title={shows === 'graph' ? 'Open the graph full size' : 'Open the flow full size'}
           >
             {fmt(total, view)}
           </button>
         )}
         {total != null && (
-          <button
-            class={styles.flowBtn}
-            disabled={editing}
-            aria-label={shows === 'flow' ? 'Show as a table' : 'Show as a flow'}
-            title={shows === 'flow' ? 'Show as a table' : 'Show as a flow'}
-            onClick={(e) => {
-              e.stopPropagation();
-              setBodyPick(shows === 'flow' ? 'table' : 'flow');
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={shows === 'flow' ? mdiTable : mdiFlow} />
-            </svg>
-          </button>
+          <div class={el.seg} role="group" aria-label="Show as">
+            {BODIES.map((b) => (
+              <button
+                key={b.id}
+                class={`${el.segBtn} ${styles.bodyBtn}${shows === b.id ? ` ${el.segOn}` : ''}`}
+                disabled={editing}
+                aria-label={b.label}
+                aria-pressed={shows === b.id}
+                title={b.label}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setBodyPick(b.id);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={b.icon} />
+                </svg>
+              </button>
+            ))}
+          </div>
         )}
-        <div class={el.seg} role="group" aria-label="Show">
-          {(['now', 'today'] as View[]).map((v) => (
-            <button
-              key={v}
-              class={`${el.segBtn}${view === v ? ` ${el.segOn}` : ''}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setView(v);
-              }}
-            >
-              {v === 'now' ? 'Now' : '24 h'}
-            </button>
-          ))}
-        </div>
+        {shows === 'graph' ? (
+          windows
+        ) : (
+          <div class={el.seg} role="group" aria-label="Show">
+            {(['now', 'today'] as View[]).map((v) => (
+              <button
+                key={v}
+                class={`${el.segBtn}${view === v ? ` ${el.segOn}` : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setView(v);
+                }}
+              >
+                {v === 'now' ? 'Now' : '24 h'}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {body}
     </div>
@@ -280,6 +325,21 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     if (p) nodes.get(p)!.children.push(n);
     else roots.push(n);
   }
+  // a meter added today only saw part of the 24 hours: it used at least what
+  // the devices under it did, and that is no reason to warn
+  const partly: string[] = [];
+  const settle = (n: Node) => {
+    n.children.forEach(settle);
+    const id = n.meter.today ?? n.meter.power;
+    if (view !== 'today' || n.value === null || !n.children.length || !id) return;
+    const read = last24Hours.get(id) ?? 24;
+    const kids = n.children.reduce((s, c) => s + drawn(c), 0);
+    if (read >= WHOLE_DAY || kids <= n.value) return;
+    n.value = kids;
+    partly.push(`${n.meter.name} (${Math.max(Math.round(read), 1)} h)`);
+  };
+  roots.forEach(settle);
+
   const byValue = (a: Node, b: Node) =>
     (b.value ?? (drawn(b) || -1)) - (a.value ?? (drawn(a) || -1)) || a.meter.name.localeCompare(b.meter.name);
   const prune = (list: Node[]): Node[] =>
@@ -299,7 +359,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   const overdrawn: string[] = [];
   const walk = (list: Node[], depth: number) => {
     for (const n of list) {
-      const target = view === 'today' && n.meter.today ? n.meter.today : n.meter.power;
+      const target = n.meter.power ?? n.meter.today;
       rows.push(
         <Row
           key={n.meter.key}
@@ -346,7 +406,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   };
   walk(tree, 0);
 
-  const flow = flowOf(tree, minOther, view, new Map(meters.map((m, i) => [m.key, i])));
+  const flow = flowOf(tree, minOther, new Map(meters.map((m, i) => [m.key, i])));
   const history = (id: number | string) => {
     const target = flow.targets.get(id);
     return target && !editing ? (
@@ -371,10 +431,21 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     levels: flow.levels,
   };
 
+  const partlyNote = partly.length > 0 && (
+    <p class={styles.partly}>
+      Measured for only part of the last 24 hours, so shown as what the devices under it used:{' '}
+      {partly.join(', ')}.
+    </p>
+  );
+
   return (
     <>
       {shell(
-        shows === 'flow' ? (
+        shows === 'graph' ? (
+          <div class={styles.flowBody} style={editing ? { pointerEvents: 'none' } : undefined}>
+            <EnergyGraph tree={roots} hours={hours} />
+          </div>
+        ) : shows === 'flow' ? (
           <div class={styles.flowBody} style={editing ? { pointerEvents: 'none' } : undefined}>
             <TrafficFlow {...flowProps} inline onClose={() => {}} />
             {overdrawn.length > 0 && (
@@ -383,14 +454,32 @@ export default function EnergyUse({ element, editing }: ElementProps) {
                 Check what they're plugged into (card settings).
               </p>
             )}
+            {partlyNote}
           </div>
         ) : (
-          <div class={styles.list}>{rows}</div>
+          <div class={styles.list}>
+            {rows}
+            {partlyNote}
+          </div>
         ),
         total,
       )}
       {graph && <GraphPopup entityId={graph} onClose={() => setGraph(null)} />}
-      {flowOpen && <TrafficFlow {...flowProps} onClose={() => setFlowOpen(false)} />}
+      {flowOpen && shows !== 'graph' && <TrafficFlow {...flowProps} onClose={() => setFlowOpen(false)} />}
+      {flowOpen && shows === 'graph' && (
+        <Modal onClose={() => setFlowOpen(false)} maxWidth={1100} label={`${title}: graph`}>
+          <div class={styles.big}>
+            <div class={styles.head}>
+              <h2>{title}</h2>
+              {windows}
+              <button class={el.closeBtn} onClick={() => setFlowOpen(false)} aria-label="Close">
+                ✕
+              </button>
+            </div>
+            <EnergyGraph tree={roots} hours={hours} full />
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
