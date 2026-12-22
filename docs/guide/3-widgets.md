@@ -240,15 +240,18 @@ monitor (Emporia Vue, Sense, IoTaWatt), a power strip with metered outlets. havi
 itself; the token's user must be an administrator.
 
 1. Add **Energy use** (Full width or Extra large fits best).
-2. **⚙ → Devices and what they're plugged into**: for each meter, choose what it is plugged into.
-   A lamp on a metered power strip, the server behind the UPS: haview then draws them as a tree and
-   counts each watt once.
-3. **What to show**: the flow or a table, **Now** (watts) or **24 h** (kWh), whether to show the
-   unmetered rest of a parent as *Other*, and whether to hide devices using nothing.
+2. **⚙ → Devices and what they're plugged into**: drag a device by its dots onto the one it gets its
+   power through. A lamp onto its circuit, the server onto the UPS: haview then draws them as a tree,
+   as many levels deep as you like, and counts each watt once. Drop it on **Top level** to take it out
+   again, or tap the dots to pick from a list. Untick a device to leave it off the tile.
+3. **What to show**: the flow or a table, **24 h** (kWh, the default) or **Now** (watts), whether to show the
+   unmetered rest of a parent as *Other*, and whether to hide devices
+   using nothing. In the flow, idle devices only show under a parent.
 
 ![Energy use as a flow](../images/energy.png)
 
-Tap a group to open it, or a device for its numbers. Names come from Home Assistant's device names.
+Tap a group to open it, or a device for its numbers. A device marked **›** has devices of its own: a
+tap opens that level, and **← Back** goes up one. Names come from Home Assistant's device names.
 
 **More examples**: 24 hours with the **Strings** look, the table, and the **Sankey** look with small
 users hidden.

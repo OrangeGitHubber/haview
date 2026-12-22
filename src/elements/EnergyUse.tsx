@@ -5,7 +5,7 @@ import { useTile } from '../grid/tileContext';
 import { useEntity } from '../lib/ha/entities';
 import { GraphPopup } from './GraphPopup';
 import { TrafficFlow } from './TrafficFlow';
-import type { FlowApp, TrafficGroup } from './trafficGroups';
+import type { FlowApp, FlowLevels, TrafficGroup } from './trafficGroups';
 import {
   shownParent,
   useLast24h,
@@ -57,53 +57,81 @@ const mdiTable =
   'M5 4H19A2 2 0 0 1 21 6V18A2 2 0 0 1 19 20H5A2 2 0 0 1 3 18V6A2 2 0 0 1 5 4M5 8V12H11V8H5M13 8V12H19V8H13M5 14V18H11V14H5M13 14V18H19V14H13Z';
 
 /**
+ * What a device uses as far as the drawing goes: its own reading, or what the
+ * devices under it add up to while it has none (offline, or not measured yet).
+ */
+function drawn(n: Node): number {
+  return n.value ?? n.children.reduce((s, c) => s + drawn(c), 0);
+}
+
+/**
  * The tree as the traffic tile's flow diagram: total → top-level device →
  * what is plugged into it (plus its unmetered "Other"). A device with nothing
- * under it flows straight through to itself.
+ * under it flows straight through to itself. A plugged-in device with devices
+ * of its own becomes a level that opens with a tap.
  */
 function flowOf(
   tree: Node[],
   minOther: number,
   view: View,
+  /** the meters in a fixed order: ids must not change when values do, or the
+   *  open level and the picked item would jump to another device */
+  order: Map<string, number>,
 ): {
   apps: FlowApp[];
   groups: TrafficGroup[];
   appGroups: Record<string, string>;
-  /** flow item id → the sensor its History button opens */
-  targets: Map<number, string>;
+  levels: FlowLevels;
+  /** flow item id or level key → the sensor its History button opens */
+  targets: Map<number | string, string>;
 } {
-  const apps: FlowApp[] = [];
-  const targets = new Map<number, string>();
+  const targets = new Map<number | string, string>();
   const groups: TrafficGroup[] = [];
+  const apps: FlowApp[] = [];
   const appGroups: Record<string, string> = {};
-  const add = (label: string, v: number, gid: string, m?: Meter) => {
-    if (!(v > 0)) return;
-    const id = apps.length + 1;
-    apps.push({ id, label, down: v, up: 0 });
-    appGroups[String(id)] = gid;
-    const target = m && (view === 'today' && m.today ? m.today : m.power);
-    if (target) targets.set(id, target);
+  const levels: FlowLevels = {};
+  const idOf = (n: Node) => (order.get(n.meter.key) ?? 0) + 1;
+  const gidOf = (n: Node) => `m${idOf(n)}`;
+  const item = (n: Node): FlowApp => {
+    const target = view === 'today' && n.meter.today ? n.meter.today : n.meter.power;
+    if (target) targets.set(idOf(n), target).set(gidOf(n), target);
+    return { id: idOf(n), label: n.meter.name, down: drawn(n), up: 0 };
+  };
+  /** the devices under `n` and its unmetered rest */
+  const under = (n: Node, color: number): FlowApp[] => {
+    const out: FlowApp[] = [];
+    for (const c of n.children) {
+      // listed even at 0: "Devices using nothing" already took them out if so set
+      const a: FlowApp = { ...item(c), keep: true };
+      if (c.children.length) {
+        a.opens = gidOf(c);
+        levels[a.opens] = {
+          group: { id: a.opens, name: c.meter.name, color },
+          apps: under(c, color),
+          up: gidOf(n),
+        };
+      }
+      out.push(a);
+    }
+    const rest = drawn(n) - n.children.reduce((s, c) => s + drawn(c), 0);
+    if (rest >= minOther) out.push({ id: -idOf(n), label: 'Other (not metered)', down: rest, up: 0 });
+    return out;
   };
   tree.forEach((r, i) => {
-    if (!(r.value && r.value > 0) && !r.children.some((c) => (c.value ?? 0) > 0)) return;
-    const gid = `m${i}`;
+    const self = item(r);
+    if (!(self.down > 0) && !r.children.some((c) => drawn(c) > 0)) return;
+    const gid = gidOf(r);
     groups.push({ id: gid, name: r.meter.name, color: i % 8 });
-    if (!r.children.length) {
-      add(r.meter.name, r.value ?? 0, gid, r.meter);
-      return;
+    for (const a of r.children.length ? under(r, i % 8) : [self]) {
+      apps.push(a);
+      appGroups[String(a.id)] = gid;
     }
-    let used = 0;
-    for (const c of r.children) {
-      add(c.meter.name, c.value ?? 0, gid, c.meter);
-      used += c.value ?? 0;
-    }
-    const rest = (r.value ?? 0) - used;
-    if (rest >= minOther) add('Other (not metered)', rest, gid);
   });
-  return { apps, groups, appGroups, targets };
+  return { apps, groups, appGroups, levels, targets };
 }
 
 function fmt(v: number, view: View): string {
+  if (v === 0) return view === 'now' ? '0 W' : '0 kWh';
   if (view === 'now') {
     if (v >= 1000) return `${(v / 1000).toFixed(v >= 10000 ? 1 : 2)} kW`;
     return `${v >= 10 ? Math.round(v) : v.toFixed(1)} W`;
@@ -123,22 +151,24 @@ function offlineOf(p: Ent, t: Ent): boolean {
 function useValue(m: Meter, view: View, day: Map<string, number>): number | null {
   const p = useEntity(m.power ?? '').value;
   const t = useEntity(m.today ?? '').value;
-  if (offlineOf(p, t)) return null;
   if (view === 'now') {
+    if (offlineOf(p, t)) return null;
     if (!m.power || !p) return null;
     const v = num(p.state);
     if (v === null) return null;
     return p.attributes.unit_of_measurement === 'kW' ? v * 1000 : v;
   }
   // last 24 hours: the energy counter's rise when there is one, else the
-  // power sensor's history added up
+  // power sensor's history added up. A device that is offline now still used
+  // what it used before that
   if (m.today) {
     const v = day.get(m.today);
-    return v === undefined || !t ? null : kwh(String(v), t.attributes.unit_of_measurement);
+    // offline all day: no reading at all, so a parent counts its devices instead
+    return v === undefined || !t || (!v && offlineOf(p, t)) ? null : kwh(String(v), t.attributes.unit_of_measurement);
   }
   if (!m.power || !p) return null;
   const v = day.get(m.power);
-  if (v === undefined) return null;
+  if (v === undefined || (!v && offlineOf(p, t))) return null;
   return p.attributes.unit_of_measurement === 'kW' ? v * 1000 : v;
 }
 
@@ -147,7 +177,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   // Now / 24 h is picked per screen (no settings write, so no PIN); the card
   // settings set the view a screen opens on
   const [viewPick, setView] = useState<View | null>(null);
-  const view: View = viewPick ?? (o.view === 'today' ? 'today' : 'now');
+  const view: View = viewPick ?? (o.view === 'now' ? 'now' : 'today');
   const tile = useTile();
   const { meters, error } = useMeters();
   const [graph, setGraph] = useState<string | null>(null);
@@ -251,7 +281,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     else roots.push(n);
   }
   const byValue = (a: Node, b: Node) =>
-    (b.value ?? -1) - (a.value ?? -1) || a.meter.name.localeCompare(b.meter.name);
+    (b.value ?? (drawn(b) || -1)) - (a.value ?? (drawn(a) || -1)) || a.meter.name.localeCompare(b.meter.name);
   const prune = (list: Node[]): Node[] =>
     list
       .map((n) => ({ ...n, children: prune(n.children) }))
@@ -259,8 +289,8 @@ export default function EnergyUse({ element, editing }: ElementProps) {
       .sort(byValue);
   const tree = prune(roots);
 
-  const total = roots.reduce((s, n) => s + (n.value ?? 0), 0);
-  const scale = Math.max(...tree.map((n) => n.value ?? 0), 0) || 1;
+  const total = roots.reduce((s, n) => s + drawn(n), 0);
+  const scale = Math.max(...tree.map(drawn), 0) || 1;
   const showOther = o.showOther !== false;
   const minOther = view === 'now' ? 1 : 0.01;
 
@@ -274,7 +304,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
         <Row
           key={n.meter.key}
           name={n.meter.name}
-          value={n.value}
+          value={n.children.length ? drawn(n) : n.value}
           offline={offline.has(n.meter.key)}
           view={view}
           depth={depth}
@@ -284,7 +314,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
       );
       walk(n.children, depth + 1);
       if (n.children.length && n.value !== null) {
-        const rest = n.value - n.children.reduce((s, c) => s + (c.value ?? 0), 0);
+        const rest = n.value - n.children.reduce((s, c) => s + drawn(c), 0);
         // children using clearly more than the parent measures: the
         // "plugged into" setting is probably wrong
         if (-rest > Math.max(n.value * 0.1, minOther * 3)) {
@@ -316,7 +346,15 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   };
   walk(tree, 0);
 
-  const flow = flowOf(tree, minOther, view);
+  const flow = flowOf(tree, minOther, view, new Map(meters.map((m, i) => [m.key, i])));
+  const history = (id: number | string) => {
+    const target = flow.targets.get(id);
+    return target && !editing ? (
+      <button class={styles.histBtn} onClick={() => setGraph(target)}>
+        History
+      </button>
+    ) : null;
+  };
   const flowProps = {
     device: title,
     windowLabel: '',
@@ -328,14 +366,9 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     noun: 'devices',
     emptyText: view === 'now' ? 'Nothing is using power right now.' : 'Nothing used in the last 24 hours.',
     detail: (a: FlowApp) => (view === 'now' ? fmtNow(a.down) : fmtToday(a.down)),
-    actions: (a: FlowApp) => {
-      const target = flow.targets.get(a.id);
-      return target && !editing ? (
-        <button class={styles.histBtn} onClick={() => setGraph(target)}>
-          History
-        </button>
-      ) : null;
-    },
+    actions: (a: FlowApp) => history(a.id),
+    groupActions: history,
+    levels: flow.levels,
   };
 
   return (
@@ -369,6 +402,7 @@ function Row(props: {
   depth: number;
   scale: number;
   other?: boolean;
+  /** no reading because it is off the network: shown as 0 */
   offline?: boolean;
   onClick?: () => void;
 }) {
@@ -378,7 +412,6 @@ function Row(props: {
     styles.row,
     depth > 0 ? styles.child : '',
     other ? styles.other : '',
-    offline ? styles.dead : '',
     onClick ? styles.tap : '',
   ].join(' ');
   return (
@@ -393,7 +426,7 @@ function Row(props: {
         <span class={styles.fill} style={{ width: `${pct}%` }} />
       </span>
       <span class={styles.val}>
-        {offline ? 'offline' : value === null ? '—' : fmt(value, view)}
+        {value === null && !offline ? '—' : fmt(value ?? 0, view)}
       </span>
     </div>
   );

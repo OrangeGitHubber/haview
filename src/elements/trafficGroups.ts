@@ -110,7 +110,22 @@ export interface FlowApp {
   label: string;
   down: number;
   up: number;
+  /** always gets its own row while there is room, also when it used nothing */
+  keep?: boolean;
+  /** it is a level of its own: a tap opens that one (a key of FlowLevels) */
+  opens?: string;
 }
+
+/** levels below the groups (energy: what is plugged into a plugged-in device) */
+export type FlowLevels = Record<
+  string,
+  {
+    group: TrafficGroup;
+    apps: FlowApp[];
+    /** the group or level that Back goes to */
+    up: string;
+  }
+>;
 
 export interface FlowNode {
   /** app id, or `more:<group id>` for the small ones taken together */
@@ -175,7 +190,7 @@ export function layoutFlow(
   const groups = groupsOf(o);
   const byGroup = new Map<string, FlowApp[]>();
   for (const a of apps) {
-    if (a.down <= 0) continue;
+    if (a.down <= 0 && !a.keep) continue;
     const g = groupIdOf(a.id, o, groups);
     if (focus && g !== focus) continue;
     const list = byGroup.get(g);
@@ -197,14 +212,21 @@ export function layoutFlow(
 
   // which apps get their own row: the biggest ones, after one row per group
   const budget = Math.max(used.length, Math.floor((height + gap) / (slot + gap)));
-  const own = new Set(
-    used
-      .flatMap((g) => g.list)
-      .sort((a, b) => b.down - a.down)
-      .filter((a) => focus || a.down >= total * 0.004)
-      .slice(0, Math.max(0, budget - used.length))
-      .map((a) => a.id),
-  );
+  let left = Math.max(0, budget - used.length);
+  const ownIn = new Map(used.map((g) => [g.group.id, 0]));
+  const groupOfApp = new Map(used.flatMap((g) => g.list.map((a) => [a.id, g] as const)));
+  const own = new Set<number>();
+  for (const a of used.flatMap((g) => g.list).sort((x, y) => y.down - x.down)) {
+    if (left <= 0) break;
+    if (!focus && !a.keep && a.down < total * 0.004) continue;
+    const g = groupOfApp.get(a.id) as (typeof used)[number];
+    const n = ownIn.get(g.group.id) as number;
+    // the last one of a group gets the group's own row, so it costs nothing
+    if (n >= g.list.length - 1) continue;
+    ownIn.set(g.group.id, n + 1);
+    own.add(a.id);
+    left--;
+  }
 
   const out: FlowGroup[] = used.map(({ group, list, value }) => {
     const big = list.filter((a) => own.has(a.id));

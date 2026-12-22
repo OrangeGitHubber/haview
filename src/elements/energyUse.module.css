@@ -165,14 +165,6 @@
   background: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
-.dead {
-  opacity: 0.45;
-}
-
-.dead .val {
-  font-weight: 500;
-}
-
 .warn {
   margin: 0;
   padding: 2px 6px 4px calc(6px + var(--depth, 0) * 1.1em + 0.6em + 2px);
@@ -197,15 +189,6 @@
   margin: 0;
   color: var(--text-dim);
   font-size: var(--fs-sm);
-}
-
-.editRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 6px 0;
-  border-top: 1px solid var(--border);
 }
 
 .editShow {
@@ -233,9 +216,132 @@
   font-size: var(--fs-2xs);
 }
 
-.editSelect {
-  flex: 0 1 18rem;
-  min-height: 40px;
+/* the devices as a tree, arranged by dragging */
+.tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* the top level: stays in view, so a device can always be dropped on it */
+.treeTop {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  padding: 10px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.treeTop small {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: 400;
+}
+
+.treeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-height: 48px;
+  margin-left: calc((var(--depth, 1) - 1) * 1.5rem);
+  padding: 2px 6px 2px 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.treeRow .editShow {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+.treeRow .editShow input {
+  flex: 0 0 auto;
+}
+
+.treeHidden {
+  opacity: 0.5;
+}
+
+.treeHandle {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  cursor: grab;
+  /* a finger on the dots drags; anywhere else on the row still scrolls */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.treeHandle:hover {
+  color: var(--accent);
+}
+
+.treeHandle:active {
+  cursor: grabbing;
+}
+
+.treeHandle svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.dropOn {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.treeTop.dropOn {
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface));
+}
+
+.dropNo {
+  opacity: 0.35;
+}
+
+.dragGhost {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  max-width: min(18rem, 70vw);
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  pointer-events: none;
+  /* above the finger, so the row under it stays readable */
+  transform: translate(-20%, calc(-100% - 18px));
+}
+
+.dragGhost small {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
+.treeSelect {
+  flex: 1 1 100%;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

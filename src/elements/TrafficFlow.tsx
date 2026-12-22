@@ -10,6 +10,7 @@ import {
   layoutFlow,
   noise,
   type FlowApp,
+  type FlowLevels,
   type GroupOptions,
 } from './trafficGroups';
 import tm from './trafficMatrix.module.css';
@@ -38,8 +39,9 @@ function band(xa: number, ya: number, xb: number, yb: number, h: number): string
 export function TrafficFlow({
   device,
   windowLabel,
-  apps,
-  options,
+  apps: topApps,
+  options: topOptions,
+  levels,
   look = 'strings',
   canBlock,
   onMove,
@@ -51,12 +53,15 @@ export function TrafficFlow({
   emptyText = 'No downloads in this period.',
   detail,
   actions,
+  groupActions,
   inline = false,
 }: {
   device: string;
   windowLabel: string;
   apps: FlowApp[];
   options: GroupOptions;
+  /** deeper levels, opened from an item (energy tile) */
+  levels?: FlowLevels;
   look?: FlowStyle;
   canBlock?: (appId: number) => boolean;
   /** put an app in another group (kept in the tile's settings); without it there is no Group picker */
@@ -74,6 +79,8 @@ export function TrafficFlow({
   detail?: (app: FlowApp) => string;
   /** extra buttons in the footer for a picked item (the energy tile's History) */
   actions?: (app: FlowApp) => ComponentChildren;
+  /** extra buttons in the footer while a group or level is open */
+  groupActions?: (id: string) => ComponentChildren;
   /** drawn inside a tile instead of a dialog: no title row, no Close; onClose unused */
   inline?: boolean;
 }) {
@@ -84,6 +91,11 @@ export function TrafficFlow({
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const narrow = size.width > 0 && size.width < 38 * rem;
   const sankey = look === 'sankey';
+  const level = focus ? levels?.[focus] : undefined;
+  const apps = level ? level.apps : topApps;
+  const options: GroupOptions = level
+    ? { groups: [level.group], appGroups: Object.fromEntries(level.apps.map((a) => [a.id, level.group.id])) }
+    : topOptions;
   const groups = groupsOf(options);
   const focusGroup = groups.find((g) => g.id === focus) ?? null;
 
@@ -95,11 +107,19 @@ export function TrafficFlow({
     [apps, options.groups, options.appGroups, size.height, focusGroup?.id, rem, noun],
   );
 
-  const total = apps.reduce((s, a) => s + a.down, 0);
+  // shares are of the whole, on every level
+  const total = topApps.reduce((s, a) => s + a.down, 0);
   const pct = (v: number) => {
     const p = total > 0 ? (v / total) * 100 : 0;
     return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`;
   };
+  /** Back: one level up, or to all groups */
+  const up = () => open(level?.up ?? null);
+  const back = (
+    <button class={styles.back} onClick={up} aria-label={level ? 'Back one level' : 'Back to all groups'}>
+      ←
+    </button>
+  );
   const picked = pick === null ? null : apps.find((a) => a.id === pick) ?? null;
 
   // columns: total · group · app (labels sit right of the last one)
@@ -221,11 +241,7 @@ export function TrafficFlow({
         {!inline && (
         <div class={styles.head}>
           <h2 id="tm-flow-title" class={tm.dialogTitle}>
-            {focusGroup && (
-              <button class={styles.back} onClick={() => open(null)} aria-label="Back to all groups">
-                ←
-              </button>
-            )}
+            {focusGroup && back}
             {device}
             {focusGroup && <span class={styles.crumb}> · {focusGroup.name}</span>}
           </h2>
@@ -234,6 +250,15 @@ export function TrafficFlow({
             ✕
           </button>
         </div>
+        )}
+
+        {inline && focusGroup && (
+          <div class={styles.inlineHead}>
+            <button class={styles.backPill} onClick={up} aria-label={level ? 'Back one level' : 'Back to all groups'}>
+              ← Back
+            </button>
+            <strong>{focusGroup.name}</strong>
+          </div>
         )}
 
         <div class={styles.scroll} ref={ref}>
@@ -272,7 +297,9 @@ export function TrafficFlow({
                             fill={b.app && !b.part && !focusGroup ? colorOf(b.group) : `url(#tmf-${b.group})`}
                             onClick={() => {
                               const id = Number(b.app);
-                              if (b.app && Number.isFinite(id)) setPick(id === pick ? null : id);
+                              const to = apps.find((a) => a.id === id)?.opens;
+                              if (to) open(to);
+                              else if (b.app && Number.isFinite(id)) setPick(id === pick ? null : id);
                               else open(b.group);
                             }}
                           >
@@ -353,12 +380,21 @@ export function TrafficFlow({
                       key={n.key}
                       class={`${styles.app}${n.app && n.app.id === pick ? ` ${styles.appOn}` : ''}`}
                       style={{ left: `${x2 + bar + 0.15 * rem}px`, top: `${n.y}px` }}
-                      onClick={() => (n.app ? setPick(n.app.id === pick ? null : n.app.id) : open(g.group.id))}
-                      aria-pressed={n.app ? n.app.id === pick : undefined}
+                      onClick={() =>
+                        n.app?.opens
+                          ? open(n.app.opens)
+                          : n.app
+                            ? setPick(n.app.id === pick ? null : n.app.id)
+                            : open(g.group.id)
+                      }
+                      aria-pressed={n.app && !n.app.opens ? n.app.id === pick : undefined}
                       aria-label={`${n.label}: ${fmt(n.value)}, ${pct(n.value)}`}
                       title={n.label}
                     >
-                      <span class={n.app ? styles.appName : `${styles.appName} ${styles.more}`}>{n.label}</span>
+                      <span class={n.app ? styles.appName : `${styles.appName} ${styles.more}`}>
+                        {n.label}
+                        {n.app?.opens && ' ›'}
+                      </span>
                       <span class={styles.num}>{fmt(n.value)}</span>
                       {!narrow && <span class={styles.pct}>{pct(n.value)}</span>}
                     </button>
@@ -407,10 +443,13 @@ export function TrafficFlow({
               {focusGroup
                 ? onMove
                   ? `Tap an ${noun === 'apps' ? 'app' : 'item'} for details or to move it.`
-                  : 'Tap an item for details.'
+                  : apps.some((a) => a.opens)
+                    ? 'Tap an item for details; › opens what is under it.'
+                    : 'Tap an item for details.'
                 : `Tap a group to open it, or ${noun === 'apps' ? 'an app' : 'an item'} for details.`}
             </span>
           )}
+          {!picked && focusGroup && groupActions?.(focusGroup.id)}
         </div>
       </div>
   );

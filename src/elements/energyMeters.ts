@@ -17,8 +17,8 @@ import { connectionStatus } from '../lib/ha/connection';
 
 export interface EnergyUseOptions {
   title?: string;
-  /** the view a screen opens on: 'now' = live watts, 'today' = kWh over the
-   *  last 24 hours (stored as 'today' for older profiles) */
+  /** the view a screen opens on: 'today' (default) = kWh over the last 24
+   *  hours (the name is from older profiles), 'now' = live watts */
   view?: 'now' | 'today';
   /** meter key → the meter key it is plugged into (downstream of) */
   parents?: Record<string, string>;
