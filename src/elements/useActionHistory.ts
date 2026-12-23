@@ -12,8 +12,39 @@ interface RawItem {
 }
 
 const REFRESH_MS = 5 * 60_000;
-/** last fetch per entity, so a page switch draws the strip at once */
+/** a week of history is big (about 1 MB per thermostat): ask less often */
+const REFRESH_LONG_MS = 30 * 60_000;
+/** last fetch per entity and window, so a page switch draws the strip at once */
 const cache = new Map<string, { at: number; spans: ActionSpan[] }>();
+const keyOf = (id: string, hours: number) => `${id}|${hours}`;
+
+/** has this thermostat's history been read yet? (until then the hook only knows the live state) */
+export const historyReady = (id: string, hours = 24): boolean => cache.has(keyOf(id, hours));
+
+/** one thermostat's actions from `start` to now, from HA's history */
+export async function fetchActionSpans(id: string, start: number): Promise<ActionSpan[]> {
+  // end_time matters: without it HA answers with one day only, however far back the start is
+  const data = await haFetch<RawItem[][]>(
+    `/api/history/period/${encodeURIComponent(new Date(start).toISOString())}` +
+      `?filter_entity_id=${encodeURIComponent(id)}&end_time=${encodeURIComponent(new Date().toISOString())}`,
+  );
+  const out: ActionSpan[] = [];
+  for (const it of data[0] ?? []) {
+    const t = Date.parse(it.last_updated ?? it.last_changed ?? '');
+    if (!Number.isFinite(t)) continue;
+    const action = actionOf({
+      entity_id: id,
+      state: it.state,
+      attributes: it.attributes ?? {},
+    } as HassEntity);
+    const s = Math.max(t, start);
+    const prev = out[out.length - 1];
+    if (prev) prev.end = s;
+    if (prev && prev.action === action) continue;
+    out.push({ start: s, end: s, action });
+  }
+  return out;
+}
 
 /**
  * What a thermostat did over the last `hours` hours (heating, cooling, fan
@@ -23,44 +54,28 @@ const cache = new Map<string, { at: number; spans: ActionSpan[] }>();
  */
 export function useActionHistory(entity: HassEntity | undefined, hours = 24): ActionSpan[] {
   const id = entity?.entity_id ?? '';
-  const [spans, setSpans] = useState<ActionSpan[]>(() => cache.get(id)?.spans ?? []);
+  const key = keyOf(id, hours);
+  const [spans, setSpans] = useState<ActionSpan[]>(() => cache.get(key)?.spans ?? []);
 
   useEffect(() => {
     if (!id) return;
     let disposed = false;
+    const every = hours > 24 ? REFRESH_LONG_MS : REFRESH_MS;
     const fetchIt = async () => {
       try {
-        const start = Date.now() - hours * 3_600_000;
-        const data = await haFetch<RawItem[][]>(
-          `/api/history/period/${encodeURIComponent(new Date(start).toISOString())}?filter_entity_id=${encodeURIComponent(id)}`,
-        );
-        const out: ActionSpan[] = [];
-        for (const it of data[0] ?? []) {
-          const t = Date.parse(it.last_updated ?? it.last_changed ?? '');
-          if (!Number.isFinite(t)) continue;
-          const action = actionOf({
-            entity_id: id,
-            state: it.state,
-            attributes: it.attributes ?? {},
-          } as HassEntity);
-          const s = Math.max(t, start);
-          const prev = out[out.length - 1];
-          if (prev) prev.end = s;
-          if (prev && prev.action === action) continue;
-          out.push({ start: s, end: s, action });
-        }
-        cache.set(id, { at: Date.now(), spans: out });
+        const out = await fetchActionSpans(id, Date.now() - hours * 3_600_000);
+        cache.set(key, { at: Date.now(), spans: out });
         if (!disposed) setSpans(out);
       } catch {
         /* keep what we have; the strip just stays as it was */
       }
     };
-    const cached = cache.get(id);
+    const cached = cache.get(key);
     if (cached) setSpans(cached.spans);
-    if (!cached || Date.now() - cached.at > REFRESH_MS / 2) void fetchIt();
+    if (!cached || Date.now() - cached.at > every / 2) void fetchIt();
     const timer = setInterval(() => {
       if (!document.hidden && connectionStatus.peek() === 'connected') void fetchIt();
-    }, REFRESH_MS);
+    }, every);
     return () => {
       disposed = true;
       clearInterval(timer);

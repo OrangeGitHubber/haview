@@ -222,6 +222,8 @@ export interface HeaderOptions {
   /** weather popup on tapping the clock/weather; unset = copy the first
       weather card's settings */
   weather?: HeaderWeather;
+  /** "Freeze Thu 30°" under the clock while the next days get that cold */
+  freeze: boolean;
   /** popup closes by itself after this many seconds (0 = stays open) */
   weatherClose: number;
   /** clock, date and weather text follow the profile's accent colour */
@@ -258,6 +260,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   lightGroups: [],
   alerts: [],
   sharedAlerts: true,
+  freeze: true,
   weatherClose: 30,
   clockFollowAccent: true,
   clockColor: '#ffffff',
@@ -329,6 +332,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
           },
         }
       : {}),
+    freeze: r.freeze !== false,
     weatherClose: num(r.weatherClose, 0, 600, DEFAULT_HEADER.weatherClose),
     clockFollowAccent: r.clockFollowAccent !== false,
     clockColor:
@@ -376,6 +380,8 @@ export interface AppSettings {
   stateCards: 'off' | 'soft' | 'strong';
   /** sidebar (original) or a floating dock at the bottom of the screen */
   navStyle: 'sidebar' | 'dock';
+  /** a small live line under each page name ("3 lights on", "71° · Heating") */
+  navStatus: boolean;
   /** EnvView style (Settings → Look → EnvView style). Each part is its own
       choice; the defaults are the original haview look.
       shapes: 'flat' = EnvView's flat panels with a 1 px line, plain bordered
@@ -546,6 +552,7 @@ function defaults(): AppSettings {
     entityNames: {},
     stateCards: 'soft',
     navStyle: 'sidebar',
+    navStatus: false,
     shapes: 'haview',
     cardLayout: 'classic',
     historyStrip: 'off',
@@ -847,6 +854,7 @@ function normalize(raw: unknown): AppSettings {
     entityNames: normalizeEntityNames(r.entityNames),
     stateCards: r.stateCards === 'off' || r.stateCards === 'strong' ? r.stateCards : 'soft',
     navStyle: r.navStyle === 'dock' ? 'dock' : 'sidebar',
+    navStatus: r.navStatus === true,
     shapes: r.shapes === 'flat' ? 'flat' : 'haview',
     cardLayout: r.cardLayout === 'row' ? 'row' : 'classic',
     historyStrip: r.historyStrip === 'popup' || r.historyStrip === 'cards' ? r.historyStrip : 'off',

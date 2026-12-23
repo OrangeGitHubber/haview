@@ -164,6 +164,9 @@ More detail: [floor tabs](../floor-tabs.md).
 - ▲ ▼ change the order. The first page is the main page.
 - **Hidden** keeps a page out of the navigation; a collection tile or link can still open it.
 - **Return to main page** (minutes): a screen left on another page goes back by itself. 0 is off.
+- **Status under page names** adds a small live line to each page in the sidebar or dock: lights on for
+  a floor, or the temperature, the vacuums, the weather or who is home for a page with such a card.
+  Not shown on phones.
 - **Dashboard name** and **Subtitle** show at the top of the sidebar.
 
 Pages belong to the **profile**, so the kitchen screen and your phone can have different pages

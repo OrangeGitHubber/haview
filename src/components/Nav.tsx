@@ -1,5 +1,6 @@
 import { currentRoute, navigate, pageOfRoute } from '../lib/router';
-import { settings, setNavWidth } from '../lib/settings';
+import { NavStatus } from './NavStatus';
+import { settings, setNavWidth, type PageDef } from '../lib/settings';
 import { currentProfileName } from '../lib/profiles';
 import { iconPath, GEAR_ICON } from '../lib/icons';
 
@@ -11,11 +12,14 @@ function NavButton({
   title,
   icon,
   active,
+  status,
 }: {
   id: string;
   title: string;
   icon: string;
   active: boolean;
+  /** the page whose live line goes under the name */
+  status?: PageDef;
 }) {
   return (
     <button
@@ -26,7 +30,10 @@ function NavButton({
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d={icon} />
       </svg>
-      <span class="nav-label">{title}</span>
+      <span class="nav-label">
+        {title}
+        {status && <NavStatus page={status} />}
+      </span>
     </button>
   );
 }
@@ -83,6 +90,7 @@ export function Nav() {
             title={p.title}
             icon={iconPath(p.icon)}
             active={activeId === p.id}
+            status={s.navStatus ? p : undefined}
           />
         ))}
       <div class="nav-bottom">

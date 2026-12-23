@@ -829,3 +829,32 @@
   width: 1.4em;
   height: 1.4em;
 }
+
+/* "Freeze Thu 30°, Fri 27°" under the date and weather */
+.freeze {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--tone-cool, #4b9be6);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.freeze svg {
+  flex: 0 0 auto;
+  width: 1.2em;
+  height: 1.2em;
+  fill: currentColor;
+}
+
+/* One row / Side block: with the date and weather */
+.date .freeze {
+  margin-top: 0;
+}
+
+@media (max-width: 767px) {
+  .date {
+    flex-wrap: wrap;
+  }
+}

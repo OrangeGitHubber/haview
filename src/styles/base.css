@@ -111,6 +111,39 @@ video {
   color: var(--accent);
 }
 
+/* the live line under a page name (Settings → Pages & navigation); no room
+   for it on a phone's tab bar */
+.nav-status {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .nav-status {
+    display: block;
+    margin-top: 1px;
+    max-width: 11rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-dim);
+    font-size: 0.85em;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+
+  .nav-status[data-tone='warn'] {
+    color: var(--yellow);
+  }
+
+  html[data-nav='dock'] .nav-label {
+    text-align: left;
+    line-height: 1.2;
+  }
+
+  html[data-nav='dock'] .nav-status {
+    font-size: 0.78em;
+  }
+}
+
 /* brand block: desktop sidebar only */
 .nav-brand {
   display: none;

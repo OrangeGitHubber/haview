@@ -26,6 +26,7 @@ const CARD = {
   vacuums: 'Robot vacuums',
   server: 'Server',
   news: 'News ticker',
+  timeline: 'House timeline',
   popup: 'Collection',
 };
 
@@ -57,6 +58,8 @@ const LABEL = {
   uiScale: 'display size',
   navWidth: 'navigation width',
   navStyle: 'navigation',
+  navStatus: 'status under page names',
+  freeze: 'freeze warning',
   look: 'style',
   lookBg: 'page background',
   lookBlur: 'background blur',

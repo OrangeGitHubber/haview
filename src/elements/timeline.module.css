@@ -1,0 +1,122 @@
+.card {
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.note {
+  margin: auto 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-y: contain;
+  container-type: inline-size;
+}
+
+.day {
+  padding: 8px 0 3px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.list > li:first-child .day {
+  padding-top: 0;
+}
+
+.item {
+  --tone: var(--text-3);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 5px 6px 5px 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:disabled {
+  cursor: default;
+}
+
+.item[data-tone='open'] {
+  --tone: var(--yellow);
+}
+.item[data-tone='bad'] {
+  --tone: var(--red);
+}
+.item[data-tone='ok'] {
+  --tone: var(--green);
+}
+.item[data-tone='heat'] {
+  --tone: var(--tone-heat, #ee7a36);
+}
+.item[data-tone='cool'] {
+  --tone: var(--tone-cool, #4b9be6);
+}
+
+/* going on right now */
+.item[data-active] {
+  margin-bottom: 3px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--text);
+}
+
+.icon {
+  flex: 0 0 auto;
+  width: 1.35em;
+  height: 1.35em;
+  color: var(--tone);
+  fill: currentColor;
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.text strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.time {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* a narrow tile: the time goes under the text */
+@container (max-width: 13rem) {
+  .item {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .text {
+    flex-basis: calc(100% - 1.35em - 10px);
+  }
+
+  .time {
+    margin-left: calc(1.35em + 10px);
+    font-size: var(--fs-xs);
+  }
+}

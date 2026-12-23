@@ -254,6 +254,18 @@ export const elementDefs: Record<string, ElementDef> = {
     freeSize: true,
     fit: false,
   },
+  timeline: {
+    type: 'timeline',
+    title: 'House timeline',
+    load: () => import('../elements/Timeline'),
+    optionsLoader: () => import('../elements/TimelineOptionsEditor'),
+    defaultSize: { w: 8, h: 10 },
+    minSize: { w: 3, h: 3 },
+    tiles: ['m', 'l', 'w', 'xl', 'full'],
+    defaultTile: 'l',
+    freeSize: true,
+    fit: false,
+  },
   popup: {
     type: 'popup',
     title: 'Collection',

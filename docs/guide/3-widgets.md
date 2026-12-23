@@ -20,6 +20,7 @@ settings, from left to right and top to bottom.
 | Cameras | `camera` entities | [Cameras](#cameras) |
 | History graph | A number sensor kept by the Recorder | [History graph](#history-graph) |
 | Thermostats | `climate` entities | [Thermostats](#thermostats) |
+| House timeline | Nothing extra | [House timeline](#house-timeline) |
 | Energy use | Power or energy sensors | [Energy use](#energy-use) |
 | Alert ribbon | Rules you make | [Alert ribbon](#alert-ribbon) |
 | Collection | Cards you put in it | [Collections](2-pages.md#collections) |
@@ -229,6 +230,10 @@ in that room.
 
 Tap a thermostat for its popup: the set point, the mode, the fan, the comfort setting (ecobee), how
 long it heated or cooled in the last 24 hours, and the room sensors. **Resume schedule** ends a hold.
+
+**Run time** in the popup is a bar per hour of today, or per day of the last 7: how long it heated
+(orange) and cooled (blue). Tap a bar for its numbers. Hatched means Home Assistant has no readings for
+that time, for example from before the thermostat was added.
 
 ![The popup of a thermostat](../images/popup-thermostat.png)
 
@@ -541,3 +546,18 @@ The same popup opens from a vacuum's device card. It closes by itself after the 
 weather popup ([header options](4-header-and-alarms.md)).
 
 [← Pages](2-pages.md) · [Guide](README.md) · Next: [Header, pills and alarms →](4-header-and-alarms.md)
+
+## House timeline
+
+What happened at home, newest first, in plain words: "Garage door was open 4 min", "Alex came home,
+away 45 min", "Downstairs heated for 11 min". What is going on right now (a door that is open, a robot
+that is cleaning) stays at the top until it is over. Tap a row for that device.
+
+**Needs:** nothing extra. It reads Home Assistant's own history of door, window and garage sensors,
+locks, people, robot vacuums, thermostats and water leak sensors.
+
+- **What to show:** untick the kinds you don't want.
+- **Look back:** 12 or 24 hours, 2 or 3 days. Home Assistant keeps 10 days unless you changed that.
+- **Leave out:** single devices, such as a door that is used all day.
+- A door that opens a few times in a row is one row: "was open 3 times, 14 s in total". Moments a
+  sensor was offline are skipped.

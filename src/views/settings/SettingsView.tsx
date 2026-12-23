@@ -478,6 +478,27 @@ export default function SettingsView() {
               </div>
             </Row>
             <Row
+              label="Status under page names"
+              hint="A small live line under each page name: lights on for a floor, the temperature for a page with thermostats, what the vacuums do, the weather, or who is home. Pages with nothing to say show only their name. Not shown on phones."
+            >
+              <div class={styles.modeRow}>
+                {(
+                  [
+                    [false, 'Off'],
+                    [true, 'On'],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button
+                    key={label}
+                    class={`${styles.modeBtn}${s.navStatus === v ? ` ${styles.modeActive}` : ''}`}
+                    onClick={() => updateSettings({ navStatus: v })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            <Row
               label="Return to main page"
               note={s.returnHomeMinutes > 0 ? `After ${s.returnHomeMinutes} min` : 'Off'}
               hint={`Minutes without a touch, on any other page or here in Settings, before the screen goes back to ${s.pages[0]?.title ?? 'the first page'}. 0 = stay on whatever page was last opened.`}

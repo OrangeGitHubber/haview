@@ -395,6 +395,12 @@ export function HeaderOptions() {
           info="A curve of the temperature over the next hours. Off: a plain row of hours."
         />
         <TextSizeRow scale={w.fontScale} onChange={(pct) => setWeather({ fontScale: pct })} />
+        <CheckItem
+          checked={h.freeze}
+          onChange={(v) => updateHeader({ freeze: v })}
+          label="Freeze warning"
+          info="“Freeze Thu 30°” under the clock when the forecast drops to freezing today or in the next two days."
+        />
         <Field
           label="Closes by itself"
           info="How long popups stay open without a touch: the weather, thermostats, live cameras and the header's lists."

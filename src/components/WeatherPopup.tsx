@@ -11,6 +11,8 @@ import { fontScaleOf } from '../lib/fontSizePresets';
 import { sceneOf, type FxScene } from '../lib/weatherFx';
 import { runFx } from '../lib/fxEngine';
 import type { ForecastItem } from '../lib/ha/forecast';
+import { freezeText, freezingAt, freezingDays } from '../lib/freeze';
+import { MdiIcon } from './MdiIcon';
 import styles from './pageHeader.module.css';
 import s from './weatherPopup.module.css';
 
@@ -332,7 +334,16 @@ function HourlyRow({ items }: { items: ForecastItem[] }) {
 }
 
 /** each day's low → high as a bar on one scale for the week; a dot marks now */
-function DailyRanges({ days, now }: { days: ForecastItem[]; now: number | undefined }) {
+function DailyRanges({
+  days,
+  now,
+  freezing,
+}: {
+  days: ForecastItem[];
+  now: number | undefined;
+  /** at or below this the day's low is marked as a freeze */
+  freezing: number;
+}) {
   const lows = days.map((d) => num(d.templow) ?? num(d.temperature));
   const highs = days.map((d) => num(d.temperature));
   const all = [...lows, ...highs].filter((v): v is number => v !== undefined);
@@ -354,7 +365,9 @@ function DailyRanges({ days, now }: { days: ForecastItem[]; now: number | undefi
             </span>
             <span class={s.dayIcon}>{conditionIcon(d.condition, 24)}</span>
             <span class={s.rainPct}>{r > 0 ? `💧${Math.round(r)}%` : ''}</span>
-            <span class={s.dayLo}>{fmt(l)}°</span>
+            <span class={s.dayLo} data-freeze={l !== undefined && l <= freezing ? '' : undefined}>
+              {fmt(l)}°
+            </span>
             <div class={s.track}>
               {l !== undefined && h !== undefined && (
                 <i style={{ left: `${pct(l)}%`, right: `${100 - pct(h)}%` }} />
@@ -439,6 +452,7 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
   const unit = typeof a.temperature_unit === 'string' ? a.temperature_unit : '°';
   const feels = num(a.apparent_temperature);
   const today = daily[0];
+  const freeze = freezeText(freezingDays(daily, hourly, unit));
   const rising = dateOf(sun?.attributes.next_rising);
   const setting = dateOf(sun?.attributes.next_setting);
   const uv = num(a.uv_index);
@@ -545,6 +559,13 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
+        {ok && freeze && (
+          <p class={s.freeze}>
+            <MdiIcon names={['mdi:snowflake-alert']} class={s.freezeIcon} />
+            {freeze}
+          </p>
+        )}
+
         {ok && hourly.length > 0 && (
           <section class={s.hourly}>
             <div class={s.hourHead}>
@@ -567,7 +588,11 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
         )}
 
         {ok && daily.length > 0 && (
-          <DailyRanges days={daily.slice(0, Math.max(1, w.forecastDays))} now={temp} />
+          <DailyRanges
+            days={daily.slice(0, Math.max(1, w.forecastDays))}
+            now={temp}
+            freezing={freezingAt(unit)}
+          />
         )}
 
         {secs > 0 && (

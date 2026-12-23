@@ -26,6 +26,7 @@ import { useReplacedQuestions, type ReplacedQuestion } from '../lib/ha/batteryRe
 import { VacuumHelpDialog } from './VacuumHelpDialog';
 import { useFullBins, useStuckVacuums, type StuckVacuum } from '../lib/ha/vacuumHelp';
 import { PackagesDialog } from './PackagesDialog';
+import { FreezeLine } from './FreezeLine';
 import { usePackages, type Packages } from '../lib/ha/packages';
 import styles from './pageHeader.module.css';
 
@@ -498,7 +499,9 @@ export function PageHeader({ title }: { title: string }) {
         <div class={styles.date}>
           <span>{fmtDate(now, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
           <WeatherChip />
+          {h.freeze && h.clockLayout !== 'stacked' && <FreezeLine />}
         </div>
+        {h.freeze && h.clockLayout === 'stacked' && <FreezeLine />}
       </button>
       {bar && <AttentionBar items={[...wetItems, ...alerts]} class={styles.attention} />}
       {list && <HouseListDialog list={list} onClose={() => setList(null)} />}

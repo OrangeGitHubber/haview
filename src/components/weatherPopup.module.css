@@ -384,3 +384,26 @@
     gap: 0.4em;
   }
 }
+
+/* "Freeze Thu 30°, Fri 27°", between the sky and the hours */
+.freeze {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0.7em 1.75em 0;
+  color: var(--tone-cool, #4b9be6);
+  font-weight: 650;
+}
+
+.freezeIcon {
+  flex: 0 0 auto;
+  width: 1.3em;
+  height: 1.3em;
+  fill: currentColor;
+}
+
+.dayLo[data-freeze] {
+  color: var(--tone-cool, #4b9be6);
+  font-weight: 700;
+}

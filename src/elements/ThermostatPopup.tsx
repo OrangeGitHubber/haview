@@ -30,6 +30,7 @@ import {
 } from './thermostatModel';
 import { justHeld, withPicked } from './setPoints';
 import { useActionHistory } from './useActionHistory';
+import { RunTime } from './RunTime';
 import el from './elements.module.css';
 import styles from './thermostat.module.css';
 
@@ -291,6 +292,7 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
             />
           )}
           {entity && <ActivityBlock entity={entity} />}
+          {entity && <RunTime entity={entity} />}
           {parts.spots.length > 0 && (
             <div>
               <div class={el.popStripHead}>
