@@ -202,6 +202,8 @@ export interface HeaderOptions {
   /** a robot vacuum's bin is full; goes away once it was emptied, clearing
       hides it on that screen until then */
   vacuumBin: boolean;
+  /** packages on the way (HA sensor.packages_on_the_way, from shipping emails) */
+  packages: boolean;
   /** bell pill while a System alert (Slack, Discord, webhook) is unread on
       this profile; tap to read and mark read */
   systemAlerts: boolean;
@@ -249,6 +251,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   batteryNew: true,
   vacuums: true,
   vacuumBin: true,
+  packages: true,
   systemAlerts: true,
   lightCount: {},
   lightLabel: 'lights',
@@ -297,6 +300,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     batteryNew: r.batteryNew !== false,
     vacuums: r.vacuums !== false,
     vacuumBin: r.vacuumBin !== false,
+    packages: r.packages !== false,
     systemAlerts: r.systemAlerts !== false,
     lightCount: Object.fromEntries(
       Object.entries(

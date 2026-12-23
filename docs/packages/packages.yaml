@@ -1,0 +1,163 @@
+# Packages on the way, for haview's header pill (docs/packages.md).
+#
+# A Google Apps Script in each person's Gmail (docs/packages/Code.gs) posts
+# that mailbox's packages to its own webhook, every 10 minutes, always the
+# whole list. The two feed sensors keep the last list; sensor.packages_on_the_way
+# decides what is shown: both lists together, without doubles, without what
+# was hidden in haview and without old ones that never got a "delivered" email.
+#
+# The webhooks must be reachable from the internet (local_only: false), so the
+# id is the password: long, random, in secrets.yaml. What comes in is rebuilt
+# field by field, cut to length, and only https links are kept.
+#
+# A person whose script is not set up yet simply has an empty feed.
+
+template:
+  - triggers:
+      - trigger: webhook
+        webhook_id: !secret packages_webhook_alex
+        allowed_methods: [POST]
+        local_only: false
+    conditions: &valid
+      - >-
+        {{ trigger.json is defined and trigger.json is mapping
+           and trigger.json.v | default(0) == 1
+           and trigger.json['items'] is defined
+           and trigger.json['items'] is list
+           and trigger.json['items'] | count <= 60 }}
+    sensor:
+      - name: Packages feed Alex
+        unique_id: packages_feed_alex
+        icon: mdi:email-sync-outline
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+        attributes:
+          person: Alex
+          packages: &clean >-
+            {%- set ns = namespace(out=[]) -%}
+            {%- for p in trigger.json['items'] if p is mapping and p.key | default('') -%}
+              {%- set url = p.url | default('') | string -%}
+              {%- set ns.out = ns.out + [{
+                'key': (p.key | string)[:40],
+                'shop': (p.shop | default('Package') | string)[:60],
+                'what': (p.what | default('') | string)[:100],
+                'to': (p.to | default('') | string)[:40],
+                'status': p.status if p.status | default('') in ['shipped', 'out', 'delivered'] else 'shipped',
+                'eta': p.eta if p.eta | default('') | string is match('\d{4}-\d\d-\d\d$') else '',
+                'window': (p.window | default('') | string)[:30],
+                'carrier': (p.carrier | default('') | string)[:20],
+                'track': (p.track | default('') | string)[:40],
+                'url': url[:250] if url is match('https://[a-z0-9.-]+/') else '',
+                'last': (p['last'] | default('') | string)[:40],
+                'done': (p.done | default('') | string)[:40],
+              }] -%}
+            {%- endfor -%}
+            {{ ns.out }}
+
+  - triggers:
+      - trigger: webhook
+        webhook_id: !secret packages_webhook_sam
+        allowed_methods: [POST]
+        local_only: false
+    conditions: *valid
+    sensor:
+      - name: Packages feed Sam
+        unique_id: packages_feed_sam
+        icon: mdi:email-sync-outline
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+        attributes:
+          person: Sam
+          packages: *clean
+
+  - triggers:
+      - trigger: state
+        entity_id: [sensor.packages_feed_alex, sensor.packages_feed_sam]
+      # late, "today" and out-of-date change with the clock alone
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+      - trigger: event
+        event_type: haview_package_hidden
+        id: hide
+    actions:
+      - variables:
+          feeds: [sensor.packages_feed_alex, sensor.packages_feed_sam]
+          # keys hidden in haview, kept only while a feed still has them
+          hidden: >-
+            {%- set all = namespace(k=[]) -%}
+            {%- for f in feeds -%}
+              {%- set all.k = all.k + (state_attr(f, 'packages') or []) | map(attribute='key') | list -%}
+            {%- endfor -%}
+            {%- set old = state_attr('sensor.packages_on_the_way', 'hidden') or [] -%}
+            {%- set new = [trigger.event.data.key | default('') | string] if trigger.id == 'hide' else [] -%}
+            {{ (old + new) | unique | select('in', all.k) | list }}
+          packages: >-
+            {%- set today = now().date().isoformat() -%}
+            {%- set ns = namespace(out=[], seen=[]) -%}
+            {%- for f in feeds -%}
+              {%- for p in state_attr(f, 'packages') or [] if p.key not in hidden -%}
+                {%- set last = as_datetime(p['last'], none) -%}
+                {%- set done = as_datetime(p.done, none) if p.done else none -%}
+                {%- set quiet = (now() - last).total_seconds() / 86400 if last else 99 -%}
+                {%- set late = (as_datetime(today) - as_datetime(p.eta)).days if p.eta else 0 -%}
+                {%- if p.status == 'delivered' -%}
+                  {%- set group = 'delivered' if done and as_local(done).date().isoformat() == today else '' -%}
+                {%- elif p.eta -%}
+                  {#- a promised day that passed: "late" for 5 days, then dropped -#}
+                  {%- set group = '' if late > 5 else 'late' if late > 0
+                      else 'today' if late == 0 else 'coming' -%}
+                {%- else -%}
+                  {%- set group = 'coming' if quiet <= 10 else '' -%}
+                {%- endif -%}
+                {%- if group and (not p.track or p.track not in ns.seen) -%}
+                  {%- set ns.seen = ns.seen + ([p.track] if p.track else []) -%}
+                  {%- set ns.out = ns.out + [dict(p, group=group, person=state_attr(f, 'person'))] -%}
+                {%- endif -%}
+              {%- endfor -%}
+            {%- endfor -%}
+            {{ ns.out | sort(attribute='shop') }}
+          # mailboxes that were set up but went quiet (script stopped, permission withdrawn)
+          quiet_feeds: >-
+            {%- set ns = namespace(out=[]) -%}
+            {%- for f in feeds if has_value(f) -%}
+              {%- if (now() - as_datetime(states(f))).total_seconds() > 3 * 3600 -%}
+                {%- set ns.out = ns.out + [{'person': state_attr(f, 'person'), 'since': states(f)}] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{ ns.out }}
+    sensor:
+      - name: Packages on the way
+        unique_id: packages_on_the_way
+        icon: mdi:package-variant
+        state: "{{ packages | rejectattr('group', 'eq', 'delivered') | list | count }}"
+        attributes:
+          today: "{{ packages | selectattr('group', 'eq', 'today') | list | count }}"
+          late: "{{ packages | selectattr('group', 'eq', 'late') | list | count }}"
+          delivered: "{{ packages | selectattr('group', 'eq', 'delivered') | list | count }}"
+          packages: "{{ packages }}"
+          hidden: "{{ hidden }}"
+          quiet_feeds: "{{ quiet_feeds }}"
+
+script:
+  package_hide:
+    alias: Package - hide from the list
+    description: >-
+      Hides one package from sensor.packages_on_the_way (haview's "Hide" button),
+      for a package that never got a "delivered" email. The email is not touched.
+    icon: mdi:package-variant-remove
+    mode: queued
+    fields:
+      key:
+        name: Key
+        description: The package's key, from the sensor's packages attribute.
+        required: true
+        selector:
+          text:
+    sequence:
+      - event: haview_package_hidden
+        event_data:
+          key: "{{ key }}"

@@ -271,7 +271,7 @@ export function HeaderOptions() {
   };
 
   const pill = (
-    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'vacuums' | 'vacuumBin' | 'systemAlerts',
+    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'vacuums' | 'vacuumBin' | 'packages' | 'systemAlerts',
     label: string,
     info: string,
   ) => (
@@ -450,6 +450,11 @@ export function HeaderOptions() {
           'vacuumBin',
           'Robot vacuum bin full',
           'A yellow pill while a robot vacuum says its bin is full. It goes away by itself once the bin was taken out, emptied and put back; “Clear” hides it on that screen until then. From the vacuum’s own sensor in Home Assistant (binary_sensor.…_bin_full), which knows full or not full, not how full. A vacuum without that sensor, such as a Shark, never shows here.',
+        )}
+        {pill(
+          'packages',
+          'Packages on the way',
+          'Packages from the shipping emails in your Gmail: how many are late, due today and on the way. Tap it for the list, to track one with its carrier or to hide one on every screen (for a package that never got a “delivered” email). Home Assistant keeps the list, with its packages package (sensor.packages_on_the_way) and a small script in each Gmail account; haview never sees the emails. No pill while there is nothing on the way.',
         )}
         {pill(
           'systemAlerts',

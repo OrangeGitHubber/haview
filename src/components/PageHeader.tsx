@@ -25,6 +25,8 @@ import { BatteryReplacedDialog } from './BatteryReplacedDialog';
 import { useReplacedQuestions, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
 import { VacuumHelpDialog } from './VacuumHelpDialog';
 import { useFullBins, useStuckVacuums, type StuckVacuum } from '../lib/ha/vacuumHelp';
+import { PackagesDialog } from './PackagesDialog';
+import { usePackages, type Packages } from '../lib/ha/packages';
 import styles from './pageHeader.module.css';
 
 /** re-render on each minute boundary (the shared minuteTick drifts up to 59 s) */
@@ -62,7 +64,7 @@ interface Chip {
   key: string;
   text: string;
   icon: string;
-  tone?: 'warm' | 'warn' | 'ok' | 'media' | 'battery' | 'batteryNew';
+  tone?: 'warm' | 'warn' | 'ok' | 'media' | 'battery' | 'batteryNew' | 'packages';
   /** tooltip */
   hint?: string;
   /** tapping lists these (house pills) or opens this entity (alert pills) */
@@ -80,6 +82,8 @@ interface Chip {
   vacuums?: boolean;
   /** the full-bin pill: tapping opens the vacuums to empty */
   vacuumBin?: boolean;
+  /** the packages pill: tapping lists them */
+  packages?: boolean;
 }
 
 const OPEN_CLASSES = new Set(['door', 'garage_door', 'opening', 'window']);
@@ -326,6 +330,31 @@ function binChip(full: StuckVacuum[]): Chip | null {
   };
 }
 
+/** "1 today · 4 on the way"; late ones first, delivered ones only when nothing else is left */
+function packagesChip({ items }: Packages): Chip | null {
+  const n = (g: string) => items.filter((p) => p.group === g).length;
+  const [late, today, coming, done] = [n('late'), n('today'), n('coming'), n('delivered')];
+  const parts = [
+    late && `${late} late`,
+    today && `${today} today`,
+    coming && `${coming} on the way`,
+  ].filter(Boolean);
+  if (!parts.length && !done) return null;
+  const some = (k: number) => (k === 1 ? '1 package' : `${k} packages`);
+  return {
+    key: 'packages',
+    text: !parts.length
+      ? `${some(done)} delivered`
+      : parts.length === 1
+        ? (parts[0] as string).replace(/^\d+/, some(late || today || coming))
+        : parts.join(' · '),
+    hint: items.map((p) => [p.shop, p.what].filter(Boolean).join(': ')).join('\n'),
+    icon: today ? 'mdi:truck-delivery-outline' : 'mdi:package-variant-closed',
+    tone: late ? 'battery' : parts.length ? 'packages' : 'ok',
+    packages: true,
+  };
+}
+
 function WeatherChip() {
   const all = useEntitiesByDomain('weather').value;
   const id = settings.value.weather.entityId ?? all[0]?.entity_id ?? '__none__';
@@ -359,6 +388,8 @@ export function PageHeader({ title }: { title: string }) {
   const vacChip = h.vacuums ? vacuumChip(stuck) : null;
   const bins = useFullBins();
   const fullChip = h.vacuumBin ? binChip(bins) : null;
+  const packs = usePackages();
+  const packChip = h.packages ? packagesChip(packs) : null;
   const chips = [
     ...(vacChip ? [vacChip] : []),
     ...useHouseChips(h),
@@ -366,6 +397,7 @@ export function PageHeader({ title }: { title: string }) {
     ...(batChip ? [batChip] : []),
     ...(newChip ? [newChip] : []),
     ...(netChip ? [netChip] : []),
+    ...(packChip ? [packChip] : []),
   ];
   // titles of the blue Plex pills: a TV's own pill showing the same stream hides
   const plexTitles = chips.filter((c) => c.plex).map((c) => c.plex!.title);
@@ -389,6 +421,7 @@ export function PageHeader({ title }: { title: string }) {
   const [newOpen, setNewOpen] = useState(false);
   const [vacOpen, setVacOpen] = useState(false);
   const [binOpen, setBinOpen] = useState(false);
+  const [packOpen, setPackOpen] = useState(false);
   const time = fmtTime(now, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
   const ampm = fmtTime(now, { hour: 'numeric' }).match(/[AP]M$/i)?.[0];
   return (
@@ -422,6 +455,8 @@ export function PageHeader({ title }: { title: string }) {
               ? () => setVacOpen(true)
               : c.vacuumBin
               ? () => setBinOpen(true)
+              : c.packages
+              ? () => setPackOpen(true)
               : c.list
               ? () => setList(c.list ?? null)
               : c.plex && c.entityId
@@ -478,6 +513,7 @@ export function PageHeader({ title }: { title: string }) {
       )}
       {vacOpen && <VacuumHelpDialog stuck={stuck} onClose={() => setVacOpen(false)} />}
       {binOpen && <VacuumHelpDialog stuck={bins} bin onClose={() => setBinOpen(false)} />}
+      {packOpen && <PackagesDialog packages={packs} onClose={() => setPackOpen(false)} />}
       {plex && (
         <PlexPopup
           user={plex.user}

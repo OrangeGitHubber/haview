@@ -11,7 +11,8 @@ wrong.
 - [Turn the header on](#turn-the-header-on)
 - Pills: [house pills](#house-pills) · [Plex](#plex) · [TV now playing](#tv-now-playing) ·
   [low batteries](#low-batteries) · [new batteries](#new-batteries) ·
-  [stuck vacuum](#stuck-vacuum) · [Usenet quota](#usenet-quota) · [alert pills](#alert-pills)
+  [stuck vacuum](#stuck-vacuum) · [packages](#packages-on-the-way) ·
+  [Usenet quota](#usenet-quota) · [alert pills](#alert-pills)
 - Alarms: [water leak](#water-leak-alarm) · [package at the door](#package-alarm) ·
   [camera pop-ups](#camera-pop-ups)
 
@@ -127,6 +128,19 @@ are in [battery questions](../battery-replaced.md). After installing it: Develop
 reload *Template entities* and *Scripts*.
 
 Turn it on or off under **House pills → New batteries?**.
+
+## Packages on the way
+
+*1 late · 1 today · 3 on the way*: packages from the shipping emails in your Gmail. Tap the pill for
+the list. **Track** opens the carrier's page; **Hide** takes a package off the list on every screen,
+for one that never got a "delivered" email. No pill while nothing is on the way.
+
+![Packages](../images/popup-packages.png)
+
+**Needs:** a small script in each Gmail account and a Home Assistant package, both in
+[packages on the way](../packages.md). Home Assistant must be reachable from the internet.
+
+Turn it on or off under **House pills → Packages on the way**.
 
 ## Stuck vacuum
 

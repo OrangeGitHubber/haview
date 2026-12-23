@@ -95,6 +95,7 @@ const LABEL = {
   garage: 'garage pill',
   vacuums: 'vacuums pill',
   vacuumBin: 'vacuum bin pill',
+  packages: 'packages pill',
   locks: 'locks pill',
   lights: 'lights pill',
   open: 'doors pill',

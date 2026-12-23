@@ -748,3 +748,84 @@
   gap: 8px;
   flex-shrink: 0;
 }
+
+/* ---------- packages on the way (pill + PackagesDialog) ---------- */
+
+.packages {
+  --chip-tone: var(--accent);
+}
+
+.pkGroup {
+  --pk-tone: var(--accent);
+  display: grid;
+  gap: 6px;
+}
+
+.pkGroup h3 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.pk_late {
+  --pk-tone: var(--yellow);
+}
+
+.pk_delivered {
+  --pk-tone: var(--green);
+}
+
+.pkRow {
+  grid-template-areas: 'icon name level' 'icon answer answer';
+  cursor: default;
+}
+
+.pkRow:hover {
+  filter: none;
+}
+
+.pkRow .batIcon {
+  align-self: start;
+  color: var(--pk-tone);
+}
+
+.pkRow .batName,
+.pkRow .batName small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pkRow .batLevel {
+  align-self: start;
+  text-align: right;
+}
+
+.pkRow .batLevel b {
+  font-size: var(--fs-sm);
+  color: var(--pk-tone);
+}
+
+.pkRow .newAnswer {
+  padding-top: 2px;
+}
+
+.pkRow .allOff {
+  padding: 5px 12px;
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.pkQuiet {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--yellow);
+  font-size: var(--fs-sm);
+}
+
+.pkQuiet svg {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+}

@@ -48,6 +48,7 @@ set up says so on the tile and leaves the rest of the dashboard alone.
 | Plex pill (who is watching) | The Plex integration | Plex connection for the big popup | [Plex pill](4-header-and-alarms.md#plex) |
 | Low battery pill | [Battery Notes](https://github.com/andrew-codechimp/HA-Battery-Notes) (HACS) | – | [Batteries](4-header-and-alarms.md#low-batteries) |
 | "New batteries?" pill | Battery Notes plus a small package | – | [New batteries](4-header-and-alarms.md#new-batteries) |
+| "Packages on the way" pill | A small package, a script in Gmail, and https access from the internet | – | [Packages](4-header-and-alarms.md#packages-on-the-way) |
 | Usenet pill | A small package that reads SABnzbd | SABnzbd | [Usenet](4-header-and-alarms.md#usenet-quota) |
 | TV "now playing" pill with remote | Android TV / Fire TV (ADB) or Android TV Remote, or a "now playing" sensor | – | [TV](4-header-and-alarms.md#tv-now-playing) |
 | Water leak alarm | `binary_sensor` with device class *moisture*; an `input_boolean` for the alert that stays | – | [Water](4-header-and-alarms.md#water-leak-alarm) |
