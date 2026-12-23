@@ -161,7 +161,19 @@ function offlineOf(p: Ent, t: Ent): boolean {
   return s === undefined || s === 'unavailable';
 }
 
-/** reads one meter's number; subscribes the tile to that sensor */
+/** more than this below zero is no noise: the clamp faces the wrong way */
+const BACKWARDS = -50;
+
+/** the watts of a sensor that reads clearly below zero, else null */
+function backwards(p: Ent): number | null {
+  const v = num(p?.state);
+  if (v === null) return null;
+  const w = p?.attributes.unit_of_measurement === 'kW' ? v * 1000 : v;
+  return w < BACKWARDS ? w : null;
+}
+
+/** reads one meter's number; never below zero (a meter with nothing on it can
+ *  read a few watts under); subscribes the tile to that sensor */
 function useValue(m: Meter, view: View, day: Map<string, number>): number | null {
   const p = useEntity(m.power ?? '').value;
   const t = useEntity(m.today ?? '').value;
@@ -170,7 +182,7 @@ function useValue(m: Meter, view: View, day: Map<string, number>): number | null
     if (!m.power || !p) return null;
     const v = num(p.state);
     if (v === null) return null;
-    return p.attributes.unit_of_measurement === 'kW' ? v * 1000 : v;
+    return Math.max(p.attributes.unit_of_measurement === 'kW' ? v * 1000 : v, 0);
   }
   // last 24 hours: the energy counter's rise when there is one, else the
   // power sensor's history added up. A device that is offline now still used
@@ -183,7 +195,7 @@ function useValue(m: Meter, view: View, day: Map<string, number>): number | null
   if (!m.power || !p) return null;
   const v = day.get(m.power);
   if (v === undefined || (!v && offlineOf(p, t))) return null;
-  return p.attributes.unit_of_measurement === 'kW' ? v * 1000 : v;
+  return Math.max(p.attributes.unit_of_measurement === 'kW' ? v * 1000 : v, 0);
 }
 
 export default function EnergyUse({ element, editing }: ElementProps) {
@@ -216,10 +228,13 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   // one value per meter, in a stable hook order (meters only change on a re-read)
   const values = new Map<string, number | null>();
   const offline = new Set<string>();
+  const negative: string[] = [];
   for (const m of shown) {
     values.set(m.key, useValue(m, view, day));
     if (offlineOf(useEntity(m.power ?? '').value, useEntity(m.today ?? '').value))
       offline.add(m.key);
+    const w = backwards(useEntity(m.power ?? '').value);
+    if (w !== null) negative.push(`${m.name} (${Math.round(w)} W)`);
   }
 
   const title = o.title?.trim() || 'Energy use';
@@ -431,6 +446,12 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     levels: flow.levels,
   };
 
+  const negativeNote = negative.length > 0 && (
+    <p class={styles.warn} style={{ '--depth': '0' } as Record<string, string>}>
+      Reads below zero, so it counts as nothing here: {negative.join(', ')}. A clamp that faces the
+      wrong way does that.
+    </p>
+  );
   const partlyNote = partly.length > 0 && (
     <p class={styles.partly}>
       Measured for only part of the last 24 hours, so shown as what the devices under it used:{' '}
@@ -444,6 +465,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
         shows === 'graph' ? (
           <div class={styles.flowBody} style={editing ? { pointerEvents: 'none' } : undefined}>
             <EnergyGraph tree={roots} hours={hours} />
+            {negativeNote}
           </div>
         ) : shows === 'flow' ? (
           <div class={styles.flowBody} style={editing ? { pointerEvents: 'none' } : undefined}>
@@ -455,11 +477,13 @@ export default function EnergyUse({ element, editing }: ElementProps) {
               </p>
             )}
             {partlyNote}
+            {negativeNote}
           </div>
         ) : (
           <div class={styles.list}>
             {rows}
             {partlyNote}
+            {negativeNote}
           </div>
         ),
         total,

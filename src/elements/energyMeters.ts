@@ -185,7 +185,8 @@ export function integrateKwh(
 /**
  * What an energy counter (a daily "today" sensor, or a lifetime total) went up
  * by over its history: a drop to a lower number is its reset (at midnight) and
- * counts from zero; a small dip is a glitch and is skipped.
+ * counts from zero; a small dip is a glitch and is skipped. Below zero (a
+ * clamp facing the wrong way counts down) nothing is used up.
  */
 export function counterRise(items: { state: string }[]): number {
   let sum = 0;
@@ -194,8 +195,9 @@ export function counterRise(items: { state: string }[]): number {
     const v = reading(it.state);
     if (v === null) continue;
     if (prev !== null) {
-      if (v >= prev) sum += v - prev;
-      else if (v < prev * 0.5) sum += v;
+      // up from below zero to above: count from zero, it may be the reset
+      if (v >= prev) sum += v - (prev < 0 && v >= 0 ? 0 : prev);
+      else if (v >= 0 && v < prev * 0.5) sum += v;
     }
     prev = v;
   }
