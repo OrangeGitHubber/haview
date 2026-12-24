@@ -1,0 +1,188 @@
+/* ---------- vacations in the thermostat popup (VacationParts) ---------- */
+
+.list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.empty {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 52px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover,
+.add:hover {
+  border-color: var(--accent);
+}
+
+.row[data-running] {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.icon {
+  flex: 0 0 auto;
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: var(--text-dim);
+}
+
+.row[data-running] .icon {
+  fill: var(--accent);
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.what span {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.temps {
+  flex: 0 0 auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  flex: 0 0 auto;
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: var(--text-3);
+}
+
+.add {
+  min-height: 44px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- the form ---------- */
+
+.back {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.back svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: var(--text);
+}
+
+.form {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+
+.form:disabled {
+  opacity: 0.6;
+}
+
+.text,
+.when input,
+.when select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.when input {
+  flex: 1 1 9.5rem;
+}
+
+.when select {
+  flex: 1 1 6.5rem;
+}
+
+/* keeps its line when empty, so the buttons don't move */
+.note {
+  min-height: 1.3em;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.note[data-bad] {
+  color: var(--red);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.delete,
+.save {
+  min-height: 48px;
+  padding: 0 1.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.delete {
+  margin-right: auto;
+  border-color: var(--red);
+  background: none;
+  color: var(--red);
+}
+
+.delete[data-sure] {
+  background: color-mix(in srgb, var(--red) 20%, transparent);
+}
+
+.actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

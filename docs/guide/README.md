@@ -81,6 +81,6 @@ The pages in `docs/` describe single parts in more depth, often with the code be
 [system alerts](../system-alerts.md), [news ticker](../news-ticker.md),
 [weather looks](../weather-looks.md), [EnvView style](../envview-style.md),
 [plugins](../plugins.md), [water alarm](../water-alarm.md),
-[battery questions](../battery-replaced.md), [Usenet quota](../usenet-block.md),
+[battery questions](../battery-replaced.md), [Usenet quota](../usenet-block.md), [ecobee vacations](../ecobee-vacations.md),
 [recently added](../recently-added.md), [assignments](../assignments.md),
 [change history](../change-history.md).

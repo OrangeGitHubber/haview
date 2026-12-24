@@ -333,18 +333,87 @@
 
 /* ---------- popup (ThermostatPopup: the device popup's frame) ---------- */
 
-/* the hero box is not a button here: the controls sit under it */
-.hero {
-  cursor: default;
+.face {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
-.hero .chip {
-  align-self: center;
+.face > strong {
+  font-family: var(--font-display);
+  font-size: 3.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.faceText {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  color: var(--text-dim);
   font-size: var(--fs-sm);
-  padding: 4px 12px 4px 9px;
+}
+
+.faceText .chip {
+  margin-left: 0;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 0.4rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+/* about as tall as the controls, so the popup keeps its size between tabs */
+.tabBody {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+  min-height: 21rem;
+}
+
+.tabBody .sensors {
+  gap: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tabBody .spot {
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-base);
 }
 
 /* the popup's 24 h key: one square per action, in its colour */
 .keyDot[data-action] {
   background: var(--act);
+}
+
+/* "Vacation until Jan 2" */
+.vacFact {
+  white-space: normal;
+  color: var(--accent);
+  font-weight: 650;
 }
