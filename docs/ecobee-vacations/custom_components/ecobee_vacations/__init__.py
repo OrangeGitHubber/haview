@@ -248,7 +248,7 @@ def _plain(value: datetime) -> datetime:
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up from `ecobee_vacations:` in the YAML configuration."""
     coordinator = VacationCoordinator(hass)
-    coordinator.async_register_shutdown()
+    await coordinator.async_register_shutdown()
     hass.data[DOMAIN] = coordinator
     hass.services.async_register(DOMAIN, "save", coordinator.save, SAVE_SCHEMA)
     hass.services.async_register(DOMAIN, "delete", coordinator.delete, DELETE_SCHEMA)
