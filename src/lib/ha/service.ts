@@ -19,3 +19,21 @@ export async function callSvc(
     /* not connected / rejected — visible via StatusBanner + unchanged state */
   }
 }
+
+/**
+ * The same call for a form with a Save button: a refusal (or no connection)
+ * is thrown, with Home Assistant's own words in the message.
+ */
+export async function callSvcChecked(
+  domain: string,
+  service: string,
+  data?: Record<string, unknown>,
+): Promise<void> {
+  const conn = await getConnection();
+  try {
+    await callService(conn, domain, service, data);
+  } catch (e) {
+    const said = (e as { message?: string } | null)?.message;
+    throw new Error(said || 'No answer from Home Assistant');
+  }
+}

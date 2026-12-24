@@ -232,6 +232,9 @@ long it heated or cooled in the last 24 hours, and the room sensors. **Resume sc
 
 ![The popup of a thermostat](../images/popup-thermostat.png)
 
+**ecobee vacations**: see, add, change and end them in the same popup. That needs a small add-on in
+Home Assistant: [ecobee vacations](../ecobee-vacations.md).
+
 ## Energy use
 
 **Needs:** sensors with device class **power** (W) and/or **energy** (kWh), best attached to a

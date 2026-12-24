@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { useEntity } from '../lib/ha/entities';
 import { devices, entityEntries, ensureRegistries } from '../lib/ha/registries';
@@ -10,6 +10,8 @@ import { settings } from '../lib/settings';
 import { useAutoClose } from '../lib/useAutoClose';
 import hs from '../components/pageHeader.module.css';
 import { ClimateControls } from './DeviceControls';
+import { VacationForm, VacationList } from './VacationParts';
+import { useVacations, vacationFact, type Vacation } from './vacationModel';
 import {
   ACTION_ICON,
   ACTION_LABEL,
@@ -247,20 +249,40 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
   const target = entity ? targetText(withPicked(entity)) : null;
   const hum = entity ? humidityOf(entity) : null;
   const preset = entity ? comfortText(entity, comfort) : null;
+  const planned = useVacations(entityId);
+  // the vacation being added ('new') or changed: its form takes the popup over
+  const [form, setForm] = useState<Vacation | 'new' | null>(null);
+  const running = planned?.vacations.some((v) => v.running);
   const line = entity
     ? [
         `${modeLabel(entity.state)}${target ? ` ${target}` : ''}`,
         preset,
+        running ? vacationFact(planned?.vacations) : '',
         hum !== null ? `${Math.round(hum)}% humidity` : '',
       ]
         .filter(Boolean)
         .join(' · ')
     : 'Not found in Home Assistant';
-  const secs = settings.value.header.weatherClose;
+  // never closes by itself on a half-filled form
+  const secs = form ? 0 : settings.value.header.weatherClose;
   const round = useAutoClose(secs, onClose);
 
+  if (form && planned && entity) {
+    return (
+      <Modal key="vacation" onClose={onClose} maxWidth={480} label={`${name}: vacation`}>
+        <VacationForm
+          entity={entity}
+          planned={planned}
+          vacation={form === 'new' ? null : form}
+          onDone={() => setForm(null)}
+          onClose={onClose}
+        />
+      </Modal>
+    );
+  }
+
   return (
-    <Modal onClose={onClose} maxWidth={480} label={name}>
+    <Modal key="main" onClose={onClose} maxWidth={480} label={name}>
       <div class={el.pop} style={tone ? { '--tone': tone } : undefined}>
         <header class={el.popHead}>
           <div class={el.popTitle}>
@@ -290,6 +312,7 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
               hideCurrent
             />
           )}
+          {planned && <VacationList planned={planned} onOpen={setForm} />}
           {entity && <ActivityBlock entity={entity} />}
           {parts.spots.length > 0 && (
             <div>

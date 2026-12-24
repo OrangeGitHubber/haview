@@ -1,0 +1,73 @@
+save:
+  name: Save a vacation
+  description: Add a vacation to one or more ecobee thermostats, or change an existing one.
+  fields:
+    entity_id:
+      name: Thermostats
+      description: The vacations sensor of each thermostat.
+      required: true
+      selector:
+        entity:
+          integration: ecobee_vacations
+          multiple: true
+    name:
+      name: Name
+      required: true
+      example: Ski trip
+      selector:
+        text:
+    start:
+      name: From
+      required: true
+      selector:
+        datetime:
+    end:
+      name: Until
+      required: true
+      selector:
+        datetime:
+    heat_temp:
+      name: Heat to
+      required: true
+      selector:
+        number:
+          min: 7
+          max: 95
+          step: 0.5
+    cool_temp:
+      name: Cool to
+      required: true
+      selector:
+        number:
+          min: 7
+          max: 95
+          step: 0.5
+    fan:
+      name: Fan
+      default: auto
+      selector:
+        select:
+          options:
+            - auto
+            - "on"
+    replace:
+      name: Replaces
+      description: The name of the vacation to change. Leave empty to add a new one.
+      selector:
+        text:
+delete:
+  name: Delete a vacation
+  description: Delete a vacation. One that is running ends at once.
+  fields:
+    entity_id:
+      name: Thermostats
+      required: true
+      selector:
+        entity:
+          integration: ecobee_vacations
+          multiple: true
+    name:
+      name: Name
+      required: true
+      selector:
+        text:
