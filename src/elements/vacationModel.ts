@@ -112,6 +112,10 @@ export function useVacations(climateId: string): Planned | null {
 export const sameName = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** the ecobee app doesn't ask for a name and fills in a code ("AAA71636309D"): "Vacation" */
+export const shownName = (name: string) =>
+  /^(?=.*\d)[0-9A-Z]{10,}$/.test(name) ? 'Vacation' : name;
+
 /* ---------- wall-clock times ---------- */
 
 /** now, in the house's time, as "2026-12-26T15:00:00" */

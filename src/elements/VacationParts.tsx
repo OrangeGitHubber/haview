@@ -10,6 +10,7 @@ import {
   houseNow,
   sameName,
   saveVacation,
+  shownName,
   type Planned,
   type Vacation,
 } from './vacationModel';
@@ -41,11 +42,11 @@ export function VacationList({
               class={styles.row}
               data-running={v.running ? '' : undefined}
               onClick={() => onOpen(v)}
-              aria-label={`Change vacation ${v.name}`}
+              aria-label={`Change vacation ${shownName(v.name)}`}
             >
               <MdiIcon names={['mdi:palm-tree', 'mdi:beach']} class={styles.icon} />
               <span class={styles.what}>
-                <strong>{v.name}</strong>
+                <strong>{shownName(v.name)}</strong>
                 <span>
                   {v.running ? 'Now' : `${dayText(v.start)}, ${clockText(v.start)}`} –{' '}
                   {dayText(v.end)}, {clockText(v.end)}
@@ -68,7 +69,7 @@ export function VacationList({
 
 /** a name ecobee doesn't have yet on any thermostat: "Vacation", "Vacation 2", … */
 function freeName(planned: Planned): string {
-  const taken = planned.all.flatMap((t) => t.vacations.map((v) => v.name));
+  const taken = planned.all.flatMap((t) => t.vacations.map((v) => shownName(v.name)));
   for (let i = 1; ; i++) {
     const name = i === 1 ? 'Vacation' : `Vacation ${i}`;
     if (!taken.some((x) => sameName(x, name))) return name;
@@ -103,7 +104,7 @@ export function VacationForm({
 
   const [v, setV] = useState<Vacation>(
     () =>
-      vacation ?? {
+      (vacation && { ...vacation, name: shownName(vacation.name) }) ?? {
         name: freeName(planned),
         start: `${houseNow(1).slice(0, 10)}T09:00:00`,
         end: `${houseNow(8).slice(0, 10)}T17:00:00`,
@@ -344,7 +345,8 @@ export function VacationForm({
               run('Saving it on ecobee…', () =>
                 saveVacation(
                   picked.map((t) => t.sensor),
-                  v,
+                  // the app's code stays its name in ecobee unless a real name was typed
+                  vacation && v.name === shownName(vacation.name) ? { ...v, name: vacation.name } : v,
                   vacation?.name,
                 ),
               )
