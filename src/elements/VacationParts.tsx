@@ -28,9 +28,6 @@ export function VacationList({
 }) {
   return (
     <div>
-      <div class={el.popStripHead}>
-        <span>Vacation</span>
-      </div>
       {!planned.reachable ? (
         <p class={styles.empty}>ecobee is not answering, so vacations can’t be shown or changed now.</p>
       ) : (
