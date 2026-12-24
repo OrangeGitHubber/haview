@@ -348,3 +348,10 @@
 .keyDot[data-action] {
   background: var(--act);
 }
+
+/* "Vacation until Jan 2" */
+.vacFact {
+  white-space: normal;
+  color: var(--accent);
+  font-weight: 650;
+}

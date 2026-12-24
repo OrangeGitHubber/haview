@@ -16,6 +16,7 @@ import {
   useThermostatParts,
 } from './ThermostatPopup';
 import { withPicked } from './setPoints';
+import { useVacations, vacationFact } from './vacationModel';
 import el from './elements.module.css';
 import styles from './thermostat.module.css';
 
@@ -109,6 +110,7 @@ function Panel({
   const parts = useThermostatParts(id);
   const comfort = parts.comfortSelect ? useEntity(parts.comfortSelect).value : undefined;
   const outdoor = parts.outdoorTemp ? useEntity(parts.outdoorTemp).value : undefined;
+  const vacation = vacationFact(useVacations(id)?.vacations);
 
   if (!entity) {
     return (
@@ -158,6 +160,7 @@ function Panel({
                 </span>
               )}
               {preset && <span class={styles.fact}>{preset}</span>}
+              {vacation && <span class={`${styles.fact} ${styles.vacFact}`}>{vacation}</span>}
               {outside !== null && <span class={styles.fact}>Outside {deg(outside)}</span>}
             </span>
           </span>

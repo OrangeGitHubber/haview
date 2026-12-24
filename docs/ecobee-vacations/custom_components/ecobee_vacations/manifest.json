@@ -1,0 +1,10 @@
+{
+  "domain": "ecobee_vacations",
+  "name": "ecobee vacations",
+  "after_dependencies": ["ecobee"],
+  "codeowners": [],
+  "documentation": "https://github.com/OrangeGitHubber/haview/blob/main/docs/ecobee-vacations.md",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "1.0.0"
+}
