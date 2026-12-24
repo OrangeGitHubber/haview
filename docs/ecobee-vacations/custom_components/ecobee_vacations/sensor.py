@@ -85,7 +85,7 @@ class VacationSensor(CoordinatorEntity[VacationCoordinator], SensorEntity):
                 found += [
                     e.entity_id
                     for e in er.async_entries_for_device(entities, device.id)
-                    if e.domain == CLIMATE
+                    if e.domain == CLIMATE and not e.disabled_by
                 ]
         return sorted(found)
 
