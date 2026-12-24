@@ -182,6 +182,8 @@ export function ClimateControls({
   hideCurrent?: boolean;
 }) {
   const id = entity.entity_id;
+  // Mode and Fan are rarely changed: small tiles, one open at a time
+  const [open, setOpen] = useState<'Mode' | 'Fan' | 'Preset' | null>(null);
   const a = entity.attributes;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   // the set points as picked, while a change is on its way (setPoints)
@@ -283,11 +285,7 @@ export function ClimateControls({
           ? comfortOpts.includes(comfortState)
             ? `Back on schedule · it runs ${comfortName(comfortState)} now`
             : 'Back on schedule · it runs a custom setting now'
-          : byHand || !comfortOpts.includes(comfortState)
-            ? 'Now on a hold or a custom setting · picking one holds it'
-            : clearHold
-              ? 'Picking one holds it · Resume schedule ends a hold'
-              : 'Picking one holds it';
+          : '';
 
   const range = low !== null && high !== null;
   const gap = gapOf(entity, !!clearHold);
@@ -297,163 +295,161 @@ export function ClimateControls({
     nudge(entity, which, dir, gap, comfort?.entity_id);
   };
   const change = pendingSetOf(id);
-  // always there (blank when there's nothing to say), so the popup doesn't
-  // change height and move the buttons between taps
   const setNote = !change
-    ? range && clearHold
-      ? `Heat and cool stay at least ${gap}° apart`
-      : ''
+    ? ''
     : change.stage === 'set'
-      ? `Set to ${pointsText(change.want)}${clearHold ? ' · a hold, Resume schedule ends it' : ''}`
+      ? `Set to ${pointsText(change.want)}${clearHold ? ' · held until you resume the schedule' : ''}`
       : change.stage === 'refused'
         ? `The thermostat is on ${targetText(entity) ?? '–'}, it didn't take ${pointsText(change.want)}`
         : `Setting ${pointsText(change.want)}…`;
+  // one line for both; a refused set point matters most
+  const note = setNote || comfortNote;
 
-  // one grid for every row: the labels in a column on the left, the steppers
-  // and pills lined up on the right
-  const stepper = (label: string | null, value: number, which: 'temp' | 'low' | 'high') => {
-    const ctl = (
-      <div class={styles.tempRow} role="group" aria-label={label ?? 'Set to'}>
-        <button class={styles.tempBtn} onClick={() => tap(which, -1)} aria-label="Lower">
+  const stepper = (label: string, value: number, which: 'temp' | 'low' | 'high', kind?: string) => (
+    <div class={styles.setCard} data-kind={kind} role="group" aria-label={label}>
+      <span class={styles.setLabel}>{label}</span>
+      <div class={styles.setRow}>
+        <button type="button" class={styles.tempBtn} onClick={() => tap(which, -1)} aria-label="Lower">
           −
         </button>
         <span class={styles.tempTarget}>{Math.round(value * 10) / 10}°</span>
-        <button class={styles.tempBtn} onClick={() => tap(which, 1)} aria-label="Higher">
+        <button type="button" class={styles.tempBtn} onClick={() => tap(which, 1)} aria-label="Higher">
           +
         </button>
       </div>
-    );
-    return label ? (
-      <>
-        <span class={styles.ccLabel}>{label}</span>
-        {ctl}
-      </>
-    ) : (
-      <div class={styles.ccWide}>{ctl}</div>
-    );
-  };
+    </div>
+  );
 
-  const pills = (
-    label: string,
-    list: string[],
-    active: string,
-    pick: (m: string) => void,
-    text: (m: string) => string = (m) => m.replace(/_/g, ' '),
-  ) =>
-    list.length > 0 && (
-      <>
-        <span class={styles.ccLabel}>{label}</span>
-        <div class={styles.modeRow} role="group" aria-label={label}>
-          {list.map((m) => (
-            <button
-              key={m}
-              class={`${styles.modeBtn}${active === m ? ` ${styles.modeActive}` : ''}`}
-              onClick={() => pick(m)}
-            >
-              {text(m)}
-            </button>
-          ))}
-        </div>
-      </>
-    );
+  const plain = (m: string) => cap(m.replace(/_/g, ' '));
+  const rare = [
+    {
+      label: 'Mode' as const,
+      list: modes,
+      active: entity.state,
+      text: modeLabel,
+      pick: (m: string) => {
+        forgetSet(id);
+        void callSvc('climate', 'set_hvac_mode', { hvac_mode: m }, { entity_id: id });
+      },
+    },
+    {
+      label: 'Fan' as const,
+      list: fanModes,
+      active: String(a.fan_mode ?? ''),
+      text: plain,
+      pick: (m: string) => void callSvc('climate', 'set_fan_mode', { fan_mode: m }, { entity_id: id }),
+    },
+    {
+      label: 'Preset' as const,
+      list: comfort && comfortOpts.length > 0 ? [] : presets,
+      active: String(a.preset_mode ?? ''),
+      text: plain,
+      pick: (m: string) =>
+        void callSvc('climate', 'set_preset_mode', { preset_mode: m }, { entity_id: id }),
+    },
+  ].filter((r) => r.list.length > 0);
+  const opened = rare.find((r) => r.label === open);
 
   return (
-    <div class={styles.climate}>
+    <div class={styles.calm}>
       {current !== null && !hideCurrent && (
-        <p class={`${styles.detailDim} ${styles.ccWide}`}>
+        <p class={styles.detailDim}>
           Currently <strong>{current}°</strong>
         </p>
       )}
-      {entity.state !== 'off' && low !== null && high !== null ? (
-        <>
-          {stepper('Heat to', low, 'low')}
-          {stepper('Cool to', high, 'high')}
-        </>
-      ) : (
-        entity.state !== 'off' &&
-        target !== null &&
-        stepper(
-          entity.state === 'heat' ? 'Heat to' : entity.state === 'cool' ? 'Cool to' : 'Set to',
-          target,
-          'temp',
-        )
-      )}
       {entity.state !== 'off' && (range || target !== null) && (
-        <>
-          <span aria-hidden="true" />
-          <span
-            class={`${styles.ccNote} ${styles.ccSetNote}`}
-            data-pending={change?.stage === 'edit' || change?.stage === 'sent' ? '' : undefined}
-            data-refused={change?.stage === 'refused' ? '' : undefined}
-            aria-live="polite"
-          >
-            {setNote}
-          </span>
-        </>
+        <div class={styles.setGrid}>
+          {low !== null && high !== null ? (
+            <>
+              {stepper('Heat to', low, 'low', 'heat')}
+              {stepper('Cool to', high, 'high', 'cool')}
+            </>
+          ) : (
+            target !== null &&
+            stepper(
+              entity.state === 'heat' ? 'Heat to' : entity.state === 'cool' ? 'Cool to' : 'Set to',
+              target,
+              'temp',
+              entity.state,
+            )
+          )}
+        </div>
+      )}
+      {comfort && comfortOpts.length > 0 && (
+        <div class={styles.comfort} role="group" aria-label="Comfort">
+          {comfortOpts.map((m) => {
+            const on = (pendingComfort ?? (byHand ? '' : comfortState)) === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                class={`${styles.comfortBtn}${on ? ` ${styles.comfortOn}` : ''}`}
+                data-pending={pendingComfort === m ? '' : undefined}
+                aria-pressed={on}
+                onClick={() => pickComfort(m)}
+              >
+                {comfortName(m)}
+              </button>
+            );
+          })}
+        </div>
       )}
       {(clearHold || presetHold || resumed) && (
-        <>
-          <span class={styles.ccLabel}>Schedule</span>
-          <div class={styles.modeRow}>
+        <button
+          type="button"
+          class={styles.resumeWide}
+          data-done={resumed ? '' : undefined}
+          disabled={resumed}
+          onClick={resume}
+          title="End the hold (a temperature set by hand) and go back to the thermostat's own schedule"
+        >
+          {resumed ? '✓ Back on schedule' : 'Resume schedule'}
+        </button>
+      )}
+      {rare.length > 0 && (
+        <div class={styles.rare}>
+          {rare.map((r) => (
             <button
-              class={styles.resumeBtn}
-              data-done={resumed ? '' : undefined}
-              disabled={resumed}
-              onClick={resume}
-              title="End the hold (a temperature set by hand) and go back to the thermostat's own schedule"
+              key={r.label}
+              type="button"
+              class={styles.rareTile}
+              aria-expanded={open === r.label}
+              onClick={() => setOpen(open === r.label ? null : r.label)}
             >
-              {resumed ? '✓ Back on schedule' : 'Resume schedule'}
+              <span>{r.label}</span>
+              <strong>{r.active ? r.text(r.active) : '–'}</strong>
             </button>
-          </div>
-        </>
+          ))}
+        </div>
       )}
-      {pills(
-        'Mode',
-        modes,
-        entity.state,
-        (m) => {
-          forgetSet(id);
-          void callSvc('climate', 'set_hvac_mode', { hvac_mode: m }, { entity_id: id });
-        },
-        modeLabel,
+      {opened && (
+        <div class={styles.modeRow} role="group" aria-label={opened.label}>
+          {opened.list.map((m) => (
+            <button
+              key={m}
+              type="button"
+              class={`${styles.modeBtn}${opened.active === m ? ` ${styles.modeActive}` : ''}`}
+              aria-pressed={opened.active === m}
+              onClick={() => opened.pick(m)}
+            >
+              {opened.text(m)}
+            </button>
+          ))}
+        </div>
       )}
-      {pills('Fan', fanModes, String(a.fan_mode ?? ''), (m) =>
-        callSvc('climate', 'set_fan_mode', { fan_mode: m }, { entity_id: id }),
-      )}
-      {comfort && comfortOpts.length > 0 ? (
-        <>
-          <span class={styles.ccLabel}>Comfort</span>
-          <div class={styles.modeRow} role="group" aria-label="Comfort">
-            {comfortOpts.map((m) => {
-              const on = (pendingComfort ?? (byHand ? '' : comfortState)) === m;
-              return (
-                <button
-                  key={m}
-                  class={`${styles.modeBtn}${on ? ` ${styles.modeActive}` : ''}`}
-                  data-pending={pendingComfort === m ? '' : undefined}
-                  aria-pressed={on}
-                  onClick={() => void pickComfort(m)}
-                >
-                  {m.replace(/_/g, ' ')}
-                </button>
-              );
-            })}
-          </div>
-          <span aria-hidden="true" />
-          <span
-            class={styles.ccNote}
-            data-pending={pendingComfort ? '' : undefined}
-            aria-live="polite"
-          >
-            {comfortNote}
-          </span>
-        </>
-      ) : (
-        pills('Preset', presets, String(a.preset_mode ?? ''), (m) => {
-          forgetSet(id);
-          void callSvc('climate', 'set_preset_mode', { preset_mode: m }, { entity_id: id });
-        })
-      )}
+      {/* always there, blank or not, so nothing moves between taps */}
+      <p
+        class={`${styles.ccNote} ${styles.ccSetNote}`}
+        data-pending={
+          change?.stage === 'edit' || change?.stage === 'sent' || (!setNote && pendingComfort)
+            ? ''
+            : undefined
+        }
+        data-refused={change?.stage === 'refused' ? '' : undefined}
+        aria-live="polite"
+      >
+        {note}
+      </p>
     </div>
   );
 }

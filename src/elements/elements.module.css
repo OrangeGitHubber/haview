@@ -682,7 +682,157 @@
   }
 }
 
-/* thermostat "Resume schedule": ends a hold */
+/* ---------- ClimateControls: set points, comfort, then the rare ones ---------- */
+.calm {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.setGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+.setCard {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem 0.5rem 0.8rem;
+  border-radius: 14px;
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.setLabel {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.setCard[data-kind='heat'] .setLabel {
+  color: var(--tone-heat, #ee7a36);
+}
+
+.setCard[data-kind='cool'] .setLabel {
+  color: var(--tone-cool, #4b9be6);
+}
+
+.setRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.setRow .tempTarget {
+  min-width: 0;
+}
+
+.setRow .tempBtn {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  background: var(--surface);
+}
+
+.comfort {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.comfortBtn {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comfortOn {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.comfortBtn[data-pending] {
+  animation: ccPending 1.2s ease-in-out infinite;
+}
+
+.resumeWide {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.resumeWide[data-done] {
+  background: var(--accent-dim);
+  cursor: default;
+}
+
+.calm .ccNote {
+  margin: 0;
+  text-align: center;
+}
+
+.rare {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.rareTile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  min-height: 44px;
+  padding: 0.3rem 0.9rem;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+/* three tiles are too narrow for one line: all of them stack */
+.rare:has(:nth-child(3)) .rareTile {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.rareTile span {
+  color: var(--text-dim);
+}
+
+.rareTile[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comfortBtn[data-pending] {
+    animation: none;
+  }
+}
+
+/* a wide action in a popup (the vacuums) */
 .resumeBtn {
   padding: 7px 14px;
   border: 1px solid var(--accent);

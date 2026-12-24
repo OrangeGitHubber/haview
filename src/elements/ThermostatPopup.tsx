@@ -21,16 +21,14 @@ import {
   deg,
   dur,
   humidityOf,
-  modeLabel,
   partsOf,
-  targetText,
   totalsOf,
   type Action,
   type ActionSpan,
   type SensorSpot,
   type ThermostatParts,
 } from './thermostatModel';
-import { justHeld, withPicked } from './setPoints';
+import { justHeld } from './setPoints';
 import { useActionHistory } from './useActionHistory';
 import el from './elements.module.css';
 import styles from './thermostat.module.css';
@@ -232,10 +230,13 @@ export function CloseTimer({ secs, round }: { secs: number; round: number }) {
   );
 }
 
+type Tab = 'control' | 'vacation' | 'history' | 'rooms';
+
 /**
  * The thermostat popup, in the device popup's card style (DevicePopup): a
  * colour bar in the action's colour, name + room, the reading big with what
- * it is doing, then the controls, the last 24 hours and the room sensors.
+ * it is doing, then one tab at a time: the controls, the vacations, the
+ * history or the room sensors.
  * Closes by itself like the pill lists (header.weatherClose).
  */
 export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClose: () => void }) {
@@ -246,7 +247,6 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
   const name = displayName(entity, entityId);
   const action = actionOf(entity);
   const tone = actionTone(action);
-  const target = entity ? targetText(withPicked(entity)) : null;
   const hum = entity ? humidityOf(entity) : null;
   const preset = entity ? comfortText(entity, comfort) : null;
   const planned = useVacations(entityId);
@@ -255,14 +255,21 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
   const running = planned?.vacations.some((v) => v.running);
   const line = entity
     ? [
-        `${modeLabel(entity.state)}${target ? ` ${target}` : ''}`,
-        preset,
-        running ? vacationFact(planned?.vacations) : '',
+        entity.state === 'off' ? 'Off' : running ? vacationFact(planned?.vacations) : preset,
         hum !== null ? `${Math.round(hum)}% humidity` : '',
       ]
         .filter(Boolean)
         .join(' · ')
     : 'Not found in Home Assistant';
+  // one thing at a time: what you'd touch first, the rest a tap away
+  const [tab, setTab] = useState<Tab>('control');
+  const tabs: [Tab, string][] = [
+    ['control', 'Control'],
+    ...(planned ? [['vacation', 'Vacation'] as [Tab, string]] : []),
+    ['history', 'History'],
+    ...(parts.spots.length > 0 ? [['rooms', 'Rooms'] as [Tab, string]] : []),
+  ];
+  const shown = tabs.some(([t]) => t === tab) ? tab : 'control';
   // never closes by itself on a half-filled form
   const secs = form ? 0 : settings.value.header.weatherClose;
   const round = useAutoClose(secs, onClose);
@@ -294,33 +301,44 @@ export function ThermostatPopup({ entityId, onClose }: { entityId: string; onClo
           </button>
         </header>
         <div class={el.popBody}>
-          <div class={`${el.popHero} ${styles.hero}`}>
-            <span class={el.popIcon}>
-              <MdiIcon names={[ACTION_ICON[action]]} />
-            </span>
-            <span class={el.popState}>
-              <strong>{entity ? deg(currentOf(entity)) : '–'}</strong>
+          <div class={styles.face}>
+            <strong>{entity ? deg(currentOf(entity)) : '–'}</strong>
+            <span class={styles.faceText}>
+              <ActionChip action={action} />
               <span>{line}</span>
             </span>
-            <ActionChip action={action} />
           </div>
           {entity && (
-            <ClimateControls
-              entity={entity}
-              comfort={comfort}
-              clearHold={parts.clearHold}
-              hideCurrent
-            />
-          )}
-          {planned && <VacationList planned={planned} onOpen={setForm} />}
-          {entity && <ActivityBlock entity={entity} />}
-          {parts.spots.length > 0 && (
-            <div>
-              <div class={el.popStripHead}>
-                <span>Room sensors</span>
+            <>
+              <div class={styles.tabs} role="tablist" aria-label="Thermostat">
+                {tabs.map(([t, label]) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="tab"
+                    aria-selected={shown === t}
+                    onClick={() => setTab(t)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-              <SensorList parts={parts} />
-            </div>
+              <div class={styles.tabBody} role="tabpanel">
+                {shown === 'control' && (
+                  <ClimateControls
+                    entity={entity}
+                    comfort={comfort}
+                    clearHold={parts.clearHold}
+                    hideCurrent
+                  />
+                )}
+                {shown === 'vacation' && planned && (
+                  <VacationList planned={planned} onOpen={setForm} />
+                )}
+                {shown === 'history' && <ActivityBlock entity={entity} />}
+                {shown === 'rooms' && <SensorList parts={parts} />}
+              </div>
+            </>
           )}
         </div>
       </div>
