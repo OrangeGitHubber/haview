@@ -117,7 +117,8 @@ and doors with a sensor swing open and closed.
 
 ### What you see
 
-- **At the top**: how many lights are on and how many doors are open.
+- **At the top**: how many lights are on and how many doors are open in the rooms of the model. The
+  header's pills count the whole house.
 - **The model**: drag to turn it, pinch or scroll to zoom. Walls between you and the room turn
   see-through. **Reset view** puts it back.
 - **Quick actions**: large buttons for the whole house: **Lights off** (the lights the header's pill
@@ -167,7 +168,7 @@ A new scan or list shows after reloading the page. No restart is needed.
 | Tapping a light | **Switch it** (default), or **Show details**                      |
 | Furniture       | Shows the beds and cabinets the scan found. On by default         |
 | Quick actions   | The row of large buttons. On by default                           |
-| More buttons    | Scripts and scenes of Home Assistant to add to that row, each with a name of your own if you like |
+| More buttons    | Scenes, scripts and automations of Home Assistant to add to that row ([which one?](guide/3-widgets.md#action-buttons)) |
 
 ### Good to know
 

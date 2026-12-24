@@ -196,16 +196,19 @@ function Model({ house }: { house: House }) {
   return (
     <div class={styles.page} ref={page} style={height ? { height: `${height}px` } : undefined}>
       <p class={styles.sum} role="status">
-        <strong>{on === 0 ? 'All lights are off' : on === 1 ? '1 light is on' : `${on} lights are on`}</strong>
+        <strong>
+          {/* the model may be a part of the house only: the header's pill counts all of it */}
+          In these rooms: {on === 0 ? 'no lights on' : on === 1 ? '1 light on' : `${on} lights on`}
+        </strong>
         {doors.length > lost && (
           <span data-open={open > 0 || undefined}>
             {open > 0
-              ? `${open} ${open === 1 ? 'door is' : 'doors are'} open`
+              ? `${open} ${open === 1 ? 'door' : 'doors'} open`
               : lost === 0
                 ? states.length === 1
-                  ? 'Door closed'
-                  : 'All doors closed'
-                : 'Other doors closed'}
+                  ? 'door closed'
+                  : 'doors closed'
+                : 'other doors closed'}
           </span>
         )}
         {lost > 0 && (

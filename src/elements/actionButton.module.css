@@ -1,0 +1,153 @@
+.action {
+  flex: 0 1 8rem;
+  min-width: 5.6rem;
+  min-height: 5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface-card, var(--surface));
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.action svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  color: var(--accent);
+  fill: currentColor;
+}
+
+.actionName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.actionNote {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.action[data-sure] {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.action[data-sure] .actionNote {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.action:disabled {
+  cursor: default;
+}
+
+.action:disabled svg,
+.action:disabled .actionName {
+  color: var(--text-dim);
+}
+
+@media (max-width: 480px) {
+  .action {
+    flex: 1 1 4.6rem;
+    min-width: 0;
+    min-height: 4.4rem;
+    padding: 0.4rem 0.2rem;
+  }
+}
+
+/* ---------- the Action buttons card ---------- */
+
+.card {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 0;
+}
+
+.grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.4rem, 100%), 1fr));
+  grid-auto-rows: minmax(4.6rem, 1fr);
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* inside a card a button is a step up from the card's own surface */
+.grid .action {
+  min-width: 0;
+  background: var(--surface-2-card, var(--surface-2));
+}
+
+.grid .action[data-sure] {
+  background: var(--accent-dim);
+}
+
+.grid .actionName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.empty {
+  margin: auto 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- picking the buttons (StartButtonsEditor) ---------- */
+
+.pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pickName {
+  grid-column: 1 / -1;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.pick input[type='text'] {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.pickMoves {
+  display: flex;
+  gap: 4px;
+}
+
+.pickIcon svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: currentColor;
+}
+
+.pickOnce {
+  grid-column: 1 / -1;
+}

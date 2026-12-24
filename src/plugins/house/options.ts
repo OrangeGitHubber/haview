@@ -1,11 +1,5 @@
+import { startButtons, type StartButton } from '../../lib/startButtons';
 import { settings, updatePluginOptions } from '../../lib/settings';
-
-/** a script or scene with a button in the quick actions row */
-export interface ExtraButton {
-  id: string;
-  /** what the button says; '' = the name it has everywhere */
-  name: string;
-}
 
 /** per profile, so a wall screen can behave differently from a phone */
 export interface HouseOptions {
@@ -14,8 +8,8 @@ export interface HouseOptions {
   furniture: boolean;
   /** the row of large buttons under the house */
   quick: boolean;
-  /** scripts and scenes with a button of their own in that row */
-  extra: ExtraButton[];
+  /** scenes, scripts and automations with a button of their own in that row */
+  extra: StartButton[];
 }
 
 export function houseOptions(): HouseOptions {
@@ -24,15 +18,7 @@ export function houseOptions(): HouseOptions {
     tap: o.tap === 'details' ? 'details' : 'switch',
     furniture: o.furniture !== false,
     quick: o.quick !== false,
-    extra: Array.isArray(o.extra)
-      ? o.extra.flatMap((x): ExtraButton[] => {
-          // a bare id is a button without a name of its own
-          const b = typeof x === 'string' ? { id: x } : ((x ?? {}) as Partial<ExtraButton>);
-          return typeof b.id === 'string' && /^(script|scene)\./.test(b.id)
-            ? [{ id: b.id, name: typeof b.name === 'string' ? b.name : '' }]
-            : [];
-        })
-      : [],
+    extra: startButtons(o.extra),
   };
 }
 

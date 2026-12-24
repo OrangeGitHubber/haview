@@ -1,24 +1,22 @@
 import { useEffect, useState } from 'preact/hooks';
 import { MdiIcon } from '../../components/MdiIcon';
 import { useCountedLights } from '../../components/HousePills';
+import { Action, StartAction, SURE_MS } from '../../elements/ActionButton';
 import { can, doingOf } from '../../elements/vacuumModel';
-import { useEntitiesByDomain, useEntity } from '../../lib/ha/entities';
+import { useEntitiesByDomain } from '../../lib/ha/entities';
 import { callSvc } from '../../lib/ha/service';
 import { LIGHT_SERVICE_DOMAIN } from '../../lib/lightish';
-import { displayName } from '../../lib/names';
 import { settings } from '../../lib/settings';
 import { houseOptions } from './options';
 import styles from './house.module.css';
 
 /**
  * Large buttons under the house for what you do to all of it at once: every
- * light off, the robots out or home, the locks, and scripts or scenes picked
- * in the settings. A button says how many things it will touch and rests when
+ * light off, the robots out or home, the locks, and scenes, scripts or
+ * automations picked in the settings. A button says how many things it will touch and rests when
  * there is nothing to do. What can surprise someone in another room (lights,
  * robots starting, scripts) needs a second tap.
  */
-
-const SURE_MS = 4000;
 
 const count = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
@@ -55,7 +53,7 @@ export function QuickActions() {
     <div class={styles.quick} role="group" aria-label="Whole house">
       {lights.length > 0 && (
         <Action
-          icon="mdi:lightbulb-group-off"
+          icon={<MdiIcon names={['mdi:lightbulb-group-off']} />}
           label="Lights off"
           note={on.length ? `${on.length} on` : 'All off'}
           sure={sure === 'lights'}
@@ -68,7 +66,7 @@ export function QuickActions() {
       {vacuums.length > 0 && (
         <>
           <Action
-            icon="mdi:robot-vacuum"
+            icon={<MdiIcon names={['mdi:robot-vacuum']} />}
             label="Clean"
             note={ready.length ? count(ready.length, 'robot') : 'None ready'}
             sure={sure === 'clean'}
@@ -76,7 +74,7 @@ export function QuickActions() {
             onTap={() => tap('clean', true, () => void callSvc('vacuum', 'start', undefined, { entity_id: ready }))}
           />
           <Action
-            icon="mdi:home-import-outline"
+            icon={<MdiIcon names={['mdi:home-import-outline']} />}
             label="Dock"
             note={out.length ? `${count(out.length, 'robot')} out` : 'None out'}
             disabled={!out.length}
@@ -88,65 +86,16 @@ export function QuickActions() {
       )}
       {locks.length > 0 && (
         <Action
-          icon="mdi:lock"
+          icon={<MdiIcon names={['mdi:lock']} />}
           label="Lock"
           note={open.length ? `${open.length} unlocked` : lost ? `${lost} offline` : 'Locked'}
           disabled={!open.length}
           onTap={() => tap('lock', false, () => void callSvc('lock', 'lock', undefined, { entity_id: open }))}
         />
       )}
-      {o.extra.map(({ id, name }) => (
-        <Extra
-          key={id}
-          id={id}
-          name={name.trim()}
-          sure={sure === id}
-          onTap={() => tap(id, true, () => void callSvc(id.split('.')[0], 'turn_on', undefined, { entity_id: id }))}
-        />
+      {o.extra.map((b) => (
+        <StartAction key={b.id} button={b} />
       ))}
     </div>
-  );
-}
-
-function Extra({ id, name, sure, onTap }: { id: string; name: string; sure: boolean; onTap: () => void }) {
-  const e = useEntity(id).value;
-  const off = !e || e.state === 'unavailable';
-  const own = e?.attributes.icon;
-  const label = name || displayName(e, id);
-  return (
-    <Action
-      icon={typeof own === 'string' ? own : /night|bed ?time/i.test(label) ? 'mdi:weather-night' : id.startsWith('scene.') ? 'mdi:palette' : 'mdi:script-text-outline'}
-      label={label}
-      note={off ? 'Offline' : id.startsWith('script.') && e.state === 'on' ? 'Running' : ''}
-      sure={sure}
-      disabled={off}
-      onTap={onTap}
-    />
-  );
-}
-
-function Action({
-  icon,
-  label,
-  note,
-  sure = false,
-  disabled,
-  onTap,
-}: {
-  icon: string;
-  label: string;
-  note: string;
-  sure?: boolean;
-  disabled: boolean;
-  onTap: () => void;
-}) {
-  return (
-    <button type="button" class={styles.action} data-sure={(sure && !disabled) || undefined} disabled={disabled} onClick={onTap}>
-      <MdiIcon names={[icon]} />
-      <span class={styles.actionName}>{label}</span>
-      <span class={styles.actionNote} aria-live="polite">
-        {sure && !disabled ? 'Tap again' : note || '\u00a0'}
-      </span>
-    </button>
   );
 }

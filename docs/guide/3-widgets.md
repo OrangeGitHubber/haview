@@ -1,5 +1,26 @@
 # 3. Widgets
 
+## Action buttons
+
+Large buttons that start something in Home Assistant: Goodnight, Movie night, Lights off and lock up.
+Each says when it last ran today, also when something else started it.
+
+**Needs:** a scene, a script or an automation. haview only starts it; what it does is set in Home
+Assistant. Which one to use:
+
+- **Scene:** puts lights and devices in a fixed state. Best for "these lights off, that lamp dim".
+- **Script:** steps in order, with waits and checks. Best for anything bigger that a button starts.
+- **Automation:** for something that already exists, such as what a button on the wall does. haview
+  runs its actions right away: **the trigger and the conditions at the top of the automation are
+  skipped**, just like **Run actions** in Home Assistant. An automation that acts on *which* button was
+  pressed doesn't know that here.
+
+In the settings, **Add a button**, then give it a name and an icon if you like. A button asks for a
+second tap, so a stray touch does nothing; tick **Start on the first tap** to skip that.
+
+The [House page](../plugins.md#house) has the same buttons under **Settings → Plugins → House → More
+buttons**.
+
 [← Pages](2-pages.md) · [Guide](README.md) · Next: [Header, pills and alarms →](4-header-and-alarms.md)
 
 Add a widget with **✎ → + Add → Widgets**, then set it up with **⚙** on the tile. Each section
@@ -22,6 +43,7 @@ settings, from left to right and top to bottom.
 | Thermostats | `climate` entities | [Thermostats](#thermostats) |
 | House timeline | Nothing extra | [House timeline](#house-timeline) |
 | Heads-up | Nothing extra | [Heads-up](#heads-up) |
+| Action buttons | A scene, script or automation | [Action buttons](#action-buttons) |
 | Energy use | Power or energy sensors | [Energy use](#energy-use) |
 | Alert ribbon | Rules you make | [Alert ribbon](#alert-ribbon) |
 | Collection | Cards you put in it | [Collections](2-pages.md#collections) |

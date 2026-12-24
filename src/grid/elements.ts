@@ -278,6 +278,18 @@ export const elementDefs: Record<string, ElementDef> = {
     freeSize: true,
     fit: false,
   },
+  actions: {
+    type: 'actions',
+    title: 'Action buttons',
+    load: () => import('../elements/ActionButtons'),
+    optionsLoader: () => import('../elements/ActionButtonsOptionsEditor'),
+    defaultSize: { w: 8, h: 5 },
+    minSize: { w: 2, h: 2 },
+    tiles: ['s', 'm', 'l', 'w', 'xl', 'full'],
+    defaultTile: 'm',
+    freeSize: true,
+    fit: false,
+  },
   popup: {
     type: 'popup',
     title: 'Collection',
