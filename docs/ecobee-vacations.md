@@ -18,7 +18,7 @@ ecobee_vacations:
 ```
 
 It makes one sensor per thermostat, such as `sensor.downstairs_vacations` (`none`, `planned` or
-`running`). haview finds them by itself. Without them the popup has no vacation part.
+`running`). haview finds them by itself. Without them the popup has no Vacation tab.
 
 ## Thermostats that are already there over HomeKit
 
@@ -28,6 +28,7 @@ sensor; turn those entities off (the ecobee device → entity → ⚙ → Enable
 
 ## Good to know
 
+- A new vacation goes to every ecobee: all are ticked under **For**. Untick one to leave it out.
 - Times are the thermostat's own local time.
 - ecobee can't change a vacation, only delete and add one. The add-on does that for you. If ecobee
   refuses the new one, it puts the old one back and says so.

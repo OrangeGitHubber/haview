@@ -227,13 +227,21 @@ in that room.
 
 ![Thermostat cards: two on one card with room sensors, one cooling, and two small ones](../images/ex-thermostats.png)
 
-Tap a thermostat for its popup: the set point, the mode, the fan, the comfort setting (ecobee), how
-long it heated or cooled in the last 24 hours, and the room sensors. **Resume schedule** ends a hold.
+Tap a thermostat for its popup. It has a few tabs, and only the ones your thermostat has something for:
+
+| Tab | What |
+|---|---|
+| **Control** | The set points, the comfort setting (ecobee), **Resume schedule** (ends a hold), and the mode and the fan: tap one to change it |
+| **Vacation** | ecobee vacations: see, add, change and end them |
+| **History** | How long it heated, cooled or ran the fan in the last 24 hours |
+| **Rooms** | The room sensors |
 
 ![The popup of a thermostat](../images/popup-thermostat.png)
 
-**ecobee vacations**: see, add, change and end them in the same popup. That needs a small add-on in
-Home Assistant: [ecobee vacations](../ecobee-vacations.md).
+**Vacation** needs a small add-on in Home Assistant: [ecobee vacations](../ecobee-vacations.md). A new
+vacation goes to every ecobee, unless you untick one under **For**.
+
+![The Vacation tab](../images/popup-thermostat-vacation.png)
 
 ## Energy use
 
