@@ -120,6 +120,10 @@ and doors with a sensor swing open and closed.
 - **At the top**: how many lights are on and how many doors are open.
 - **The model**: drag to turn it, pinch or scroll to zoom. Walls between you and the room turn
   see-through. **Reset view** puts it back.
+- **Quick actions**: large buttons for the whole house: **Lights off** (the lights the header's pill
+  counts), **Clean** and **Dock** for the robot vacuums, **Lock** for smart locks, and your own scripts
+  and scenes. Each says how many things it will touch. Lights off, Clean and your own buttons need a
+  second tap. A robot that needs help or is offline is left alone.
 - **The list below**: every light and door in the model with its state, also when the screen can't
   show 3D.
 
@@ -162,6 +166,8 @@ A new scan or list shows after reloading the page. No restart is needed.
 | --------------- | ----------------------------------------------------------------- |
 | Tapping a light | **Switch it** (default), or **Show details**                      |
 | Furniture       | Shows the beds and cabinets the scan found. On by default         |
+| Quick actions   | The row of large buttons. On by default                           |
+| More buttons    | Scripts and scenes of Home Assistant to add to that row           |
 
 ### Good to know
 

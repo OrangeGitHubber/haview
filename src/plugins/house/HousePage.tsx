@@ -15,6 +15,7 @@ import { PopupFor } from '../../elements/PopupFor';
 import type { HassEntity } from '../../lib/types';
 import { loadHouse, type House } from './data';
 import { houseOptions } from './options';
+import { QuickActions } from './QuickActions';
 import { createHouse, type DoorState, type HouseScene, type LightLook } from './scene';
 import styles from './house.module.css';
 
@@ -241,6 +242,7 @@ function Model({ house }: { house: House }) {
           open/closed sensor.
         </p>
       )}
+      {o.quick && <QuickActions />}
       <ul class={styles.list}>
         {lights.map((l) => (
           <Item key={l.entity} entity={l.entity} e={l.e} onTap={tap} onHold={setPopup} />

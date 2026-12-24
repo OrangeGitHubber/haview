@@ -113,6 +113,84 @@
   text-align: center;
 }
 
+/* what you do to the whole house at once */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.action {
+  flex: 0 1 8rem;
+  min-width: 5.6rem;
+  min-height: 5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-card, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface-card, var(--surface));
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.action svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  color: var(--accent);
+  fill: currentColor;
+}
+
+.actionName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.actionNote {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.action[data-sure] {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.action[data-sure] .actionNote {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.action:disabled {
+  cursor: default;
+}
+
+.action:disabled svg,
+.action:disabled .actionName {
+  color: var(--text-dim);
+}
+
+@media (max-width: 480px) {
+  .quick {
+    gap: 0.4rem;
+  }
+  .action {
+    flex: 1 1 4.6rem;
+    min-width: 0;
+    min-height: 4.4rem;
+    padding: 0.4rem 0.2rem;
+  }
+}
+
 .list {
   display: flex;
   flex-wrap: wrap;
@@ -193,6 +271,7 @@
   white-space: nowrap;
 }
 
+.action:focus-visible,
 .item:focus-visible,
 .pin:focus-visible,
 .reset:focus-visible {

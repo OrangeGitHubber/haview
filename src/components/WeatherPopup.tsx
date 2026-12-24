@@ -143,6 +143,16 @@ function LiveSky({ scene }: { scene: FxScene }) {
   return <canvas ref={ref} class={s.canvas} aria-hidden="true" />;
 }
 
+/** dark at `at`? From now and the next sunrise and sunset, so good for a day ahead */
+function nightAt(at: Date, dark: boolean, rising?: Date, setting?: Date): boolean {
+  if (!rising || !setting) return dark;
+  return dark ? at < rising || at >= setting : at >= setting && at < rising;
+}
+
+/** within half an hour of sunrise or sunset */
+const nearSun = (at: Date, ...suns: (Date | undefined)[]) =>
+  suns.some((x) => x && Math.abs(x.getTime() - at.getTime()) <= 30 * 60_000);
+
 function hourText(d: Date, i: number): string {
   if (i === 0 && Math.abs(d.getTime() - Date.now()) < 3600_000) return 'Now';
   return fmtTime(d, { hour: 'numeric' });
@@ -158,13 +168,20 @@ const hoursFor = (w: number, fontPx: number) => {
  * The next hours as a smooth temperature curve (now, the high and the low in
  * bold) with a lane of rain-chance boxes under it and a dashed line at
  * sunrise or sunset. Drawn in 1/16 em units so it follows the text size.
+ * Sliding a finger along it (or the arrow keys) picks an hour, which the top
+ * of the popup then shows; the first hour is now.
  */
 function HourlyCurve({
   items,
   marks,
+  picked,
+  onPick,
 }: {
   items: ForecastItem[];
   marks: { at: Date; label: string; color: string }[];
+  /** datetime of the picked hour, '' = now */
+  picked: string;
+  onPick: (datetime: string) => void;
 }) {
   const { ref, size } = useElementSize<HTMLDivElement>();
   const [fontPx, setFontPx] = useState(16);
@@ -209,6 +226,24 @@ function HourlyCurve({
   const markX = (at: Date) => X(0) + ((at.getTime() - t0) / 3600_000) * cw;
   const boxW = Math.min(32, cw * 0.62);
 
+  // the picked hour can scroll out of the forecast: then it is now again
+  const sel = Math.max(0, picked ? hrs.findIndex((h) => h.datetime === picked) : 0);
+  const pick = (i: number) => {
+    const at = Math.max(0, Math.min(n - 1, i));
+    onPick(at === 0 ? '' : hrs[at].datetime);
+  };
+  const slide = (e: PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (r.width > 0) pick(Math.floor(((e.clientX - r.left) / r.width) * n));
+  };
+  const keys = (e: KeyboardEvent) => {
+    const to = { ArrowRight: sel + 1, ArrowUp: sel + 1, ArrowLeft: sel - 1, ArrowDown: sel - 1, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    pick(to);
+  };
+  const selAt = dateOf(hrs[sel]?.datetime);
+
   return (
     <div
       ref={(el) => {
@@ -216,6 +251,22 @@ function HourlyCurve({
         (ref as (el: HTMLDivElement | null) => void)(el);
       }}
       class={s.curve}
+      role="slider"
+      tabIndex={0}
+      aria-label="Hour shown at the top"
+      aria-valuemin={0}
+      aria-valuemax={Math.max(0, n - 1)}
+      aria-valuenow={sel}
+      aria-valuetext={`${selAt ? hourText(selAt, sel) : ''}, ${fmt(temps[sel])} degrees`}
+      onKeyDown={keys}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        slide(e);
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) slide(e);
+      }}
     >
       {line.length > 1 && (
         <svg viewBox={`0 0 ${W} ${H}`} class={s.curveSvg} aria-hidden="true">
@@ -280,7 +331,8 @@ function HourlyCurve({
               </g>
             );
           })}
-          {pts[0] && <circle cx={pts[0][0]} cy={pts[0][1]} r={6} class={s.nowDot} />}
+          {sel > 0 && <line x1={X(sel)} y1={14} x2={X(sel)} y2={rb} class={s.pickLine} />}
+          {pts[sel] && <circle cx={pts[sel]![0]} cy={pts[sel]![1]} r={sel > 0 ? 8 : 6} class={s.nowDot} />}
           {pts.map((p, i) =>
             p ? (
               <text
@@ -288,7 +340,7 @@ function HourlyCurve({
                 x={p[0]}
                 y={p[1] - 12}
                 text-anchor="middle"
-                class={i === 0 || i === hiI || i === loI ? s.tempStrong : s.tempText}
+                class={i === sel || i === hiI || i === loI ? s.tempStrong : s.tempText}
               >
                 {fmt(temps[i])}°
               </text>
@@ -302,7 +354,7 @@ function HourlyCurve({
           return (
             <div key={h.datetime} class={s.hourCell}>
               <span class={s.hourIcon}>{conditionIcon(h.condition, 24)}</span>
-              <span class={i === 0 ? s.hourNow : s.hourLabel}>{at ? hourText(at, i) : ''}</span>
+              <span class={i === sel ? s.hourNow : s.hourLabel}>{at ? hourText(at, i) : ''}</span>
             </div>
           );
         })}
@@ -396,6 +448,8 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
   const st = settings.value;
   const secs = st.header.weatherClose;
   const round = useAutoClose(secs, onClose);
+  // an hour picked on the curve, '' = now
+  const [pickedHour, setPickedHour] = useState('');
 
   // the popup's own entity, else the profile's, else the first one HA has
   const all = useEntitiesByDomain('weather').value;
@@ -445,37 +499,51 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
   );
 
   const a = entity?.attributes ?? {};
-  const cond = entity?.state ?? '';
-  const night = sun ? sun.state === 'below_horizon' : cond === 'clear-night';
-  const sky = skyOf(cond, night, num(sun?.attributes.elevation));
-  const temp = num(a.temperature);
+  const rising = dateOf(sun?.attributes.next_rising);
+  const setting = dateOf(sun?.attributes.next_setting);
+  const hour = pickedHour && w.hourlyCurve ? hourly.find((h) => h.datetime === pickedHour) : undefined;
+  const hourAt = dateOf(hour?.datetime);
+  const cond = (hour ? hour.condition : entity?.state) ?? '';
+  const dark = sun ? sun.state === 'below_horizon' : entity?.state === 'clear-night';
+  const night = hourAt ? nightAt(hourAt, dark, rising, setting) : dark;
+  const sky = skyOf(
+    cond,
+    night,
+    hourAt ? (nearSun(hourAt, rising, setting) ? 0 : undefined) : num(sun?.attributes.elevation),
+  );
+  const nowTemp = num(a.temperature);
+  const temp = hour ? num(hour.temperature) : nowTemp;
   const unit = typeof a.temperature_unit === 'string' ? a.temperature_unit : '°';
   const feels = num(a.apparent_temperature);
   const today = daily[0];
   const freeze = freezeText(freezingDays(daily, hourly, unit));
-  const rising = dateOf(sun?.attributes.next_rising);
-  const setting = dateOf(sun?.attributes.next_setting);
   const uv = num(a.uv_index);
   const windSpeed = num(a.wind_speed);
   const humidity = num(a.humidity);
+  const rain = num(hour?.precipitation_probability);
   const pressure = num(a.pressure);
   const look = st.weatherLook;
   const scene = sceneOf(cond, night, temp, look.coldBelow, look.hotAbove);
 
   const chips: { k: string; label: string; value: string; uv?: number }[] = [];
   if (humidity !== undefined)
-    chips.push({ k: 'hum', label: 'Humidity', value: `${fmt(humidity)}%` });
+    chips.push({ k: 'hum', label: 'Humidity', value: hour && num(hour.humidity) === undefined ? '–' : `${fmt(hour ? num(hour.humidity) : humidity)}%` });
   if (windSpeed !== undefined)
     chips.push({
       k: 'wind',
       label: 'Wind',
-      value: `${fmt(windSpeed)} ${a.wind_speed_unit ?? ''} ${compass(num(a.wind_bearing))}`.trim(),
+      value: hour
+        ? num(hour.wind_speed) === undefined
+          ? '–'
+          : `${fmt(num(hour.wind_speed))} ${a.wind_speed_unit ?? ''}`.trim()
+        : `${fmt(windSpeed)} ${a.wind_speed_unit ?? ''} ${compass(num(a.wind_bearing))}`.trim(),
     });
-  if (uv !== undefined)
+  // the hourly forecast has no UV or pressure: those stay as they are now
+  if (uv !== undefined && !hour)
     chips.push({ k: 'uv', label: 'UV index', value: `${fmt(uv)} · ${uvLabel(uv)}`, uv });
   if (rising) chips.push({ k: 'rise', label: 'Sunrise', value: clockOf(rising) });
   if (setting) chips.push({ k: 'set', label: 'Sunset', value: clockOf(setting) });
-  if (pressure !== undefined)
+  if (pressure !== undefined && !hour)
     chips.push({
       k: 'pres',
       label: 'Pressure',
@@ -524,7 +592,11 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
                   <small>{unit}</small>
                 </div>
                 <div class={s.cond}>{conditionLabel(cond)}</div>
-                <div class={s.sub}>
+                <div class={s.sub} hidden={!hour}>
+                  <b>{hourAt ? fmtTime(hourAt, { weekday: 'short', hour: 'numeric' }) : ''}</b>
+                  {rain !== undefined && ` · ${Math.round(rain)}% chance of rain`}
+                </div>
+                <div class={s.sub} hidden={!!hour}>
                   {today?.temperature !== undefined && (
                     <>
                       H <b>{fmt(num(today.temperature))}°</b>
@@ -569,7 +641,14 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
         {ok && hourly.length > 0 && (
           <section class={s.hourly}>
             <div class={s.hourHead}>
-              <span>Next hours</span>
+              <span>
+                Next hours
+                {hour && (
+                  <button type="button" class={s.backNow} onClick={() => setPickedHour('')}>
+                    Back to now
+                  </button>
+                )}
+              </span>
               {w.hourlyCurve && (
                 <span class={s.legend}>
                   <i class={s.legTemp} />
@@ -580,7 +659,7 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
               )}
             </div>
             {w.hourlyCurve ? (
-              <HourlyCurve items={hourly} marks={marks} />
+              <HourlyCurve items={hourly} marks={marks} picked={pickedHour} onPick={setPickedHour} />
             ) : (
               <HourlyRow items={hourly} />
             )}
@@ -590,7 +669,7 @@ export function WeatherPopup({ onClose }: { onClose: () => void }) {
         {ok && daily.length > 0 && (
           <DailyRanges
             days={daily.slice(0, Math.max(1, w.forecastDays))}
-            now={temp}
+            now={nowTemp}
             freezing={freezingAt(unit)}
           />
         )}

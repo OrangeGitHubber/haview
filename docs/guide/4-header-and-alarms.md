@@ -27,7 +27,7 @@ tab:
 | Page title | Show the page's name, hide it on the main page, or hide it everywhere |
 | Clock layout | Stacked, one row, or a side block |
 | Clock and weather colour | Follow the look's accent colour, or your own |
-| Weather popup | Which weather entity, forecast days, live sky, temperature curve, freeze warning ("Freeze Thu 30°" by the clock when today or the next two days drop to freezing), text size, close by itself (also the other popups, such as thermostats, live cameras and the header's lists) |
+| Weather popup | Which weather entity, forecast days, live sky, temperature curve (slide a finger along it: the top of the popup shows the sky, temperature and rain chance of that hour; **Back to now** returns), freeze warning ("Freeze Thu 30°" by the clock when today or the next two days drop to freezing), text size, close by itself (also the other popups, such as thermostats, live cameras and the header's lists) |
 | House pills | Which pills to show, and their options (below) |
 | Alert pills | Your own rules (below) |
 

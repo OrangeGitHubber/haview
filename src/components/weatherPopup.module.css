@@ -187,6 +187,35 @@
 
 .curve {
   width: 100%;
+  /* sliding along it picks an hour; up and down still scrolls */
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 8px;
+}
+
+.curve:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pickLine {
+  stroke: var(--text);
+  stroke-opacity: 0.55;
+  stroke-width: 1.5;
+}
+
+/* as high as the line it sits on, so nothing moves when it appears */
+.backNow {
+  margin: -0.5em 0 -0.5em 0.8em;
+  padding: 0.35em 0.9em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
 }
 
 .curveSvg {

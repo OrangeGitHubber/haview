@@ -1,5 +1,8 @@
 import type { SettingsKit } from '../types';
 import { houseOptions, setHouseOptions } from './options';
+import { EntityChooser } from '../../elements/EntityChooser';
+import { useEntity } from '../../lib/ha/entities';
+import { displayName } from '../../lib/names';
 import styles from '../../views/settings/settings.module.css';
 
 /** Settings → Plugins → House */
@@ -37,6 +40,43 @@ export default function HouseSettings({ Row, Toggle }: SettingsKit) {
           onChange={(v) => setHouseOptions({ furniture: v })}
         />
       </Row>
+      <Row
+        label="Quick actions"
+        hint="Large buttons under the house: every light off, robots out or home, lock up. Lights, robots starting and scripts ask for a second tap"
+      >
+        <Toggle label="Quick actions" checked={o.quick} onChange={(v) => setHouseOptions({ quick: v })} />
+      </Row>
+      {o.quick && (
+        <Row
+          label="More buttons"
+          hint="A script or scene of Home Assistant, such as a Goodnight script. haview only starts it: what it does is set in Home Assistant"
+          wide
+        >
+          {o.extra.map((id) => (
+            <Extra key={id} id={id} onRemove={() => setHouseOptions({ extra: o.extra.filter((x) => x !== id) })} />
+          ))}
+          <EntityChooser
+            key={o.extra.length}
+            current=""
+            emptyLabel="Add a script or scene"
+            startClosed
+            filter={(en) => /^(script|scene)\./.test(en.entity_id) && !o.extra.includes(en.entity_id)}
+            onPick={(id) => setHouseOptions({ extra: [...o.extra, id] })}
+          />
+        </Row>
+      )}
     </>
+  );
+}
+
+function Extra({ id, onRemove }: { id: string; onRemove: () => void }) {
+  const name = displayName(useEntity(id).value, id);
+  return (
+    <div class={styles.modeRow}>
+      <span>{name}</span>
+      <button class={styles.modeBtn} onClick={onRemove} aria-label={`Remove ${name}`}>
+        Remove
+      </button>
+    </div>
   );
 }
