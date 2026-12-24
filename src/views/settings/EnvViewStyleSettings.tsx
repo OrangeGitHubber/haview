@@ -38,16 +38,16 @@ function Seg<T extends string>({
 
 const floorIds = () => settings.peek().pages.flatMap((p) => (p.floorId ? [p.floorId] : []));
 
-export type StyleId = 'haview' | 'envview';
+export type StyleId = 'haview' | 'round' | 'envview';
 
 /**
- * The two styles (Settings → Look → Style). A style is only shapes and
+ * The styles (Settings → Look → Style). A style is only shapes and
  * layout: it never changes the colours (Look → Colours does that).
  */
 export function applyStyle(id: StyleId): void {
   const env = id === 'envview';
   updateSettings({
-    shapes: env ? 'flat' : 'haview',
+    shapes: env ? 'flat' : id,
     cardLayout: env ? 'row' : 'classic',
     historyStrip: env ? 'cards' : 'off',
     devicePopup: env ? 'details' : 'card',
@@ -59,19 +59,19 @@ export function applyStyle(id: StyleId): void {
     else if (all[f]?.style === 'groups') updateFloorOptions(f, { style: 'rooms' });
 }
 
-/** which style the profile has: one of the two, or a mix of their parts */
+/** which style the profile has: one of them, or a mix of their parts */
 export function styleOf(s: AppSettings): StyleId | 'custom' {
   const floors = s.pages.flatMap((p) => (p.floorId ? [p.floorId] : []));
   const grouped = floors.filter((f) => s.floorOptions[f]?.style === 'groups').length;
   if (
-    s.shapes === 'haview' &&
+    s.shapes !== 'flat' &&
     s.cardLayout === 'classic' &&
     s.historyStrip === 'off' &&
     s.devicePopup === 'card' &&
     s.header.alertStyle === 'pills' &&
     grouped === 0
   )
-    return 'haview';
+    return s.shapes;
   if (
     s.shapes === 'flat' &&
     s.cardLayout === 'row' &&
@@ -97,13 +97,14 @@ export function StylePartsRows({ Row }: { Row: FunctionComponent<RowProps> }) {
     <>
       <Row
         label="Shapes"
-        hint="Flat: EnvView's flat panels with a thin line and no glow or shadow, plain bordered pills and buttons, dialogs on a plain dark overlay (no blur, which is also lighter work for a Raspberry Pi). Rounded is haview's own. Colours don't change: they are under Colours."
+        hint="Flat: EnvView's flat panels with a thin line and no glow or shadow, plain bordered pills and buttons, dialogs on a plain dark overlay (no blur, which is also lighter work for a Raspberry Pi). Rounded is haview's own. Round has bigger corners, a thin line, larger numbers and a pill in the navigation. Colours don't change: they are under Colours."
       >
         <Seg
           value={s.shapes}
           choices={
             [
               ['haview', 'Rounded'],
+              ['round', 'Round'],
               ['flat', 'Flat'],
             ] as const
           }

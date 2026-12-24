@@ -96,7 +96,7 @@
 .temp {
   font-size: 2.3em;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: var(--num-weight, 700);
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }

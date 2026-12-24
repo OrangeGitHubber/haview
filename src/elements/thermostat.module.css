@@ -183,10 +183,10 @@
   flex: 0 0 auto;
   font-family: var(--font-display);
   font-size: calc(var(--fs-2xl) * 1.35);
-  font-weight: 700;
+  font-weight: var(--num-weight, 700);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--num-spacing, -0.02em);
 }
 
 /* one thermostat, no card title: its name is the card's title */
@@ -342,9 +342,9 @@
 .face > strong {
   font-family: var(--font-display);
   font-size: 3.6rem;
-  font-weight: 700;
+  font-weight: var(--num-weight, 700);
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--num-spacing, -0.02em);
   font-variant-numeric: tabular-nums;
 }
 
@@ -416,4 +416,33 @@
   white-space: normal;
   color: var(--accent);
   font-weight: 650;
+}
+
+/* Round style: a working thermostat is coloured over its whole panel */
+:global(html[data-shapes='round']) .panel {
+  border-radius: 1.1rem;
+  padding: 10px clamp(9px, 3cqi, 14px);
+}
+
+:global(html[data-shapes='round'][data-state-cards='soft']) .panel {
+  --tone-wash: 34%;
+  --tone-edge: 62%;
+}
+
+:global(html[data-shapes='round'][data-state-cards='strong']) .panel {
+  --tone-wash: 60%;
+  --tone-edge: 95%;
+}
+
+/* one panel fills its card, which already has the round corner: a second one
+   would cut into the text */
+:global(html[data-shapes='round']) .card > .grid > .panel:only-child {
+  border-radius: 0;
+  padding: 0;
+}
+
+/* grey on a coloured panel reads badly */
+:global(html[data-shapes='round'][data-state-cards]:not([data-state-cards='off'])) .panel:is([data-action='heat'], [data-action='cool']) {
+  --text-dim: color-mix(in srgb, var(--text) 80%, var(--act));
+  --text-3: color-mix(in srgb, var(--text) 66%, var(--act));
 }

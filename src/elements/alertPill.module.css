@@ -133,3 +133,15 @@
   color: var(--tone, var(--red));
   box-shadow: none;
 }
+
+/* Round style: no glow, one even colour and a thin line */
+:global(html[data-shapes='round']) .pill {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--tone, var(--red)) 20%, var(--surface));
+  border-color: color-mix(in srgb, var(--tone, var(--red)) 40%, transparent);
+}
+
+:global(html[data-shapes='round']) .icon {
+  background: var(--tone, var(--red));
+  box-shadow: none;
+}

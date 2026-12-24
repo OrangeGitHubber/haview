@@ -387,7 +387,7 @@ export interface AppSettings {
       choice; the defaults are the original haview look.
       shapes: 'flat' = EnvView's flat panels with a 1 px line, plain bordered
       buttons and chips, no glow */
-  shapes: 'haview' | 'flat';
+  shapes: 'haview' | 'flat' | 'round';
   /** entity cards: 'classic' tiles, or 'row' = EnvView tile (icon square,
       name, one status line) */
   cardLayout: 'classic' | 'row';
@@ -856,7 +856,7 @@ function normalize(raw: unknown): AppSettings {
     stateCards: r.stateCards === 'off' || r.stateCards === 'strong' ? r.stateCards : 'soft',
     navStyle: r.navStyle === 'dock' ? 'dock' : 'sidebar',
     navStatus: r.navStatus === true,
-    shapes: r.shapes === 'flat' ? 'flat' : 'haview',
+    shapes: r.shapes === 'flat' || r.shapes === 'round' ? r.shapes : 'haview',
     cardLayout: r.cardLayout === 'row' ? 'row' : 'classic',
     historyStrip: r.historyStrip === 'popup' || r.historyStrip === 'cards' ? r.historyStrip : 'off',
     devicePopup: r.devicePopup === 'details' ? 'details' : 'card',
@@ -1416,7 +1416,7 @@ settings.subscribe((s) => {
   root.dataset.stateCards = s.stateCards;
   if (s.navStyle === 'dock') root.dataset.nav = 'dock';
   else delete root.dataset.nav;
-  if (s.shapes === 'flat') root.dataset.shapes = 'flat';
+  if (s.shapes !== 'haview') root.dataset.shapes = s.shapes;
   else delete root.dataset.shapes;
   if (s.cardLayout === 'row') root.dataset.cardLayout = 'row';
   else delete root.dataset.cardLayout;

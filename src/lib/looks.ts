@@ -10,6 +10,7 @@ export type LookId =
   | 'midnight'
   | 'dusk'
   | 'daylight'
+  | 'graphite'
   | 'envview'
   | 'envlight'
   | 'sunny'
@@ -49,6 +50,7 @@ export const LOOKS: LookDef[] = [
   { id: 'midnight', name: 'Midnight glass', bg: '#0c1220', card: '#1d2536', accent: '#7cc4ff', suggestBg: 'photo', family: 'haview' },
   { id: 'dusk', name: 'Warm dusk', bg: '#1a120d', card: '#33241c', accent: '#ffb36b', suggestBg: 'photo', family: 'haview' },
   { id: 'daylight', name: 'Daylight', bg: '#e6ebf1', card: '#ffffff', accent: '#1f7ae0', suggestBg: 'photo', family: 'haview' },
+  { id: 'graphite', name: 'Graphite', bg: '#09090b', card: '#141416', accent: '#3b82f6', suggestBg: 'flat', family: 'haview' },
   // EnvView's own colours (Settings → Look → EnvView style)
   { id: 'envview', name: 'EnvView', bg: '#030712', card: '#1a2136', accent: '#8e97ff', suggestBg: 'flat', family: 'envview' },
   { id: 'envlight', name: 'EnvView light', bg: '#eef1f6', card: '#ffffff', accent: '#4f46e5', suggestBg: 'flat', family: 'envview' },

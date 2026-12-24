@@ -810,7 +810,7 @@
 
 .styleCards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 12px;
 }
 
@@ -909,6 +909,17 @@
 .prevHv > .prevOn i {
   background: var(--accent);
   opacity: 1;
+}
+
+/* Round: bigger corners, a thin line, no glow */
+.prevRound > span {
+  border: 1px solid var(--border);
+  border-radius: 17px;
+}
+
+.prevRound > .prevOn {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  box-shadow: none;
 }
 
 .prevEv {

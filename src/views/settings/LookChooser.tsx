@@ -31,6 +31,11 @@ const STYLES: { id: StyleId; name: string; tag?: string; text: string }[] = [
     text: 'Rounded cards with a soft glow and big state colours; room cards with photos.',
   },
   {
+    id: 'round',
+    name: 'Round',
+    text: 'Big round corners, a thin line and no glow, large numbers, a pill in the navigation. Made for the Graphite colours.',
+  },
+  {
     id: 'envview',
     name: 'EnvView',
     text: 'Flat panels, row tiles with a 24-hour strip, a details popup, an attention bar, rooms as groups.',
@@ -41,7 +46,7 @@ const STYLES: { id: StyleId; name: string; tag?: string; text: string }[] = [
 function StylePreview({ id }: { id: StyleId }) {
   return (
     <span
-      class={`${styles.stylePrev} ${id === 'envview' ? styles.prevEv : styles.prevHv}`}
+      class={`${styles.stylePrev} ${id === 'envview' ? styles.prevEv : styles.prevHv}${id === 'round' ? ` ${styles.prevRound}` : ''}`}
       aria-hidden="true"
     >
       {[true, false, false, true].map((on, i) => (
@@ -55,7 +60,7 @@ function StylePreview({ id }: { id: StyleId }) {
   );
 }
 
-/** ① Style: haview or EnvView (shapes and layout only), and its parts */
+/** ① Style: haview, Round or EnvView (shapes and layout only), and its parts */
 export function StyleChooser({ Row }: { Row: FunctionComponent<RowProps> }) {
   const current = styleOf(settings.value);
   const [fine, setFine] = useState(current === 'custom');
@@ -64,7 +69,7 @@ export function StyleChooser({ Row }: { Row: FunctionComponent<RowProps> }) {
       <Step
         n={1}
         title="Style"
-        about="How cards, panels and popups are shaped and laid out. A style never changes the colours, so either style works with any look below. Fine-tune changes one part at a time; a mix shows as Custom."
+        about="How cards, panels and popups are shaped and laid out. A style never changes the colours, so any style works with any look below. Fine-tune changes one part at a time; a mix shows as Custom."
       />
       <div class={styles.styleCards}>
         {STYLES.map((st) => {
@@ -229,7 +234,7 @@ export function NowShowing() {
   const st = styleOf(s);
   const now = useWeatherNow();
   const styleName =
-    st === 'custom' ? 'a custom style' : `${st === 'envview' ? 'EnvView' : 'haview'} style`;
+    st === 'custom' ? 'a custom style' : `${STYLES.find((x) => x.id === st)?.name} style`;
   const lookNow = s.weatherLook.on ? (weatherLook.value ?? now.look) : s.look;
   return (
     <p class={styles.nowShowing} role="status">

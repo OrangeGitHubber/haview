@@ -320,6 +320,44 @@ html:root[data-look='daylight'] {
 }
 
 
+/* ---------- Graphite: near-black and charcoal without a tint, so the only
+   colour on the page is one that says something. Made with the Round style in
+   mind (round.css), works with any. ---------- */
+
+html:root[data-look='graphite'] {
+  color-scheme: dark;
+  --bg: #09090b;
+  --surface: #141416;
+  --surface-2: #1e1e21;
+  --border: #2a2a2e;
+  --text: #f4f4f5;
+  --text-dim: #a1a1aa;
+  --text-3: #82828b;
+  --accent: #3b82f6;
+  --accent-dim: rgba(59, 130, 246, 0.16);
+  --on-accent: #ffffff;
+  --green: #22c55e;
+  --yellow: #f5b01e;
+  --red: #ef4444;
+  /* a light is amber, not the blue of buttons; off is plain grey */
+  --tone-on: #ffb340;
+  --tone-off: #8b8b94;
+  --tone-heat: #f97316;
+  --tone-cool: #3b9df8;
+  --title-color: var(--text-dim);
+  --title-icon: var(--text-dim);
+  --clock-tone: var(--text);
+  --room-tone: #6f6f78;
+  /* frosted cards keep the thin charcoal line */
+  --card-edge: var(--border);
+  --card-edge-glass-fill: 1;
+  --card-glass-fill: 0.92;
+  --shadow-card: none;
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+  --shadow-sm: none;
+}
+
+
 /* ---------- EnvView looks: EnvView's own colours (navy + indigo, or light).
    Solid cards (no photo wash), a 1 px line, the tile tone a step lighter. ---------- */
 

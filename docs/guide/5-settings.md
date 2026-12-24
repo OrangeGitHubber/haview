@@ -36,6 +36,9 @@ The same tiles in nine of the looks:
 **① Style**: the shapes.
 
 - **haview**: rounded cards with a soft glow and big state colours; room cards with photos.
+- **Round**: big round corners, a thin line and no glow, large numbers, and a pill behind the current
+  page's icon. A card in a state is coloured from corner to corner. Made for the Graphite colours,
+  works with any look.
 - **EnvView**: flat panels, row cards with a 24-hour strip, a details popup, an attention bar, and
   floors as groups.
 
@@ -46,7 +49,11 @@ alerts, floors). See [EnvView style](../envview-style.md).
 
 **② Colours**:
 
-- **One look**: pick one of the haview looks (Classic, Midnight glass, Warm dusk, Daylight), the
+Graphite is near-black and charcoal without a tint: colour appears only where it says something (a
+light on, heating, a door open).
+
+- **One look**: pick one of the haview looks (Classic, Midnight glass, Warm dusk, Daylight,
+  Graphite), the
   EnvView looks, or the weather looks. **Mode** can follow the device's light or dark setting.
 - **Follow the weather**: a look per kind of weather and time of day: sunny, cloudy, rain, storm,
   snow, fog, night, cold and hot. It reads your `weather.*` entity and `sun.sun`. A change must last

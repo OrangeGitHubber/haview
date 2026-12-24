@@ -177,8 +177,8 @@
 .clockTime {
   /* size comes inline (JS-measured auto or fixed option) */
   font-family: var(--font-display);
-  color: var(--accent); /* theme accent by default; option overrides */
-  font-weight: 700;
+  color: var(--clock-tone, var(--accent)); /* theme accent by default; option overrides */
+  font-weight: var(--num-weight, 700);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   transition: color 0.25s ease;
@@ -277,7 +277,7 @@
 .graphValue {
   font-size: calc(var(--fs-lg) * var(--card-scale, 1));
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: var(--num-weight, 700);
   font-variant-numeric: tabular-nums;
 }
 
@@ -586,7 +586,7 @@
 .tempTarget {
   font-size: 1.7rem;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: var(--num-weight, 700);
   min-width: 84px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -1441,7 +1441,7 @@
   width: var(--ti);
   height: var(--ti);
   margin-right: calc(var(--ti) * -0.15);
-  color: var(--accent);
+  color: var(--title-icon, var(--accent));
 }
 .titleRow {
   flex: 1 1 auto;
@@ -1616,4 +1616,44 @@ button.rowIcon:hover {
     top: 0.5em;
     right: 0.5em;
   }
+}
+
+/* ---------- Round style (html[data-shapes='round'], round.css) ----------
+   A card in a state takes its colour over the whole card, corner to corner,
+   with a clear edge and no glow. Off stays plain. */
+:global(html[data-shapes='round'][data-state-cards]:not([data-state-cards='off'])) .card[data-tone]:not(.rowCard) {
+  --tone-wash: 34%;
+  --tone-edge: 62%;
+  box-shadow: none;
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--tone) var(--tone-wash), transparent),
+      color-mix(in srgb, var(--tone) calc(var(--tone-wash) * 0.5), transparent)
+    ),
+    var(--surface-card, var(--surface));
+}
+
+:global(html[data-shapes='round'][data-state-cards='strong']) .card[data-tone]:not(.rowCard):not([data-tone='off']) {
+  --tone-wash: 62%;
+  --tone-edge: 95%;
+}
+
+:global(html[data-shapes='round'][data-state-cards]:not([data-state-cards='off'])) .card[data-tone='off']:not(.rowCard) {
+  --tone-wash: 0%;
+  --tone-edge: 0%;
+}
+
+/* grey on a coloured card reads badly: its title and small text go lighter */
+:global(html[data-shapes='round'][data-state-cards]:not([data-state-cards='off'])) .card[data-tone]:not([data-tone='off']):not(.rowCard) {
+  --title-color: var(--text);
+  --text-dim: color-mix(in srgb, var(--text) 78%, var(--tone));
+  --text-3: color-mix(in srgb, var(--text) 66%, var(--tone));
+}
+
+/* play / pause: the one button of the card that matters, white and round */
+:global(html[data-shapes='round']) .mBtnMain {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
 }

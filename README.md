@@ -43,7 +43,7 @@ it needs in Home Assistant, the settings, and troubleshooting, with screenshots.
 
 **Looks**
 
-- Fourteen looks, light, dark or automatic, your own accent colour, and background photos that change
+- Fifteen looks, light, dark or automatic, your own accent colour, and background photos that change
   with the time of day.
 - Looks and animated backgrounds can follow the weather ([more](docs/weather-looks.md)).
 - Settings → Look asks two things: the style (haview or EnvView shapes) and the colours (one look,
@@ -77,7 +77,7 @@ several times; the names link to how to set it up. The house, the people and the
 
 ### Looks
 
-The same tiles in nine of the fourteen [looks](docs/guide/5-settings.md#look):
+The same tiles in nine of the fifteen [looks](docs/guide/5-settings.md#look):
 
 ![The same tiles in nine looks: Midnight glass, Classic, Warm dusk, Daylight, EnvView, EnvView light, Sunny, Rain and Storm](docs/images/ex-looks.png)
 

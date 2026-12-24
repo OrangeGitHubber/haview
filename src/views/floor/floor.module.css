@@ -391,7 +391,7 @@
   background:
     radial-gradient(
       120% 90% at 15% 0%,
-      color-mix(in srgb, var(--accent) 26%, transparent),
+      color-mix(in srgb, var(--room-tone, var(--accent)) 26%, transparent),
       transparent 70%
     ),
     var(--surface-card, var(--surface));
@@ -436,7 +436,7 @@
   bottom: -8cqi;
   width: 62cqi;
   height: 62cqi;
-  color: var(--accent);
+  color: var(--room-tone, var(--accent));
   opacity: 0.1;
   pointer-events: none;
 }
@@ -463,8 +463,8 @@
   width: 2.6em;
   height: 2.6em;
   border-radius: 0.8em;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--room-tone, var(--accent)) 18%, transparent);
+  color: var(--room-tone, var(--accent));
   font-size: 7cqi;
 }
 
@@ -544,7 +544,7 @@
   background:
     radial-gradient(
       120% 160% at 0% 0%,
-      color-mix(in srgb, var(--accent) 24%, transparent),
+      color-mix(in srgb, var(--room-tone, var(--accent)) 24%, transparent),
       transparent 70%
     ),
     var(--surface-card, var(--surface));
@@ -827,4 +827,9 @@
 :global(html[data-shapes='flat']) .room {
   box-shadow: none;
   border-radius: var(--radius-panel, var(--radius));
+}
+
+/* Graphite look: a room has colour only while a light is on in it */
+:global(html[data-look='graphite']) .lit {
+  --room-tone: var(--tone-on);
 }

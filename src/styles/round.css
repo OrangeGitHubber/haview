@@ -1,0 +1,138 @@
+/*
+ * Round style (Settings → Look → Style → Round): html[data-shapes='round'].
+ * Big round corners, a thin line instead of a glow, room around the content,
+ * large tight Inter numbers, and a navigation whose current page is a pill
+ * behind the icon. Shapes only: the colours stay the look's (Graphite was
+ * drawn for it). Rules for module classes live next to them, under the same
+ * attribute.
+ */
+
+html[data-shapes='round'] {
+  /* cq* is the grid tile's own box, so a small tile gets a smaller corner and
+     less padding; outside a tile the first value wins */
+  --radius: min(1.6rem, 17cqmin);
+  --radius-sm: 0.85rem;
+  --card-pad: clamp(0.6rem, 7cqmin, 1.15rem);
+  --shadow-card: none;
+  --shadow-sm: none;
+  /* the big readouts: Inter, semibold and tight */
+  --font-display: var(--font-ui);
+  --num-weight: 600;
+  --num-spacing: -0.035em;
+}
+
+/* ---------- navigation ---------- */
+
+html[data-shapes='round'] .nav {
+  background: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: transparent;
+}
+
+html[data-shapes='round'] .nav-item {
+  position: relative;
+  background: none;
+  font-weight: 600;
+}
+
+html[data-shapes='round'] .nav-item svg {
+  box-sizing: border-box;
+  width: 3.3rem;
+  height: 1.8rem;
+  padding: 0.22rem 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition: background 0.15s ease;
+}
+
+html[data-shapes='round'] .nav-item:hover svg {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+html[data-shapes='round'] .nav-item.active {
+  color: var(--text);
+}
+
+html[data-shapes='round'] .nav-item.active svg {
+  fill: var(--accent);
+  border-color: var(--border);
+  background: var(--accent-dim);
+}
+
+/* something on that page needs you: a red dot on its icon */
+html[data-shapes='round'] .nav-item:has(.nav-status[data-tone='warn'])::before {
+  content: '';
+  position: absolute;
+  top: 0.35rem;
+  left: calc(50% + 0.95rem);
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+@media (min-width: 768px) {
+  html[data-shapes='round']:not([data-nav='dock']) .nav-item {
+    gap: 3px;
+    padding: 6px 0;
+  }
+
+  html[data-shapes='round'] .nav-status[data-tone='warn'] {
+    color: var(--red);
+  }
+}
+
+/* dock: the whole button is the pill already, so the icon needs none */
+html[data-shapes='round'][data-nav='dock'] .nav {
+  border-color: var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+
+html[data-shapes='round'][data-nav='dock'] .nav-item {
+  border-radius: 999px;
+}
+
+html[data-shapes='round'][data-nav='dock'] .nav-item svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+html[data-shapes='round'][data-nav='dock'] .nav-item.active {
+  background: var(--text);
+  color: var(--bg);
+}
+
+html[data-shapes='round'][data-nav='dock'] .nav-item.active svg {
+  fill: var(--bg);
+}
+
+html[data-shapes='round'][data-nav='dock'] .nav-item.active .nav-status {
+  color: inherit;
+  opacity: 0.7;
+}
+
+html[data-shapes='round'][data-nav='dock'] .nav-item::before {
+  left: 1.9rem;
+  top: 0.45rem;
+}
+
+/* phones: five or six tabs share the width */
+@media (max-width: 767px) {
+  html[data-shapes='round']:not([data-nav='dock']) .nav-item svg {
+    width: min(3.2rem, 100%);
+    height: 1.8rem;
+    padding: 0.2rem 0;
+  }
+}
+
+/* ---------- dialogs ---------- */
+
+html[data-shapes='round'] .modal-panel {
+  border-radius: 1.6rem;
+}

@@ -10,6 +10,7 @@ import './styles/fonts.css';
 import './styles/theme.css';
 import './styles/base.css';
 import './styles/envview.css';
+import './styles/round.css';
 
 // ask the container whether it's configured, then load the shared profile and
 // connect to HA through the proxy

@@ -1197,3 +1197,9 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* Round style (round.css): big corners need more room beside the text; a
+   low tile keeps the usual padding (6cqmin is then the smaller one) */
+:global(html[data-shapes='round']) .tileItem .itemContent {
+  --card-pad: max(calc(var(--tile-u) * 0.1), min(1.1rem, 6cqmin));
+}

@@ -31,7 +31,7 @@
   --act: var(--text-3);
 }
 [data-doing='cleaning'] {
-  --act: var(--accent);
+  --act: var(--tone-on, var(--accent));
 }
 [data-doing='returning'],
 [data-doing='charging'] {
@@ -626,4 +626,33 @@
 /* room names keep their own capitals */
 .plain {
   text-transform: none;
+}
+
+/* Round style: a working vacuum is coloured over its whole panel */
+:global(html[data-shapes='round']) .panel {
+  border-radius: 1.1rem;
+  padding: 10px clamp(9px, 3cqi, 14px);
+}
+
+:global(html[data-shapes='round'][data-state-cards='soft']) .panel {
+  --tone-wash: 34%;
+  --tone-edge: 62%;
+}
+
+:global(html[data-shapes='round'][data-state-cards='strong']) .panel {
+  --tone-wash: 60%;
+  --tone-edge: 95%;
+}
+
+/* one panel fills its card, which already has the round corner: a second one
+   would cut into the text */
+:global(html[data-shapes='round']) .card > .grid > .panel:only-child {
+  border-radius: 0;
+  padding: 0;
+}
+
+/* grey on a coloured panel reads badly */
+:global(html[data-shapes='round'][data-state-cards]:not([data-state-cards='off'])) .panel:is([data-doing='cleaning'], [data-doing='error']) {
+  --text-dim: color-mix(in srgb, var(--text) 80%, var(--act));
+  --text-3: color-mix(in srgb, var(--text) 66%, var(--act));
 }

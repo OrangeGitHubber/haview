@@ -41,7 +41,8 @@ the websocket always finishes the strip up to now, so a light switched a moment 
 ## Code
 
 - Settings: `shapes`, `cardLayout`, `historyStrip`, `devicePopup` (AppSettings), `header.alertStyle`,
-  `floorOptions[floor].style = 'groups'`; `<html data-shapes="flat">` and `data-card-layout="row"`
+  `floorOptions[floor].style = 'groups'`; `<html data-shapes="flat">` (`round` is the Round style,
+  `src/styles/round.css`) and `data-card-layout="row"`
 - Chooser: `src/views/settings/LookChooser.tsx` (Style, Colours, Now showing); `applyStyle` and
   `styleOf` in `EnvViewStyleSettings.tsx`
 - Looks: `envview`, `envlight` (family `envview`) in `src/lib/looks.ts` and `src/styles/theme.css`
