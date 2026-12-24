@@ -266,6 +266,18 @@ export const elementDefs: Record<string, ElementDef> = {
     freeSize: true,
     fit: false,
   },
+  headsup: {
+    type: 'headsup',
+    title: 'Heads-up',
+    load: () => import('../elements/HeadsUp'),
+    optionsLoader: () => import('../elements/HeadsUpOptionsEditor'),
+    defaultSize: { w: 8, h: 5 },
+    minSize: { w: 3, h: 2 },
+    tiles: ['s', 'm', 'l', 'w', 'xl', 'full'],
+    defaultTile: 'm',
+    freeSize: true,
+    fit: false,
+  },
   popup: {
     type: 'popup',
     title: 'Collection',

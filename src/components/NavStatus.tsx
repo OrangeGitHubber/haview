@@ -6,7 +6,7 @@ import { placesOf, type EntityPlace } from '../lib/ha/areaOf';
 import { helpOf } from '../lib/ha/vacuumHelp';
 import { conditionLabel } from '../views/main/weather/weatherIcons';
 import { ACTION_LABEL, actionOf, currentOf, deg } from '../elements/thermostatModel';
-import { useCountedLights } from './PageHeader';
+import { useCountedLights } from './HousePills';
 
 /**
  * The live line under a page name in the navigation: what you would open the

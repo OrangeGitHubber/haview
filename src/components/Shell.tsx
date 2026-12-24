@@ -1,6 +1,7 @@
 import { settings } from '../lib/settings';
 import { currentRoute, pageOfRoute } from '../lib/router';
 import { PageHeader } from './PageHeader';
+import { pillsOnCards } from '../lib/pills';
 import { AuroraBackground } from './AuroraBackground';
 import { haBase } from '../lib/config';
 import { minuteTick } from '../lib/clock';
@@ -54,6 +55,7 @@ export function Shell() {
   let aurora = false;
   let glass = 50;
   let header: string | null = null;
+  let skip: ReturnType<typeof pillsOnCards>;
   const known = pinInfo.value !== null;
   const locked = !known || (!!pinInfo.value?.required && unlockUntil.value === 0);
   useEffect(() => {
@@ -72,6 +74,7 @@ export function Shell() {
     const hdr = settings.value.pageHeader;
     if (page.kind !== 'floor' && (hdr === 'all' || (hdr === 'main' && page.id === pages[0]?.id)))
       header = page.title;
+    skip = pillsOnCards(page.elements);
     const ht = settings.value.header.pageTitle;
     if (header !== null && (ht === 'hide' || (ht === 'hideMain' && page.id === pages[0]?.id)))
       header = '';
@@ -159,7 +162,7 @@ export function Shell() {
       <StatusBanner />
       <Nav />
       <main class="shell-main">
-        {header !== null && <PageHeader title={header} />}
+        {header !== null && <PageHeader title={header} skip={skip} />}
         {content}
       </main>
       {nightDim && (

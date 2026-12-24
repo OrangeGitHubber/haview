@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { MdiIcon } from '../../components/MdiIcon';
-import { useCountedLights } from '../../components/PageHeader';
+import { useCountedLights } from '../../components/HousePills';
 import { can, doingOf } from '../../elements/vacuumModel';
 import { useEntitiesByDomain, useEntity } from '../../lib/ha/entities';
 import { callSvc } from '../../lib/ha/service';
@@ -95,10 +95,11 @@ export function QuickActions() {
           onTap={() => tap('lock', false, () => void callSvc('lock', 'lock', undefined, { entity_id: open }))}
         />
       )}
-      {o.extra.map((id) => (
+      {o.extra.map(({ id, name }) => (
         <Extra
           key={id}
           id={id}
+          name={name.trim()}
           sure={sure === id}
           onTap={() => tap(id, true, () => void callSvc(id.split('.')[0], 'turn_on', undefined, { entity_id: id }))}
         />
@@ -107,14 +108,15 @@ export function QuickActions() {
   );
 }
 
-function Extra({ id, sure, onTap }: { id: string; sure: boolean; onTap: () => void }) {
+function Extra({ id, name, sure, onTap }: { id: string; name: string; sure: boolean; onTap: () => void }) {
   const e = useEntity(id).value;
   const off = !e || e.state === 'unavailable';
   const own = e?.attributes.icon;
+  const label = name || displayName(e, id);
   return (
     <Action
-      icon={typeof own === 'string' ? own : id.startsWith('scene.') ? 'mdi:palette' : 'mdi:script-text-outline'}
-      label={displayName(e, id)}
+      icon={typeof own === 'string' ? own : /night|bed ?time/i.test(label) ? 'mdi:weather-night' : id.startsWith('scene.') ? 'mdi:palette' : 'mdi:script-text-outline'}
+      label={label}
       note={off ? 'Offline' : id.startsWith('script.') && e.state === 'on' ? 'Running' : ''}
       sure={sure}
       disabled={off}

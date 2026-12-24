@@ -5,7 +5,7 @@ import { isSettingEntity, labelsOf } from '../lib/ha/registryFlags';
 import { isLightEntity, isLightSwitch } from '../lib/lightish';
 import { displayName } from '../lib/names';
 import { ensureLabels, haLabels, labelName } from '../lib/ha/labels';
-import { useCountedLights } from './PageHeader';
+import { useCountedLights } from './HousePills';
 import { Section, Field, CheckItem } from './OptionsDialog';
 import { InfoButton, InfoText, useInfo } from './InfoTip';
 import {

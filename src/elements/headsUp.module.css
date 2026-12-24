@@ -1,0 +1,66 @@
+.card {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.pills {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  /* room for the pills' shadow inside the scroll box */
+  margin: 0 -4px;
+  padding: 0 4px 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* a long name goes to a second line instead of running out of the card */
+.pills > * {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.pills > * > svg {
+  flex: none;
+}
+
+.pills:empty {
+  display: none;
+}
+
+.calm {
+  display: none;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.calm svg {
+  width: 1.5em;
+  height: 1.5em;
+  color: var(--green);
+}
+
+.pills:empty + .calm {
+  display: flex;
+}
+
+/* the narrowest cards: "unlocked" still fits on one line */
+@container (max-width: 180px) {
+  .pills > * {
+    padding-inline: 9px;
+    font-size: var(--fs-xs);
+  }
+}

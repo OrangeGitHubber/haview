@@ -167,7 +167,7 @@ A new scan or list shows after reloading the page. No restart is needed.
 | Tapping a light | **Switch it** (default), or **Show details**                      |
 | Furniture       | Shows the beds and cabinets the scan found. On by default         |
 | Quick actions   | The row of large buttons. On by default                           |
-| More buttons    | Scripts and scenes of Home Assistant to add to that row           |
+| More buttons    | Scripts and scenes of Home Assistant to add to that row, each with a name of your own if you like |
 
 ### Good to know
 

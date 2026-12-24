@@ -21,6 +21,7 @@ settings, from left to right and top to bottom.
 | History graph | A number sensor kept by the Recorder | [History graph](#history-graph) |
 | Thermostats | `climate` entities | [Thermostats](#thermostats) |
 | House timeline | Nothing extra | [House timeline](#house-timeline) |
+| Heads-up | Nothing extra | [Heads-up](#heads-up) |
 | Energy use | Power or energy sensors | [Energy use](#energy-use) |
 | Alert ribbon | Rules you make | [Alert ribbon](#alert-ribbon) |
 | Collection | Cards you put in it | [Collections](2-pages.md#collections) |
@@ -548,8 +549,6 @@ themselves when they belong to the same device.
 The same popup opens from a vacuum's device card. It closes by itself after the time set for the
 weather popup ([header options](4-header-and-alarms.md)).
 
-[← Pages](2-pages.md) · [Guide](README.md) · Next: [Header, pills and alarms →](4-header-and-alarms.md)
-
 ## House timeline
 
 What happened at home, newest first, in plain words: "Garage door was open 4 min", "Alex came home,
@@ -564,3 +563,19 @@ locks, people, robot vacuums, thermostats and water leak sensors.
 - **Leave out:** single devices, such as a door that is used all day.
 - A door that opens a few times in a row is one row: "was open 3 times, 14 s in total". Moments a
   sensor was offline are skipped.
+
+## Heads-up
+
+The [pills of the header](4-header-and-alarms.md) together in one card, the ones you pick: lights on, a
+door that is open, a robot that is stuck, low batteries, packages, your own alert pills. Tap one for the
+same list as in the header. With nothing to report the card says **All quiet**.
+
+**Needs:** nothing extra. The pills follow **Settings → Header** for what counts as a light, the light
+groups and your own rules, also when the pill itself is off there.
+
+- **Pills on this card** and **Your alert pills:** untick what you don't want on it.
+- **Show them in the header too:** off by default, so on this page the header leaves these pills to the
+  card. Other pages keep them in the header. A water leak always stays in the header as well.
+- You can have more than one, for example one for doors and locks and one for batteries.
+
+[← Pages](2-pages.md) · [Guide](README.md) · Next: [Header, pills and alarms →](4-header-and-alarms.md)
