@@ -1,8 +1,8 @@
+import { Glyph } from '../components/Glyph';
 import { useState } from 'preact/hooks';
 import { OptionsDialog, Section, Field, WideField } from '../components/OptionsDialog';
 import { settings, addPage, updateElementOptions, renamePage, setPageIcon } from '../lib/settings';
 import { navigate } from '../lib/router';
-import { iconPath } from '../lib/icons';
 import { IconPickerModal } from '../views/settings/IconPickerModal';
 import type { PopupOptions } from './PopupCard';
 import type { EditorProps } from './domainOptionsEditor';
@@ -114,7 +114,7 @@ export default function PopupOptionsEditor({ pageId, element, onClose }: EditorP
                 onClick={() => setIconPickerOpen(true)}
               >
                 <svg viewBox="0 0 24 24">
-                  <path d={iconPath(o.icon || linked.icon || 'home')} fill="currentColor" />
+                  <Glyph name={o.icon || linked.icon || 'home'} />
                 </svg>
               </button>
             </Field>

@@ -815,6 +815,7 @@ html[data-nav='dock'] .nav-item.active {
 
 html[data-nav='dock'] .nav-item.active svg {
   fill: var(--accent);
+  color: var(--accent);
 }
 
 /* Settings: icon only, set apart by a thin divider */

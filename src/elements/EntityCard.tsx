@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
 import { useEntity } from '../lib/ha/entities';
@@ -592,7 +593,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
                 aria-label={`More controls: ${name}`}
               >
                 <svg viewBox="0 0 24 24">
-                  <path d={CHEVRON} fill="currentColor" />
+                  <Glyph name="chevron" d={CHEVRON} />
                 </svg>
               </button>
             )}
@@ -699,7 +700,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
                 aria-label={`More controls: ${name}`}
               >
                 <svg viewBox="0 0 24 24">
-                  <path d={CHEVRON} fill="currentColor" />
+                  <Glyph name="chevron" d={CHEVRON} />
                 </svg>
               </button>
             )}
@@ -810,7 +811,7 @@ export default function EntityCard({ element, editing }: ElementProps) {
               aria-label={`More controls: ${name}`}
             >
               <svg viewBox="0 0 24 24">
-                <path d={CHEVRON} fill="currentColor" />
+                <Glyph name="chevron" d={CHEVRON} />
               </svg>
             </button>
           )}

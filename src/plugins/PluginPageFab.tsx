@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import { useState } from 'preact/hooks';
 import { Modal } from '../components/Modal';
 import { openSettings } from '../views/settings/openSettings';
@@ -21,7 +22,7 @@ export function PluginPageFab({ pluginId }: { pluginId?: string }) {
     <>
       <button class={grid.fab} onClick={() => setOpen(true)} aria-label="Edit this page">
         <svg viewBox="0 0 24 24">
-          <path d={PENCIL} fill="currentColor" />
+          <Glyph name="pencil" d={PENCIL} />
         </svg>
       </button>
       {open && (

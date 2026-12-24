@@ -1,3 +1,4 @@
+import { Glyph } from '../../../components/Glyph';
 import { useState } from 'preact/hooks';
 import type { HassEntity } from 'home-assistant-js-websocket';
 import { usePersonInfo, initials, CAR_ICON, HOME_ICON } from '../../people/personInfo';
@@ -55,7 +56,7 @@ export function FamilyPerson({
     <span class={styles.chip}>
       {(p.driving || p.isHome) && (
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d={p.driving ? CAR_ICON : HOME_ICON} fill="currentColor" />
+          <Glyph name={p.driving ? 'car' : 'home'} d={p.driving ? CAR_ICON : HOME_ICON} />
         </svg>
       )}
       {stateLabel}

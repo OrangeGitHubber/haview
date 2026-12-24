@@ -1,3 +1,4 @@
+import { Glyph } from '../../components/Glyph';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useCalendarEvents, calendarColor } from './useCalendarEvents';
 import { settings } from '../../lib/settings';
@@ -334,7 +335,7 @@ export function WeekCalendar({ element }: ElementProps) {
         <h2 class={`${styles.weekTitle} card-title`} data-fit-ignore>
           {opt.icon && pageIcons[opt.icon] && (
             <svg class={styles.weekIcon} viewBox="0 0 24 24" aria-hidden="true">
-              <path d={pageIcons[opt.icon]} fill="currentColor" />
+              <Glyph name={opt.icon} />
             </svg>
           )}
           {/* a tile that switched to the list says so, unless titled by hand */}

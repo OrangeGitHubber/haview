@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import type { ComponentChildren, JSX } from 'preact';
 import { GEAR_ICON } from '../lib/icons';
 import { useRef } from 'preact/hooks';
@@ -142,7 +143,7 @@ export function GridItem({
             aria-label="Remove element"
           >
             <svg viewBox="0 0 24 24">
-              <path d={X_ICON} fill="currentColor" />
+              <Glyph name="x" d={X_ICON} />
             </svg>
           </button>
           {onSize && tile && (
@@ -179,7 +180,7 @@ export function GridItem({
               aria-label="Element settings"
             >
               <svg viewBox="0 0 24 24">
-                <path d={GEAR_ICON} fill="currentColor" />
+                <Glyph name="gear" d={GEAR_ICON} />
               </svg>
             </button>
           )}

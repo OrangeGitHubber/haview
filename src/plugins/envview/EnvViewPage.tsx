@@ -1,3 +1,4 @@
+import { Glyph } from '../../components/Glyph';
 import { useMemo, useState } from 'preact/hooks';
 import { encode } from 'uqr';
 import { settings } from '../../lib/settings';
@@ -368,7 +369,7 @@ function DeviceIcon({ device: d }: { device: Device }) {
         />
       ) : (
         <svg viewBox="0 0 24 24">
-          <path d={KIND_ICONS[d.kind ?? 'other'] ?? KIND_ICONS.other} />
+          <Glyph name={d.kind ?? 'other'} d={KIND_ICONS[d.kind ?? 'other'] ?? KIND_ICONS.other} />
         </svg>
       )}
     </span>

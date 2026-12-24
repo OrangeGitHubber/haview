@@ -1,3 +1,4 @@
+import { Glyph } from '../../components/Glyph';
 import { useState } from 'preact/hooks';
 import {
   settings,
@@ -9,7 +10,6 @@ import {
   movePage,
 } from '../../lib/settings';
 import { currentRoute, navigate } from '../../lib/router';
-import { iconPath } from '../../lib/icons';
 import { IconPickerModal } from './IconPickerModal';
 import styles from './settings.module.css';
 
@@ -38,7 +38,7 @@ export function PagesEditor() {
               aria-label={`Change icon for ${p.title}`}
             >
               <svg viewBox="0 0 24 24">
-                <path d={iconPath(p.icon)} fill="currentColor" />
+                <Glyph name={p.icon} />
               </svg>
             </button>
             <input

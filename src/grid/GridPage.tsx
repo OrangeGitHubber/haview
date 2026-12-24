@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   settings,
@@ -21,7 +22,6 @@ import { AsyncView } from '../components/AsyncView';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { IconPickerModal } from '../views/settings/IconPickerModal';
-import { iconPath } from '../lib/icons';
 import { GridItem } from './GridItem';
 import { AddElementModal } from './AddElementModal';
 import { editOnArrive, openPageForEditing, pageEditing } from './editMode';
@@ -346,7 +346,7 @@ export default function GridPage({
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', width: 'fit-content' }}
               >
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                  <path d={iconPath(page.icon)} fill="currentColor" />
+                  <Glyph name={page.icon} />
                 </svg>
                 Change…
               </button>
@@ -983,7 +983,7 @@ export default function GridPage({
             aria-label="Edit layout"
           >
             <svg viewBox="0 0 24 24">
-              <path d={PENCIL} fill="currentColor" />
+              <Glyph name="pencil" d={PENCIL} />
             </svg>
           </button>
         )}
@@ -1289,7 +1289,7 @@ export default function GridPage({
           aria-label="Edit layout"
         >
           <svg viewBox="0 0 24 24">
-            <path d={PENCIL} fill="currentColor" />
+            <Glyph name="pencil" d={PENCIL} />
           </svg>
         </button>
       )}

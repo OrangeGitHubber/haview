@@ -33,7 +33,7 @@ const STYLES: { id: StyleId; name: string; tag?: string; text: string }[] = [
   {
     id: 'round',
     name: 'Round',
-    text: 'Big round corners, a thin line and no glow, large numbers, a pill in the navigation. Made for the Graphite colours.',
+    text: 'Big round corners, a thin line and no glow, large numbers, thin icons, a pill in the navigation. Made for the Graphite colours.',
   },
   {
     id: 'envview',
@@ -98,7 +98,7 @@ export function StyleChooser({ Row }: { Row: FunctionComponent<RowProps> }) {
         onClick={() => setFine(!fine)}
         aria-expanded={fine}
       >
-        {fine ? '▾' : '▸'} Fine-tune the style (6 parts)
+        {fine ? '▾' : '▸'} Fine-tune the style (7 parts)
         {current === 'custom' && <span class={styles.customTag}>Custom</span>}
       </button>
       {fine && (

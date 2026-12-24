@@ -36,13 +36,13 @@ The same tiles in nine of the looks:
 **① Style**: the shapes.
 
 - **haview**: rounded cards with a soft glow and big state colours; room cards with photos.
-- **Round**: big round corners, a thin line and no glow, large numbers, and a pill behind the current
-  page's icon. A card in a state is coloured from corner to corner. Made for the Graphite colours,
+- **Round**: big round corners, a thin line and no glow, large numbers, thin outline icons, and a pill
+  behind the current page's icon. A card in a state is coloured from corner to corner. Made for the Graphite colours,
   works with any look.
 - **EnvView**: flat panels, row cards with a 24-hour strip, a details popup, an attention bar, and
   floors as groups.
 
-**Fine-tune the style** sets the six parts one by one (shapes, cards, 24-hour strip, device popup,
+**Fine-tune the style** sets the seven parts one by one (shapes, cards, icons, 24-hour strip, device popup,
 alerts, floors). See [EnvView style](../envview-style.md).
 
 ![The Home page in the EnvView style](../images/envview-style.png)

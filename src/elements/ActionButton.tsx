@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
@@ -5,7 +6,6 @@ import { MdiIcon } from '../components/MdiIcon';
 import { minuteTick } from '../lib/clock';
 import { fmtTime, startOfDay } from '../lib/datetime';
 import { useEntity } from '../lib/ha/entities';
-import { iconPath } from '../lib/icons';
 import { displayName } from '../lib/names';
 import { start, type StartButton } from '../lib/startButtons';
 import styles from './actionButton.module.css';
@@ -63,7 +63,7 @@ export function StartIcon({ button, label, entity }: { button: StartButton; labe
   if (button.icon)
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d={iconPath(button.icon)} fill="currentColor" />
+        <Glyph name={button.icon} />
       </svg>
     );
   const own = entity?.attributes.icon;

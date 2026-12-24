@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import { useState } from 'preact/hooks';
 import { DEVICE_TYPES, type DeviceType } from './deviceTypes';
 import {
@@ -192,7 +193,7 @@ export function TrafficSectionsEditor({
               <button class={styles.groupHead} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)}>
                 {s.icon ? (
                   <svg class={styles.typeIcon} viewBox="0 0 24 24" aria-hidden="true">
-                    <path d={DEVICE_TYPES.find((t) => t.id === s.icon)?.icon ?? ''} fill="currentColor" />
+                    <Glyph name={s.icon} d={DEVICE_TYPES.find((t) => t.id === s.icon)?.icon ?? ''} />
                   </svg>
                 ) : (
                   <span class={styles.typeIcon} />

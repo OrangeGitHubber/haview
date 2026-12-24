@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import { pageIcons } from '../lib/icons';
 import el from './elements.module.css';
 
@@ -7,7 +8,7 @@ export function TitleIcon({ name }: { name: string }) {
   if (!d) return null;
   return (
     <svg class={el.titleIcon} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={d} fill="currentColor" />
+      <Glyph name={name} d={d} />
     </svg>
   );
 }

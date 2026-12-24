@@ -393,6 +393,8 @@ export interface AppSettings {
   cardLayout: 'classic' | 'row';
   /** 24-hour on/open strip: nowhere, in the device popup, or on row cards too */
   historyStrip: 'off' | 'popup' | 'cards';
+  /** icons: haview's filled ones, or thin outlines (components/Glyph.tsx) */
+  iconStyle: 'filled' | 'outline';
   /** device popup: the big card ('card') or EnvView's details ('details':
       status line, controls, last 24 hours, facts) */
   devicePopup: 'card' | 'details';
@@ -557,6 +559,7 @@ function defaults(): AppSettings {
     shapes: 'haview',
     cardLayout: 'classic',
     historyStrip: 'off',
+    iconStyle: 'filled',
     devicePopup: 'card',
     pageHeader: 'off',
     header: DEFAULT_HEADER,
@@ -858,6 +861,7 @@ function normalize(raw: unknown): AppSettings {
     navStatus: r.navStatus === true,
     shapes: r.shapes === 'flat' || r.shapes === 'round' ? r.shapes : 'haview',
     cardLayout: r.cardLayout === 'row' ? 'row' : 'classic',
+    iconStyle: r.iconStyle === 'outline' ? 'outline' : 'filled',
     historyStrip: r.historyStrip === 'popup' || r.historyStrip === 'cards' ? r.historyStrip : 'off',
     devicePopup: r.devicePopup === 'details' ? 'details' : 'card',
     pageHeader: r.pageHeader === 'main' || r.pageHeader === 'all' ? r.pageHeader : 'off',

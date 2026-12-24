@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph';
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Modal } from './Modal';
@@ -381,7 +382,7 @@ export function OptionsDialog({
         <div class={`${opt.footerRow} ${opt.footerSplit}`}>
           <button class={opt.removeBtn} onClick={remove}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={TRASH_ICON} fill="currentColor" />
+              <Glyph name="trash" d={TRASH_ICON} />
             </svg>
             {removeLabel}
           </button>

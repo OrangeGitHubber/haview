@@ -1,3 +1,4 @@
+import { Glyph } from '../../components/Glyph';
 import { OptionsDialog, Section, Field, WideField } from '../../components/OptionsDialog';
 import { settings, updateElementOptions } from '../../lib/settings';
 import { useEntitiesByDomain } from '../../lib/ha/entities';
@@ -298,7 +299,7 @@ export default function CalendarOptionsEditor({
                 aria-label={`Icon: ${name}`}
               >
                 <svg viewBox="0 0 24 24">
-                  <path d={path} fill="currentColor" />
+                  <Glyph name={name} d={path} />
                 </svg>
               </button>
             ))}

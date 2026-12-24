@@ -1,3 +1,4 @@
+import { Glyph } from '../../components/Glyph';
 import { PinSettings } from './PinSettings';
 import { HistoryView } from '../../components/HistoryView';
 import { useEffect, useState } from 'preact/hooks';
@@ -211,7 +212,7 @@ export default function SettingsView() {
             aria-current={c.id === cat ? 'page' : undefined}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={ICON[c.id]} fill="currentColor" />
+              <Glyph name={c.id} d={ICON[c.id]} />
             </svg>
             {c.label}
           </button>

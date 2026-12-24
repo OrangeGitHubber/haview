@@ -10,7 +10,7 @@ kiosk and a phone can differ.
 
 1. **Style**: two cards, *haview* (rounded, glowing tiles) and *EnvView* (flat rows with a strip),
    each drawn in the current colours. Picking one sets all the parts below at once; it never
-   changes the colours. "Fine-tune the style" opens the six parts; a mix shows as *Custom*.
+   changes the colours. "Fine-tune the style" opens the seven parts; a mix shows as *Custom*.
 2. **Colours**: *One look* (looks grouped as haview, EnvView and Weather looks) or *Follow the
    weather* (a look per kind of weather, with "Start from" sets: Weather, haview or EnvView looks;
    see [weather looks](weather-looks.md)).
@@ -48,6 +48,9 @@ the websocket always finishes the strip up to now, so a light switched a moment 
 - Looks: `envview`, `envlight` (family `envview`) in `src/lib/looks.ts` and `src/styles/theme.css`
 - Flat shapes: `src/styles/envview.css`, plus `:global(html[data-shapes='flat'])` rules beside the
   module classes they change
+- Icons: `iconStyle` ('filled' or 'outline'), `src/components/Glyph.tsx` and `MdiIcon.tsx`; the outline
+  drawings are in `src/lib/lineIcons.ts`, made by `scripts/line-icons.mjs` from Lucide (ISC license, in
+  `public/licenses/lucide.txt`)
 - Row card: the `rowLayout` branch in `src/elements/EntityCard.tsx` (an element with
   `options.layout: 'classic'` keeps the classic card)
 - Details popup: `src/elements/DeviceDetails.tsx` (from `DevicePopup.tsx`)

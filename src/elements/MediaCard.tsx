@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import { displayName } from '../lib/names';
 import { useEffect, useState } from 'preact/hooks';
 import type { HassEntity } from '../lib/types';
@@ -91,7 +92,7 @@ export default function MediaCard({ element }: ElementProps) {
         ) : (
           <div class={styles.mediaArtFallback}>
             <svg viewBox="0 0 24 24">
-              <path d={NOTE} fill="currentColor" />
+              <Glyph name="note" d={NOTE} />
             </svg>
           </div>
         )}
@@ -104,7 +105,7 @@ export default function MediaCard({ element }: ElementProps) {
       <div class={styles.mediaControls}>
         <button class={styles.mBtn} onClick={() => svc('media_previous_track')} aria-label="Previous">
           <svg viewBox="0 0 24 24">
-            <path d={PREV} fill="currentColor" />
+            <Glyph name="prev" d={PREV} />
           </svg>
         </button>
         <button
@@ -113,12 +114,12 @@ export default function MediaCard({ element }: ElementProps) {
           aria-label="Play/pause"
         >
           <svg viewBox="0 0 24 24">
-            <path d={playing ? PAUSE : PLAY} fill="currentColor" />
+            <Glyph name={playing ? 'pause' : 'play'} d={playing ? PAUSE : PLAY} />
           </svg>
         </button>
         <button class={styles.mBtn} onClick={() => svc('media_next_track')} aria-label="Next">
           <svg viewBox="0 0 24 24">
-            <path d={NEXT} fill="currentColor" />
+            <Glyph name="next" d={NEXT} />
           </svg>
         </button>
         {vol !== null && (

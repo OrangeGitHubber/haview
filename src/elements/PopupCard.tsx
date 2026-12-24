@@ -1,7 +1,7 @@
+import { Glyph } from '../components/Glyph';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { settings } from '../lib/settings';
 import { navigate } from '../lib/router';
-import { iconPath } from '../lib/icons';
 import { Modal } from '../components/Modal';
 import { AsyncView } from '../components/AsyncView';
 import GridPage from '../grid/GridPage';
@@ -82,7 +82,7 @@ export default function PopupCard({ element }: ElementProps) {
           title="Open collection to add devices"
         >
           <svg class={styles.panelEmptyIcon} viewBox="0 0 24 24" aria-hidden="true">
-            <path d={iconPath(icon)} fill="currentColor" />
+            <Glyph name={icon} />
           </svg>
           <span class={styles.panelEmptyTitle}>{title}</span>
           <span class={styles.panelEmptyHint}>Empty — tap to add devices</span>
@@ -94,7 +94,7 @@ export default function PopupCard({ element }: ElementProps) {
       <div class={styles.panel}>
         <button class={styles.panelHead} onClick={() => navigate(target.id)} title="Open collection">
           <svg class={styles.panelHeadIcon} viewBox="0 0 24 24" aria-hidden="true">
-            <path d={iconPath(icon)} fill="currentColor" />
+            <Glyph name={icon} />
           </svg>
           <span class={styles.panelTitle} data-fit-ignore>
             {title}
@@ -170,7 +170,7 @@ export default function PopupCard({ element }: ElementProps) {
                   onClick={() => sub && navigate(sub.id)}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d={iconPath(po.icon || sub?.icon || 'home')} fill="currentColor" />
+                    <Glyph name={po.icon || sub?.icon || 'home'} />
                   </svg>
                   <span>{po.title?.trim() || sub?.title || 'Collection'}</span>
                 </button>
@@ -233,7 +233,7 @@ export default function PopupCard({ element }: ElementProps) {
     <>
       <button class={`${elementStyles.card} ${styles.trigger}`} onClick={() => setOpen(true)}>
         <svg class={styles.triggerIcon} viewBox="0 0 24 24" aria-hidden="true">
-          <path d={iconPath(icon)} fill="currentColor" />
+          <Glyph name={icon} />
         </svg>
         <span class={styles.triggerLabel}>{title}</span>
       </button>
@@ -241,7 +241,7 @@ export default function PopupCard({ element }: ElementProps) {
         <Modal onClose={() => setOpen(false)} maxWidth={1100}>
           <header class={styles.popupHeader}>
             <svg class={styles.popupHeaderIcon} viewBox="0 0 24 24" aria-hidden="true">
-              <path d={iconPath(icon)} fill="currentColor" />
+              <Glyph name={icon} />
             </svg>
             <span class={styles.popupHeaderTitle}>{title}</span>
             <button class={styles.popupClose} onClick={() => setOpen(false)} aria-label="Close">

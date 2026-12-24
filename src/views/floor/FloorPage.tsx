@@ -1,3 +1,4 @@
+import { Glyph } from '../../components/Glyph';
 import { at } from '../../lib/base';
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
@@ -111,7 +112,7 @@ export default function FloorPage({ pageId }: { pageId: string }) {
           title="Floor options"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={GEAR_ICON} fill="currentColor" />
+            <Glyph name="gear" d={GEAR_ICON} />
           </svg>
         </button>
       </header>
@@ -351,7 +352,7 @@ function AreaPanel({
         <MdiIcon names={areaIconNames(area)} class={popup.panelHeadIcon} />
         <span class={popup.panelTitle}>{area.name}</span>
         <svg class={styles.chev} viewBox="0 0 24 24" aria-hidden="true">
-          <path d={CHEVRON} fill="currentColor" />
+          <Glyph name="chevron" d={CHEVRON} />
         </svg>
       </button>
       {opts.chips !== false && <Chips chips={sum.chips} extra={sum.climate} />}
@@ -485,7 +486,7 @@ function RoomPage({
           title="Back"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={BACK} fill="currentColor" />
+            <Glyph name="back" d={BACK} />
           </svg>
         </button>
         <span class={styles.roomBadge}>

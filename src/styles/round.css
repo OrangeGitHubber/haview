@@ -56,6 +56,7 @@ html[data-shapes='round'] .nav-item.active {
 
 html[data-shapes='round'] .nav-item.active svg {
   fill: var(--accent);
+  color: var(--accent);
   border-color: var(--border);
   background: var(--accent-dim);
 }
@@ -110,6 +111,7 @@ html[data-shapes='round'][data-nav='dock'] .nav-item.active {
 
 html[data-shapes='round'][data-nav='dock'] .nav-item.active svg {
   fill: var(--bg);
+  color: var(--bg);
 }
 
 html[data-shapes='round'][data-nav='dock'] .nav-item.active .nav-status {

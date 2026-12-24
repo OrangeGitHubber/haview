@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Fragment } from 'preact';
 import { Modal } from '../components/Modal';
@@ -70,10 +71,10 @@ const mdiTrophyOutline =
   'M18 2C17.1 2 16 3 16 4H8C8 3 6.9 2 6 2H2V11C2 12 3 13 4 13H6.2C6.6 15 7.9 16.7 11 17V19.08C8 19.54 8 22 8 22H16C16 22 16 19.54 13 19.08V17C16.1 16.7 17.4 15 17.8 13H20C21 13 22 12 22 11V2H18M6 11H4V4H6V11M16 11.5C16 13.43 15.42 15 12 15C8.59 15 8 13.43 8 11.5V6H16V11.5M20 11H18V4H20V11Z';
 
 /** small inline MDI icon that follows the text colour and size */
-function Ico({ d, class: cls }: { d: string; class?: string }) {
+function Ico({ d, name, class: cls }: { d: string; name?: string; class?: string }) {
   return (
     <svg class={`${styles.svg}${cls ? ` ${cls}` : ''}`} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={d} fill="currentColor" />
+      <Glyph name={name} d={d} />
     </svg>
   );
 }
@@ -533,7 +534,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
     <div class={styles.card} style={cardScale} ref={cardRef} data-tile={tile ?? undefined}>
       <div class={styles.head}>
         <h2 class={`${styles.title} card-title`}>
-          <Ico d={mdiShieldOutline} class={styles.titleIcon} />
+          <Ico name="shield" d={mdiShieldOutline} class={styles.titleIcon} />
           <span class={styles.titleText}>{title}</span>
         </h2>
         {hasLabels && !editing && data && (
@@ -542,7 +543,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
             onClick={() => setSyncOpen(true)}
             title="Compare the names you gave devices here with their names in UniFi"
           >
-            <Ico d={mdiSync} /> Names
+            <Ico name="refresh" d={mdiSync} /> Names
             {nameDiffs.length > 0 && <span class={styles.syncBadge}>{nameDiffs.length}</span>}
           </button>
         )}
@@ -579,7 +580,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                 <Fragment key={r.mac}>
                   {newSec && sections[r.sec].title.trim() && (
                     <div class={`${styles.sectionLabel} ${styles.listSection}`}>
-                      {sections[r.sec].icon && <Ico d={deviceTypeInfo(sections[r.sec].icon as DeviceType).icon} />}
+                      {sections[r.sec].icon && <Ico name={sections[r.sec].icon} d={deviceTypeInfo(sections[r.sec].icon as DeviceType).icon} />}
                       {sections[r.sec].title.trim()}
                       {sections[r.sec].viewOnly && <span class={styles.sectionNote}>view only</span>}
                     </div>
@@ -607,12 +608,12 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                   >
                     <span class={styles.listIcon}>
                       {devOff ? (
-                        <Ico d={mdiCancel} class={styles.listOff} />
+                        <Ico name="ban" d={mdiCancel} class={styles.listOff} />
                       ) : (
                         <DevicePicture
                           src={o.pictures !== false && !isDeviceType(o.deviceTypes?.[r.mac]) ? data?.pictures?.[r.mac] : undefined}
                           class={styles.listPic}
-                          fallback={<Ico d={deviceTypeInfo(r.type).icon} class={styles.kindIcon} />}
+                          fallback={<Ico name={r.type} d={deviceTypeInfo(r.type).icon} class={styles.kindIcon} />}
                         />
                       )}
                     </span>
@@ -636,16 +637,16 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                         {devOff && <span class={styles.listWarn}>internet blocked</span>}
                         {!devOff && nBlocks > 0 && (
                           <span class={styles.listWarn}>
-                            <Ico d={mdiCancel} /> {nBlocks} app{nBlocks === 1 ? '' : 's'}
+                            <Ico name="ban" d={mdiCancel} /> {nBlocks} app{nBlocks === 1 ? '' : 's'}
                           </span>
                         )}
                       </span>
                     </span>
                     <span class={`${styles.listDay}${r.mac === dayTop ? ` ${styles.dayTop}` : ''}`}>
-                      {r.mac === dayTop && <Ico d={mdiTrophyOutline} class={styles.trophy} />}
+                      {r.mac === dayTop && <Ico name="trophy" d={mdiTrophyOutline} class={styles.trophy} />}
                       {daySource ? (d ? fmtBytes(d) : '0') : '…'}
                     </span>
-                    <Ico d={mdiChevronRight} class={styles.listChev} />
+                    <Ico name="chevron" d={mdiChevronRight} class={styles.listChev} />
                   </button>
                 </Fragment>
               );
@@ -706,7 +707,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                       <tr class={styles.sectionRow}>
                         <th colSpan={span}>
                           <div class={styles.sectionLabel}>
-                            {sections[r.sec].icon && <Ico d={deviceTypeInfo(sections[r.sec].icon as DeviceType).icon} />}
+                            {sections[r.sec].icon && <Ico name={sections[r.sec].icon} d={deviceTypeInfo(sections[r.sec].icon as DeviceType).icon} />}
                             {sections[r.sec].title.trim()}
                             {sections[r.sec].viewOnly && <span class={styles.sectionNote}>view only</span>}
                           </div>
@@ -745,7 +746,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                       aria-label={`${r.name}${view.devBlocked.has(r.mac) ? ', internet blocked' : ''}: device options`}
                     >
                       {!r.infra && view.devBlocked.has(r.mac) ? (
-                        <Ico d={mdiCancel} class={styles.icon} />
+                        <Ico name="ban" d={mdiCancel} class={styles.icon} />
                       ) : (
                         <span title={deviceTypeInfo(r.type).label}>
                           <DevicePicture
@@ -755,7 +756,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                                 : undefined
                             }
                             class={`${styles.icon} ${styles.pic}`}
-                            fallback={<Ico d={deviceTypeInfo(r.type).icon} class={`${styles.icon} ${styles.kindIcon}`} />}
+                            fallback={<Ico name={r.type} d={deviceTypeInfo(r.type).icon} class={`${styles.icon} ${styles.kindIcon}`} />}
                           />
                         </span>
                       )}
@@ -794,7 +795,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                         onClick={() => setFlow({ mac: r.mac, name: r.name, infra: r.infra, day: true })}
                         aria-label={`${r.name}: ${fmtBytes(dayDown.get(r.mac) ?? 0)} in 24 hours. Show what it was`}
                       >
-                        {r.mac === dayTop && <Ico d={mdiTrophyOutline} class={styles.trophy} />}
+                        {r.mac === dayTop && <Ico name="trophy" d={mdiTrophyOutline} class={styles.trophy} />}
                         {daySource ? (dayDown.get(r.mac) ? fmtBytes(dayDown.get(r.mac) as number) : '0') : '…'}
                       </button>
                     </td>
@@ -868,7 +869,7 @@ export default function TrafficMatrix({ pageId, element, editing }: ElementProps
                           }
                           aria-label={`${c.label} on ${r.name}: ${fmtBytes(total)}${mine ? ', blocked' : ''}`}
                         >
-                          {mine && <Ico d={mdiCancel} class={styles.icon} />}
+                          {mine && <Ico name="ban" d={mdiCancel} class={styles.icon} />}
                           {total > 0 ? fmtBytes(total) : '–'}
                         </button>
                       </td>
@@ -1476,7 +1477,7 @@ function DeviceSheet({
                 aria-label={`${a.label}: ${fmtBytes(a.total)}${a.mine ? ', blocked' : ''}`}
               >
                 <span class={styles.appName}>
-                  {a.mine && <Ico d={mdiCancel} class={styles.icon} />}
+                  {a.mine && <Ico name="ban" d={mdiCancel} class={styles.icon} />}
                   {a.label}
                 </span>
                 {a.mine ? (

@@ -50,6 +50,7 @@ export function applyStyle(id: StyleId): void {
     shapes: env ? 'flat' : id,
     cardLayout: env ? 'row' : 'classic',
     historyStrip: env ? 'cards' : 'off',
+    iconStyle: id === 'round' ? 'outline' : 'filled',
     devicePopup: env ? 'details' : 'card',
   });
   updateHeader({ alertStyle: env ? 'bar' : 'pills' });
@@ -65,6 +66,7 @@ export function styleOf(s: AppSettings): StyleId | 'custom' {
   const grouped = floors.filter((f) => s.floorOptions[f]?.style === 'groups').length;
   if (
     s.shapes !== 'flat' &&
+    s.iconStyle === (s.shapes === 'round' ? 'outline' : 'filled') &&
     s.cardLayout === 'classic' &&
     s.historyStrip === 'off' &&
     s.devicePopup === 'card' &&
@@ -74,6 +76,7 @@ export function styleOf(s: AppSettings): StyleId | 'custom' {
     return s.shapes;
   if (
     s.shapes === 'flat' &&
+    s.iconStyle === 'filled' &&
     s.cardLayout === 'row' &&
     s.historyStrip === 'cards' &&
     s.devicePopup === 'details' &&
@@ -124,6 +127,21 @@ export function StylePartsRows({ Row }: { Row: FunctionComponent<RowProps> }) {
             ] as const
           }
           onPick={(v) => updateSettings({ cardLayout: v })}
+        />
+      </Row>
+      <Row
+        label="Icons"
+        hint="Outline: thin line drawings, everywhere in haview. A device icon that has no line drawing uses Home Assistant's own outline version, or stays filled."
+      >
+        <Seg
+          value={s.iconStyle}
+          choices={
+            [
+              ['filled', 'Filled'],
+              ['outline', 'Outline'],
+            ] as const
+          }
+          onPick={(v) => updateSettings({ iconStyle: v })}
         />
       </Row>
       <Row

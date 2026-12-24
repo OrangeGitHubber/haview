@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
+import { settings } from '../lib/settings';
+import { lineIcon } from '../lib/lineIcons';
+import { LinePath } from './Glyph';
 import { ensureMdi, mdiReady, mdiPath } from '../lib/mdi';
 
 /**
@@ -29,17 +32,23 @@ export function MdiIcon({
     };
   }, []);
 
+  // outline icons: a thin drawing for the first name that has one, else mdi's
+  // own outline version of the icon, else the filled one
+  const outline = settings.value.iconStyle === 'outline';
+  let line: string | undefined;
   let d: string | undefined;
   for (const n of names) {
-    d = mdiPath(n);
+    if (outline) line = lineIcon(n);
+    if (line) break;
+    d = (outline && mdiPath(`${n}-outline`)) || mdiPath(n);
     if (d) break;
   }
   d = d ?? fallbackPath;
-  if (!d) return null;
+  if (!d && !line) return null;
 
   return (
     <svg class={cls} style={style} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={d} fill="currentColor" />
+      {line ? <LinePath d={line} /> : <path d={d} fill="currentColor" />}
     </svg>
   );
 }

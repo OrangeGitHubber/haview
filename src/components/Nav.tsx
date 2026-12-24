@@ -1,8 +1,8 @@
+import { Glyph } from './Glyph';
 import { currentRoute, navigate, pageOfRoute } from '../lib/router';
 import { NavStatus } from './NavStatus';
 import { settings, setNavWidth, type PageDef } from '../lib/settings';
 import { currentProfileName } from '../lib/profiles';
-import { iconPath, GEAR_ICON } from '../lib/icons';
 
 const REFRESH_ICON =
   'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z';
@@ -28,7 +28,7 @@ function NavButton({
       aria-current={active ? 'page' : undefined}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d={icon} />
+        <Glyph name={icon} />
       </svg>
       <span class="nav-label">
         {title}
@@ -88,7 +88,7 @@ export function Nav() {
             key={p.id}
             id={p.id}
             title={p.title}
-            icon={iconPath(p.icon)}
+            icon={p.icon}
             active={activeId === p.id}
             status={s.navStatus ? p : undefined}
           />
@@ -106,12 +106,12 @@ export function Nav() {
               title="Refresh"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d={REFRESH_ICON} fill="currentColor" />
+                <Glyph name="refresh" d={REFRESH_ICON} />
               </svg>
             </button>
           )}
         </div>
-        <NavButton id="settings" title="Settings" icon={GEAR_ICON} active={route === 'settings'} />
+        <NavButton id="settings" title="Settings" icon="gear" active={route === 'settings'} />
       </div>
     </nav>
   );

@@ -1,3 +1,4 @@
+import { Glyph } from '../../components/Glyph';
 import { Modal } from '../../components/Modal';
 import { pageIcons } from '../../lib/icons';
 import styles from './settings.module.css';
@@ -32,7 +33,7 @@ export function IconPickerModal({
             aria-label={`Icon: ${name}`}
           >
             <svg viewBox="0 0 24 24">
-              <path d={path} fill="currentColor" />
+              <Glyph name={name} d={path} />
             </svg>
           </button>
         ))}
