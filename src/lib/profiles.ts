@@ -3,6 +3,7 @@
  * object) are stored server-side and shared across devices; which profile a
  * given screen shows is remembered per device in localStorage.
  */
+import { at, storageKey } from './base';
 import { pinFetch } from './pin';
 
 export interface ProfileInfo {
@@ -10,7 +11,7 @@ export interface ProfileInfo {
   template: boolean;
 }
 
-const SEL_KEY = 'haview.profile';
+const SEL_KEY = storageKey('haview.profile');
 
 export function currentProfileName(): string {
   try {
@@ -30,7 +31,7 @@ export function setCurrentProfileName(name: string): void {
 
 export async function listProfiles(): Promise<ProfileInfo[]> {
   try {
-    const r = await fetch('/config/profiles');
+    const r = await fetch(at('/config/profiles'));
     if (r.ok) return (await r.json()) as ProfileInfo[];
   } catch {
     /* server offline */
@@ -40,7 +41,7 @@ export async function listProfiles(): Promise<ProfileInfo[]> {
 
 export async function loadProfile(name: string): Promise<unknown | null> {
   try {
-    const r = await fetch('/config/profiles/' + encodeURIComponent(name));
+    const r = await fetch(at('/config/profiles/' + encodeURIComponent(name)));
     if (r.ok) return await r.json();
   } catch {
     /* server offline */

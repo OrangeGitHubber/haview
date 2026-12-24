@@ -1,3 +1,4 @@
+import { storageKey } from '../base';
 import { signal, computed, type ReadonlySignal } from '@preact/signals';
 import { getConnection } from './connection';
 
@@ -74,7 +75,7 @@ export const registriesLoaded = signal(false);
  * Device-local (a picker preference, not dashboard config), so it lives in
  * localStorage rather than the versioned settings object.
  */
-const ADVANCED_KEY = 'oranjehuis.showAdvancedEntities';
+const ADVANCED_KEY = storageKey('oranjehuis.showAdvancedEntities');
 
 function readAdvanced(): boolean {
   try {

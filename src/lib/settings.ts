@@ -1,3 +1,4 @@
+import { storageKey } from './base';
 import { effect, signal } from '@preact/signals';
 import { applyTheme, applyColorMode } from './themes';
 import { askPin, isLocked } from './pin';
@@ -492,12 +493,12 @@ export interface AppSettings {
 
 // v3 doubled the grid resolution (12→24 cols, 56→28px rows); older keys are
 // kept so a rollback to a previous image still finds its config.
-const KEY = 'haview.settings.v3';
+const KEY = storageKey('haview.settings.v3');
 // older/renamed cache keys, read once for migration then rewritten under KEY
-const OLD_V3_KEY = 'oranjehuis.settings.v3';
-const V2_KEY = 'oranjehuis.settings.v2';
-const V1_KEY = 'oranjehuis.settings.v1';
-const LEGACY_CALENDARS_KEY = 'oranjehuis.selectedCalendars.v1';
+const OLD_V3_KEY = storageKey('oranjehuis.settings.v3');
+const V2_KEY = storageKey('oranjehuis.settings.v2');
+const V1_KEY = storageKey('oranjehuis.settings.v1');
+const LEGACY_CALENDARS_KEY = storageKey('oranjehuis.selectedCalendars.v1');
 
 export function newId(prefix: string): string {
   return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

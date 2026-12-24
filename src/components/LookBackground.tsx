@@ -1,3 +1,4 @@
+import { at } from '../lib/base';
 import { useEffect, useState } from 'preact/hooks';
 import { settings } from '../lib/settings';
 import { useEntity } from '../lib/ha/entities';
@@ -46,7 +47,7 @@ export function LookBackground() {
             key={p}
             class={`look-bg-layer look-sky-${p}`}
             data-fade={i > 0 ? '' : undefined}
-            style={url ? { backgroundImage: `url(${url})` } : undefined}
+            style={url ? { backgroundImage: `url(${at(url)})` } : undefined}
           />
         );
       })}

@@ -1,3 +1,4 @@
+import { at } from '../lib/base';
 import { useEffect, useState } from 'preact/hooks';
 import { OptionsDialog, Section, Field, WideField, CheckItem } from '../components/OptionsDialog';
 import { updateElementOptions } from '../lib/settings';
@@ -24,7 +25,7 @@ export default function SystemAlertsOptionsEditor({ pageId, element, onClose }: 
 
   const [sources, setSources] = useState<Source[] | null>(null);
   useEffect(() => {
-    fetch('/alerts/sources', { cache: 'no-store' })
+    fetch(at('/alerts/sources'), { cache: 'no-store' })
       .then((r) => r.json())
       .then((b) => setSources(Array.isArray(b.sources) ? b.sources : []))
       .catch(() => setSources([]));

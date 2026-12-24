@@ -1,3 +1,4 @@
+import { at } from '../../lib/base';
 import { useEffect, useState } from 'preact/hooks';
 import { Fragment, type ComponentChildren, type FunctionComponent } from 'preact';
 import { pinFetch } from '../../lib/pin';
@@ -87,7 +88,7 @@ const clock = (ms: number) =>
   });
 
 /** a path the server gave ('/hook/…') as a full address on this site */
-const fullUrl = (v: string) => (v.startsWith('/') ? `${location.origin}${v}` : v);
+const fullUrl = (v: string) => (v.startsWith('/') ? `${location.origin}${at(v)}` : v);
 
 /** 32 letters and digits, from the browser's random source */
 function randomSecret(): string {
@@ -127,7 +128,7 @@ export function ConnectionsSettings({ Subhead }: { Subhead: SubheadFC }) {
 
   const reload = async () => {
     try {
-      const r = await fetch(API, { cache: 'no-store' });
+      const r = await fetch(at(API), { cache: 'no-store' });
       if (!r.ok) throw new Error(String(r.status));
       setOv((await r.json()) as Overview);
       setFailed(false);

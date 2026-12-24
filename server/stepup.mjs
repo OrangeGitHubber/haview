@@ -22,7 +22,7 @@
  * someone who can see the server can start it. Lost every device? Delete
  * /data/stepup.json and restart: the log shows a new setup code.
  *
- * Passkeys belong to the address in PUBLIC_URL: one made for a test address
+ * Passkeys belong to the address haview is opened at (one of PUBLIC_URL): one made for a test address
  * doesn't work on another.
  */
 import { readFile, writeFile, rename, mkdir, chmod } from 'node:fs/promises';
@@ -45,9 +45,8 @@ const MAX_WRONG = 5;
 const WRONG_LOCK_MS = 15 * 60 * 1000;
 
 /** where the browser must be: the passkey's "relying party" */
-function site() {
-  const u = new URL(String(env.PUBLIC_URL || 'http://localhost'));
-  return { origin: u.origin, rpID: u.hostname };
+function site(req) {
+  return { origin: req.address.origin, rpID: req.address.hostname };
 }
 
 /* ---------- the store ---------- */
@@ -238,7 +237,7 @@ export async function handleStepup(req, res, path, { email, freshUntil, confirm 
           }))
         : [],
       totp: admin && !!s.totp,
-      address: site().rpID,
+      address: site(req).rpID,
     });
   }
 
@@ -256,7 +255,7 @@ export async function handleStepup(req, res, path, { email, freshUntil, confirm 
       return json(res, 400, { ok: false, error: 'Invalid JSON.' });
     }
   }
-  const { origin, rpID } = site();
+  const { origin, rpID } = site(req);
 
   /** adding a factor: confirmed now, or the setup code while there is none */
   const mayAdd = () => {

@@ -4,6 +4,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { getConnection } from './config-store.mjs';
 import { registerTest } from './connections.mjs';
 import { isAuthed } from './auth.mjs';
+import { takeAddress } from './addresses.mjs';
 
 /** Settings → Connections: does this address answer as Home Assistant, and take the token? */
 registerTest('ha', async ({ url, token }) => {
@@ -128,6 +129,7 @@ export function attachWsProxy(server) {
   const wss = new WebSocketServer({ noServer: true });
 
   server.on('upgrade', (req, socket, head) => {
+    takeAddress(req);
     const path = (req.url || '').split('?')[0];
     if (path !== '/ha/api/websocket') {
       socket.destroy();

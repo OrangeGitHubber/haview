@@ -1,3 +1,4 @@
+import { at } from './base';
 import { touchUnlock, unlockHeaders } from './pin';
 
 /** Client for the change history (server/history.mjs): who entered the PIN,
@@ -70,7 +71,7 @@ export async function fetchHistory(q: {
   if (q.app !== undefined) p.set('app', String(q.app));
   if (q.before) p.set('before', String(q.before));
   if (q.limit) p.set('limit', String(q.limit));
-  const r = await fetch(`/config/history?${p}`, { cache: 'no-store' });
+  const r = await fetch(at(`/config/history?${p}`), { cache: 'no-store' });
   if (!r.ok) throw new Error(`Server returned ${r.status}.`);
   return (await r.json()) as HistoryPage;
 }
@@ -80,7 +81,7 @@ export async function fetchHistory(q: {
 export function noteAction(
   a: { what: 'batteryReplaced' | 'batteryNotReplaced'; name: string } | { what: 'usenetBlock'; gb: number },
 ): void {
-  void fetch('/config/history', {
+  void fetch(at('/config/history'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...unlockHeaders() },
     body: JSON.stringify(a),

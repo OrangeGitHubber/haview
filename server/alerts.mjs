@@ -22,6 +22,7 @@
  * Kept in /data/alerts/<kind>-<id>.json, the newest KEEP per source, so a
  * restart doesn't empty the card. Read state per profile in /data/alerts/read.json.
  */
+import { mainAddress } from './addresses.mjs';
 import { readFileSync } from 'node:fs';
 import { readFile, writeFile, mkdir, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -614,7 +615,7 @@ registerTest('discord', async (c) => {
 
 /* ---------- incoming webhooks ---------- */
 
-const PUBLIC_URL = String(process.env.PUBLIC_URL ?? '').replace(/\/+$/, '');
+const PUBLIC_URL = mainAddress().url;
 export const hookPath = (id) => `/hook/alerts/${id}`;
 
 registerTest('webhook', async (c) => {

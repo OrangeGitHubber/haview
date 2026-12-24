@@ -58,10 +58,27 @@ A signed-in session is a cookie (`httpOnly`, `Secure`, 30 days) scoped to the de
 signed in on — normal for a wall display or a personal phone/laptop, sign in once per
 device. To sign out, visit `/auth/logout`.
 
+## More than one address, or a path
+
+`PUBLIC_URL` can hold several addresses, separated by commas, and an address can have a path:
+
+```
+PUBLIC_URL=https://haview-test.example.com,https://haview.example.com/test
+```
+
+- The first one is the main address (used for incoming webhooks and in messages).
+- Every address needs its own redirect URI in Google Cloud Console, path included:
+  `https://haview.example.com/test/auth/google/callback`.
+- With a path, a second haview can live behind the same name as the first. Send that path to
+  the second container **unchanged** (don't strip it). In Cloudflare Tunnel: a public hostname
+  with the path `^/test(/|$)`, placed above the one without a path.
+- Sign-in and the settings kept in the browser are separate for each of them.
+- A passkey belongs to a host name, so one made at one name doesn't work at the other.
+
 ## Notes
 
-- `PUBLIC_URL` is used to build the OAuth redirect — it is **not** derived from request
-  headers, so a reverse proxy in front of the container can't be tricked into pointing
+- `PUBLIC_URL` is used to build the OAuth redirect. The request only picks one of the
+  addresses listed there, so a reverse proxy in front of the container can't be tricked into pointing
   the flow somewhere else.
 - The HA connection setup (URL + long-lived token, see [ha-setup.md](ha-setup.md)) is a
   separate, unrelated step that happens *after* signing in — Google auth only decides

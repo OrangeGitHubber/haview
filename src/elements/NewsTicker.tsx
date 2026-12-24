@@ -1,3 +1,4 @@
+import { at } from '../lib/base';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { encode } from 'uqr';
 import type { ElementProps } from '../grid/elements';
@@ -68,7 +69,7 @@ const listeners = new Set<() => void>();
 export async function loadFeed(path: string): Promise<FeedResult> {
   let res: FeedResult;
   try {
-    const r = await fetch(path, { cache: 'no-store' });
+    const r = await fetch(at(path), { cache: 'no-store' });
     const body = await r.json().catch(() => ({}));
     if (!r.ok)
       res = {
@@ -264,7 +265,7 @@ export function SourceLogo({ site, name, class: cls }: { site: string; name: str
   return (
     <img
       class={`${styles.logo}${cls ? ` ${cls}` : ''}`}
-      src={`/news/icon?site=${encodeURIComponent(site)}`}
+      src={at(`/news/icon?site=${encodeURIComponent(site)}`)}
       alt=""
       decoding="async"
       onError={() => {
@@ -505,7 +506,7 @@ function useArticle(link: string | undefined): Article | { error: string } | nul
     if (!link) return setA(undefined);
     let alive = true;
     setA(null);
-    fetch(`/news/article?url=${encodeURIComponent(link)}`, { cache: 'no-store' })
+    fetch(at(`/news/article?url=${encodeURIComponent(link)}`), { cache: 'no-store' })
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
         if (!alive) return;

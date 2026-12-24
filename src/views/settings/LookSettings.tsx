@@ -1,3 +1,4 @@
+import { at } from '../../lib/base';
 import { useEffect, useState } from 'preact/hooks';
 import type { FunctionComponent } from 'preact';
 import { settings, updateSettings } from '../../lib/settings';
@@ -164,7 +165,7 @@ export function LookRows({
                 >
                   <button
                     class={`${styles.photoThumb} look-sky-${id}`}
-                    style={p ? { backgroundImage: `url(${p.src})` } : undefined}
+                    style={p ? { backgroundImage: `url(${at(p.src)})` } : undefined}
                     onClick={() => (previewPhase.value = previewing ? null : id)}
                     title={previewing ? 'Stop previewing' : `Preview ${label.toLowerCase()}`}
                   >

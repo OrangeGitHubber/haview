@@ -1,3 +1,4 @@
+import { BASE, at } from './base';
 import { signal } from '@preact/signals';
 import { pinFetch } from './pin';
 
@@ -23,7 +24,7 @@ export const serverConfig = signal<ServerConfig>({ configured: false, loaded: fa
 
 /** Same-origin base for the Home Assistant reverse proxy. */
 export function haBase(): string {
-  return `${location.origin}/ha`;
+  return `${location.origin}${BASE}/ha`;
 }
 
 export function normalizeHassUrl(url: string): string {
@@ -36,7 +37,7 @@ export function normalizeHassUrl(url: string): string {
 /** Loads the container's connection status (does NOT include the token). */
 export async function fetchServerConfig(): Promise<ServerConfig> {
   try {
-    const res = await fetch('/config/connection');
+    const res = await fetch(at('/config/connection'));
     if (res.ok) {
       const j = (await res.json()) as { configured?: boolean; hassUrl?: string };
       serverConfig.value = { configured: !!j.configured, hassUrl: j.hassUrl, loaded: true };

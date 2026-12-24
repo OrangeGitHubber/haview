@@ -1,3 +1,4 @@
+import { at } from '../lib/base';
 import { openSettings } from '../views/settings/openSettings';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -77,7 +78,7 @@ function useRecent(hours: number): Load {
     let stop = false;
     const run = async () => {
       try {
-        const r = await fetch(`/plex/recent?hours=${hours}`, { cache: 'no-store' });
+        const r = await fetch(at(`/plex/recent?hours=${hours}`), { cache: 'no-store' });
         const body = await r.json().catch(() => ({}));
         if (stop) return;
         if (r.status === 503) setLoad({ state: 'off' });
@@ -214,7 +215,7 @@ export default function RecentlyAdded({ element, editing }: ElementProps) {
             <button key={g.key} class={styles.item} onClick={() => setOpen(g)}>
               <div class={styles.poster}>
                 {g.latest.poster ? (
-                  <img src={`${g.latest.poster}&w=300`} alt="" loading="lazy" />
+                  <img src={at(`${g.latest.poster}&w=300`)} alt="" loading="lazy" />
                 ) : (
                   <span class={styles.noPoster}>{g.title.slice(0, 1)}</span>
                 )}
@@ -244,7 +245,7 @@ function Details({ group, now, onClose }: { group: Group; now: number; onClose: 
         <button class="hv-close hv-close-corner" onClick={onClose} aria-label="Close">
           ✕
         </button>
-        {i.poster && <img class={styles.detailPoster} src={`${i.poster}&w=400`} alt="" />}
+        {i.poster && <img class={styles.detailPoster} src={at(`${i.poster}&w=400`)} alt="" />}
         <div class={styles.detailText}>
           <h2 class={styles.detailTitle}>{group.title}</h2>
           <p class={styles.detailMeta}>

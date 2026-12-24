@@ -1,3 +1,4 @@
+import { storageKey } from '../lib/base';
 import { signal } from '@preact/signals';
 import { createPortal } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -146,7 +147,7 @@ const SYM = ['!@#$%^&*()', `-_=+/\\|:;'`, `"?<>[]{}~\``].map((r) => r.split(''))
 
 /* ---------- position (persisted, clamped to the viewport) ---------- */
 
-const POS_KEY = 'haview.osk.pos';
+const POS_KEY = storageKey('haview.osk.pos');
 type Pos = { x: number; y: number };
 
 function loadPos(): Pos | null {

@@ -14,6 +14,7 @@ import { guardWrite } from './pin.mjs';
 import { loadConnections } from './connections.mjs';
 import { announceSetupCode } from './stepup.mjs';
 import { loadHistory } from './history.mjs';
+import { takeAddress } from './addresses.mjs';
 import {
   AUTH_PATHS,
   isAuthConfigured,
@@ -47,6 +48,10 @@ function looksLikeApiOrAsset(path) {
 }
 
 const server = createServer((req, res) => {
+  if (!takeAddress(req)) {
+    res.writeHead(302, { Location: `${req.base}/` }).end();
+    return;
+  }
   const path = (req.url || '/').split('?')[0];
 
   const handled = (async () => {
@@ -70,7 +75,7 @@ const server = createServer((req, res) => {
         res.writeHead(401, { 'Content-Type': 'text/plain' }).end('Unauthorized');
         return;
       }
-      res.writeHead(302, { Location: '/login' });
+      res.writeHead(302, { Location: `${req.base}/login` });
       res.end();
       return;
     }

@@ -1,3 +1,4 @@
+import { at } from '../lib/base';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { MdiIcon } from './MdiIcon';
@@ -86,7 +87,7 @@ function usePlexSessions(): {
     let alive = true;
     const load = async () => {
       try {
-        const r = await fetch('/plex/sessions');
+        const r = await fetch(at('/plex/sessions'));
         if (!r.ok) throw new Error(String(r.status));
         const d = (await r.json()) as { sessions?: PlexSession[] };
         if (!alive) return;
@@ -401,7 +402,7 @@ function Controls({
     clearTimeout(armTimer.current);
     setArmed(false);
     try {
-      const r = await fetch('/plex/stop', {
+      const r = await fetch(at('/plex/stop'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Haview': '1' },
         body: JSON.stringify({ key: cur.key }),
@@ -578,7 +579,7 @@ export function PlexPopup({
         {cur?.backdrop && (
           <div
             class={s.backdrop}
-            style={{ backgroundImage: `url(${cur.backdrop}&w=160&ar=wide)` }}
+            style={{ backgroundImage: `url(${at(cur.backdrop)}&w=160&ar=wide)` }}
             aria-hidden="true"
           />
         )}
@@ -610,7 +611,7 @@ export function PlexPopup({
             <div class={`${s.poster}${square ? ` ${s.square}` : ''}`}>
               {cur.poster ? (
                 <img
-                  src={`${cur.poster}&w=480${square ? '&ar=square' : ''}`}
+                  src={at(`${cur.poster}&w=480${square ? '&ar=square' : ''}`)}
                   alt=""
                   loading="eager"
                 />

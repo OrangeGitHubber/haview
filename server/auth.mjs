@@ -3,6 +3,7 @@ import { readFile, writeFile, mkdir, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import { OAuth2Client } from 'google-auth-library';
 import { DATA } from './config-store.mjs';
+import { hasAddress } from './addresses.mjs';
 
 const SESSION_COOKIE = 'haview_session';
 const STATE_COOKIE = 'haview_oauth_state';
@@ -60,7 +61,7 @@ export function isAuthConfigured() {
     process.env.GOOGLE_CLIENT_ID &&
     process.env.GOOGLE_CLIENT_SECRET &&
     process.env.ALLOWED_GOOGLE_EMAILS &&
-    process.env.PUBLIC_URL
+    hasAddress()
   );
 }
 
@@ -80,8 +81,8 @@ export function isEmailAllowed(email) {
   return allowedEmails().includes(String(email || '').trim().toLowerCase());
 }
 
-function redirectUri() {
-  return `${String(process.env.PUBLIC_URL).replace(/\/+$/, '')}/auth/google/callback`;
+function redirectUri(req) {
+  return `${req.address.url}/auth/google/callback`;
 }
 
 /* ---------- cookies ---------- */
@@ -107,18 +108,22 @@ export function parseCookies(req) {
 }
 
 /** Whether cookies should carry the Secure flag, derived from PUBLIC_URL's
- * scheme (the same trusted, non-request-derived source redirectUri() uses)
+ * scheme (the same trusted source redirectUri() uses, see addresses.mjs)
  * so plain-HTTP deployments (e.g. LAN testing before TLS is fronted) don't
  * have their Set-Cookie silently dropped by the browser. */
-function cookieSecure() {
-  return String(process.env.PUBLIC_URL || '').toLowerCase().startsWith('https://');
+function cookieSecure(req) {
+  return req.address.url.startsWith('https://');
 }
 
+/** A haview under a path shares its name with another one, and the browser
+ * sends that one's cookies here too: under a path the names say which path. */
+const cookieName = (req, name) => (req.base ? name + req.base.replace(/[^A-Za-z0-9]+/g, '_') : name);
+
 /** Build a Set-Cookie header value. */
-function serializeCookie(name, value, { maxAge, httpOnly = true, path = '/' } = {}) {
-  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${path}`, 'SameSite=Lax'];
+function serializeCookie(req, name, value, { maxAge, httpOnly = true } = {}) {
+  const parts = [`${cookieName(req, name)}=${encodeURIComponent(value)}`, `Path=${req.base}/`, 'SameSite=Lax'];
   if (httpOnly) parts.push('HttpOnly');
-  if (cookieSecure()) parts.push('Secure');
+  if (cookieSecure(req)) parts.push('Secure');
   if (maxAge !== undefined) parts.push(`Max-Age=${maxAge}`);
   return parts.join('; ');
 }
@@ -158,13 +163,13 @@ export async function setSessionCookie(res, email) {
   const payload = `${email}:${expires}`;
   const sig = sign(secret, payload);
   const token = Buffer.from(`${payload}:${sig}`, 'utf8').toString('base64url');
-  appendSetCookie(res, serializeCookie(SESSION_COOKIE, token, { maxAge: SESSION_MAX_AGE }));
+  appendSetCookie(res, serializeCookie(res.req, SESSION_COOKIE, token, { maxAge: SESSION_MAX_AGE }));
 }
 
 /** Clear the session cookie. */
 export function clearSessionCookie(res) {
-  appendSetCookie(res, serializeCookie(SESSION_COOKIE, '', { maxAge: 0 }));
-  appendSetCookie(res, serializeCookie(REAUTH_COOKIE, '', { maxAge: 0 }));
+  appendSetCookie(res, serializeCookie(res.req, SESSION_COOKIE, '', { maxAge: 0 }));
+  appendSetCookie(res, serializeCookie(res.req, REAUTH_COOKIE, '', { maxAge: 0 }));
 }
 
 /**
@@ -173,7 +178,7 @@ export function clearSessionCookie(res) {
  */
 export async function getSession(req) {
   const cookies = parseCookies(req);
-  const token = cookies[SESSION_COOKIE];
+  const token = cookies[cookieName(req, SESSION_COOKIE)];
   if (!token) return null;
   let decoded;
   try {
@@ -208,7 +213,7 @@ export async function setReauthCookie(res, email, authAt = Date.now()) {
   const payload = `reauth:${email}:${authAt}`;
   const token = Buffer.from(`${payload}:${sign(secret, payload)}`, 'utf8').toString('base64url');
   const maxAge = Math.max(1, Math.floor((authAt + REAUTH_MS - Date.now()) / 1000));
-  appendSetCookie(res, serializeCookie(REAUTH_COOKIE, token, { maxAge }));
+  appendSetCookie(res, serializeCookie(res.req, REAUTH_COOKIE, token, { maxAge }));
 }
 
 /**
@@ -217,7 +222,7 @@ export async function setReauthCookie(res, email, authAt = Date.now()) {
  */
 export async function reauthUntil(req) {
   const s = await getSession(req);
-  const token = parseCookies(req)[REAUTH_COOKIE];
+  const token = parseCookies(req)[cookieName(req, REAUTH_COOKIE)];
   if (!s || !token) return 0;
   let decoded;
   try {
@@ -244,11 +249,11 @@ export async function isAuthed(req) {
 /* ---------- OAuth state (CSRF) ---------- */
 
 function setStateCookie(res, state) {
-  appendSetCookie(res, serializeCookie(STATE_COOKIE, state, { maxAge: STATE_MAX_AGE }));
+  appendSetCookie(res, serializeCookie(res.req, STATE_COOKIE, state, { maxAge: STATE_MAX_AGE }));
 }
 
 function clearStateCookie(res) {
-  appendSetCookie(res, serializeCookie(STATE_COOKIE, '', { maxAge: 0 }));
+  appendSetCookie(res, serializeCookie(res.req, STATE_COOKIE, '', { maxAge: 0 }));
 }
 
 /* ---------- routes ---------- */
@@ -280,7 +285,7 @@ function serveNotConfigured(res) {
   res.end(NOT_CONFIGURED_HTML);
 }
 
-const LOGIN_HTML = `<!doctype html>
+const loginHtml = (base) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Sign in — Oranjehuis</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="background:${COLORS.bg};color:${COLORS.text};font-family:system-ui,sans-serif;
@@ -291,7 +296,7 @@ max-width:22rem;">
 <h1 style="margin:0 0 0.5rem;font-size:1.4rem;">Oranjehuis</h1>
 <p style="margin:0 0 1.75rem;color:${COLORS.textDim};font-size:0.95rem;">
 Sign in to view the dashboard.</p>
-<a href="/auth/google" style="display:inline-block;background:${COLORS.accent};color:${COLORS.accentText};
+<a href="${base}/auth/google" style="display:inline-block;background:${COLORS.accent};color:${COLORS.accentText};
 text-decoration:none;font-weight:600;padding:0.7rem 1.5rem;border-radius:8px;
 font-size:0.95rem;">Continue with Google</a>
 </div></body></html>`;
@@ -306,7 +311,7 @@ export function handleLogin(req, res) {
     return;
   }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(LOGIN_HTML);
+  res.end(loginHtml(req.base));
 }
 
 /** GET /auth/google — redirect to Google's OAuth consent screen. Assumes the
@@ -317,7 +322,7 @@ export async function handleAuthGoogle(req, res) {
 
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
-    redirect_uri: redirectUri(),
+    redirect_uri: redirectUri(req),
     response_type: 'code',
     scope: 'openid email',
     state,
@@ -334,7 +339,7 @@ export async function handleAuthGoogleCallback(req, res) {
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const cookies = parseCookies(req);
-  const expectedState = cookies[STATE_COOKIE];
+  const expectedState = cookies[cookieName(req, STATE_COOKIE)];
 
   clearStateCookie(res);
 
@@ -352,7 +357,7 @@ export async function handleAuthGoogleCallback(req, res) {
         code,
         client_id: process.env.GOOGLE_CLIENT_ID,
         client_secret: process.env.GOOGLE_CLIENT_SECRET,
-        redirect_uri: redirectUri(),
+        redirect_uri: redirectUri(req),
         grant_type: 'authorization_code',
       }),
     });
@@ -392,7 +397,7 @@ export async function handleAuthGoogleCallback(req, res) {
   }
 
   await setSessionCookie(res, email);
-  res.writeHead(302, { Location: '/' });
+  res.writeHead(302, { Location: `${req.base}/` });
   res.end();
 }
 
@@ -411,7 +416,7 @@ export function handleAuthLogout(req, res) {
     return;
   }
   clearSessionCookie(res);
-  res.writeHead(302, { Location: '/login' });
+  res.writeHead(302, { Location: `${req.base}/login` });
   res.end();
 }
 

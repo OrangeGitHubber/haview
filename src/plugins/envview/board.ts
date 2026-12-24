@@ -1,3 +1,4 @@
+import { at } from '../../lib/base';
 import { useEffect, useState } from 'preact/hooks';
 
 export type Status = 'online' | 'offline';
@@ -177,7 +178,7 @@ const LOADING: BoardState = { state: 'loading' };
 export const forgetBoard = () => lastBoards.clear();
 
 async function load(conn?: string): Promise<BoardState> {
-  const r = await fetch(`${base(conn)}/board`, { cache: 'no-store' });
+  const r = await fetch(at(`${base(conn)}/board`), { cache: 'no-store' });
   const body = await r.json();
   if (r.ok) return { state: 'ok', board: body as Board };
   if (body.setup) return { state: 'setup' };
@@ -197,7 +198,7 @@ export function useDevices(
     let alive = true;
     const tick = async () => {
       try {
-        const r = await fetch(`${base(conn)}/network?id=${encodeURIComponent(id)}`, {
+        const r = await fetch(at(`${base(conn)}/network?id=${encodeURIComponent(id)}`), {
           cache: 'no-store',
         });
         if (!r.ok) throw new Error(String(r.status));
@@ -257,7 +258,7 @@ export interface EnvViewConn {
 }
 
 export async function listEnvViews(): Promise<EnvViewConn[]> {
-  const r = await fetch('/plugins/envview/connections', { cache: 'no-store' });
+  const r = await fetch(at('/plugins/envview/connections'), { cache: 'no-store' });
   if (!r.ok) throw new Error(String(r.status));
   return (await r.json()) as EnvViewConn[];
 }

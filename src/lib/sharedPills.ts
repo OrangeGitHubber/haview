@@ -1,3 +1,4 @@
+import { at } from './base';
 import { computed, signal } from '@preact/signals';
 import { pinFetch } from './pin';
 import { normalizeAlerts, settings, updateHeader, type HeaderAlert } from './settings';
@@ -32,7 +33,7 @@ function normalize(raw: unknown): SharedPills | null {
 
 export async function loadSharedPills(): Promise<void> {
   try {
-    const r = await fetch('/config/shared/pills');
+    const r = await fetch(at('/config/shared/pills'));
     if (!r.ok) return;
     const next = normalize(await r.json());
     // only replace when it changed, so pills don't re-render every poll

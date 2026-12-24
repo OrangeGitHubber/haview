@@ -1,3 +1,4 @@
+import { at } from '../../lib/base';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { encode } from 'uqr';
 import {
@@ -110,7 +111,7 @@ export function ConfirmItsYou({
 
   const load = async () => {
     try {
-      const r = await fetch(API, { cache: 'no-store' });
+      const r = await fetch(at(API), { cache: 'no-store' });
       if (r.ok) setInfo((await r.json()) as StepupInfo);
     } catch {
       /* the overview says when haview can't be reached */

@@ -1,3 +1,4 @@
+import { at } from '../../lib/base';
 /** /plugins/house/house.json: what is where in the model. Places are metres in
     the model's own directions (x, y up, z), as 5DPlan exports them. */
 export interface HouseLight {
@@ -41,12 +42,12 @@ const listOf = <T>(v: unknown, ok: RegExp): T[] =>
 
 /** null = no model on the server yet */
 export async function loadHouse(): Promise<House | null> {
-  const r = await fetch('/plugins/house/house.json', { cache: 'no-store' });
+  const r = await fetch(at('/plugins/house/house.json'), { cache: 'no-store' });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`house.json: ${r.status}`);
   const j = (await r.json()) as Record<string, unknown>;
   return {
-    model: String(j.model),
+    model: at(String(j.model)),
     scale: typeof j.scale === 'number' && j.scale > 0 ? j.scale : 20,
     lights: listOf<HouseLight>(j.lights, /^(light|switch)\./).map((l) => ({
       ...l,

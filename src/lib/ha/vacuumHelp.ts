@@ -1,3 +1,4 @@
+import { storageKey } from '../base';
 import { signal } from '@preact/signals';
 import type { HassEntity } from '../types';
 import { displayName } from '../names';
@@ -49,7 +50,8 @@ export function helpOf(e: HassEntity | undefined): VacuumHelp | null {
 /** vacuum → the `since` a pill was cleared for, on this screen */
 type Cleared = Record<string, string>;
 
-function clearedStore(key: string) {
+function clearedStore(name: string) {
+  const key = storageKey(name);
   const read = (): Cleared => {
     try {
       const v = JSON.parse(localStorage.getItem(key) ?? '{}') as unknown;

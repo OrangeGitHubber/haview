@@ -1,3 +1,4 @@
+import { at } from './base';
 import { signal } from '@preact/signals';
 import { currentProfileName } from './profiles';
 
@@ -43,7 +44,7 @@ function setUntil(until: number): void {
 
 export async function loadPinInfo(): Promise<PinInfo | null> {
   try {
-    const r = await fetch('/config/pin', { headers: token ? { 'X-Haview-Unlock': token } : {} });
+    const r = await fetch(at('/config/pin'), { headers: token ? { 'X-Haview-Unlock': token } : {} });
     if (!r.ok) return pinInfo.peek();
     const b = (await r.json()) as PinInfo & { until?: number };
     pinInfo.value = { required: b.required, source: b.source, canChange: b.canChange };
@@ -101,7 +102,7 @@ async function errorOf(r: Response): Promise<string> {
 
 /** why: what the PIN was asked for, for the change history */
 export async function unlock(pin: string, why = ''): Promise<void> {
-  const r = await fetch('/config/pin/unlock', {
+  const r = await fetch(at('/config/pin/unlock'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -123,7 +124,7 @@ export async function lock(): Promise<void> {
   token = '';
   setUntil(0);
   if (t) {
-    await fetch('/config/pin/lock', { method: 'POST', headers: { 'X-Haview': '1', 'X-Haview-Unlock': t } }).catch(
+    await fetch(at('/config/pin/lock'), { method: 'POST', headers: { 'X-Haview': '1', 'X-Haview-Unlock': t } }).catch(
       () => undefined,
     );
   }
@@ -131,7 +132,7 @@ export async function lock(): Promise<void> {
 
 /** set, change or (with '') remove the PIN; this screen stays unlocked */
 export async function changePin(pin: string): Promise<void> {
-  const r = await fetch('/config/pin', {
+  const r = await fetch(at('/config/pin'), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...unlockHeaders() },
     body: JSON.stringify({ pin }),
@@ -185,7 +186,7 @@ export async function pinFetch(
   reason = 'Saving this change needs the PIN.',
 ): Promise<Response> {
   const go = () =>
-    fetch(url, { ...init, headers: { ...((init.headers as Record<string, string>) ?? {}), ...unlockHeaders() } });
+    fetch(at(url), { ...init, headers: { ...((init.headers as Record<string, string>) ?? {}), ...unlockHeaders() } });
   let r = await go();
   if ((await needsPin(r)) && (await askPin(reason))) r = await go();
   if (r.ok) touchUnlock();

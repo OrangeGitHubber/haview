@@ -1,3 +1,4 @@
+import { at } from '../../lib/base';
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { settings, updateFloorOptions, type FloorOptions } from '../../lib/settings';
@@ -240,7 +241,7 @@ function RoomCard({
             ? ` ${styles.moved}`
             : ''
       }`}
-      style={photo ? { '--room-photo': `url("${photo.src}")` } : undefined}
+      style={photo ? { '--room-photo': `url("${at(photo.src)}")` } : undefined}
       onClick={onOpen}
       aria-label={`Open ${area.name}`}
     >
@@ -475,7 +476,7 @@ function RoomPage({
     <div class={styles.page}>
       <header
         class={`${styles.roomHero}${photo ? ` ${styles.roomPhoto}` : ''}${sum.lightsOn ? ` ${styles.lit}` : ''}`}
-        style={photo ? { '--room-photo': `url("${photo.blur}")` } : undefined}
+        style={photo ? { '--room-photo': `url("${at(photo.blur)}")` } : undefined}
       >
         <button
           class={styles.back}

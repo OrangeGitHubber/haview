@@ -1,3 +1,4 @@
+import { at } from './base';
 import { signal } from '@preact/signals';
 import { settings } from './settings';
 
@@ -9,7 +10,7 @@ let loaded: string | null = null;
 
 async function fetchVersion(): Promise<string | null> {
   try {
-    const res = await fetch('/version', { cache: 'no-store' });
+    const res = await fetch(at('/version'), { cache: 'no-store' });
     if (!res.ok) return null;
     const data = (await res.json()) as { version?: unknown };
     return typeof data.version === 'string' ? data.version : null;

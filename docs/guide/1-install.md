@@ -72,7 +72,7 @@ port 80 → 8090, path `/data` → `/mnt/user/appdata/haview`, and each variable
 | `GOOGLE_CLIENT_ID` | Yes | From step 1 |
 | `GOOGLE_CLIENT_SECRET` | Yes | From step 1 |
 | `ALLOWED_GOOGLE_EMAILS` | Yes | Everyone who may sign in, comma separated. Others get "not authorized" even after a good Google sign-in |
-| `PUBLIC_URL` | Yes | The address haview is opened at, without a slash at the end. Passkeys also only work at this address |
+| `PUBLIC_URL` | Yes | The address haview is opened at, without a slash at the end. Passkeys also only work at this address. More than one address, or one with a path: see [Google sign-in setup](../google-auth-setup.md#more-than-one-address-or-a-path) |
 | `HAVIEW_ADMIN_EMAILS` | Recommended | Who may change **Connections** (Home Assistant, Plex, UniFi…). Without it, and without `TRAFFIC_BLOCK_EMAILS`, nobody can change them after the first Home Assistant setup |
 | `TRAFFIC_BLOCK_EMAILS` | Optional | Who may block apps in the network tile and set the PIN. Also the fallback for `HAVIEW_ADMIN_EMAILS` |
 | `TZ` | Optional | The server's time zone, for its log. Each screen picks its own in Settings → Screen |

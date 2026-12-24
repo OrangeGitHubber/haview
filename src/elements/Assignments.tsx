@@ -1,3 +1,4 @@
+import { at } from '../lib/base';
 import { openSettings } from '../views/settings/openSettings';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -106,7 +107,7 @@ function useAssignments(): Load {
     let stop = false;
     const run = async () => {
       try {
-        const r = await fetch('/campus/assignments', { cache: 'no-store' });
+        const r = await fetch(at('/campus/assignments'), { cache: 'no-store' });
         const body = await r.json().catch(() => ({}));
         if (stop) return;
         if (r.status === 503) setLoad({ state: 'off' });

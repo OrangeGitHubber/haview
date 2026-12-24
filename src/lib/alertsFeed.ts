@@ -1,3 +1,4 @@
+import { at } from './base';
 import { useEffect, useState } from 'preact/hooks';
 import { currentProfileName } from './profiles';
 
@@ -50,7 +51,7 @@ export function useAlerts(sources: string[], limit: number, opts: { unreadOnly?:
           profile: currentProfileName(),
         });
         if (unreadOnly) q.set('unread', '1');
-        const r = await fetch(`/alerts/feed?${q}`, { cache: 'no-store' });
+        const r = await fetch(at(`/alerts/feed?${q}`), { cache: 'no-store' });
         const body = await r.json().catch(() => ({}));
         if (stop) return;
         if (!r.ok) setLoad({ state: 'error', message: body.error || `HTTP ${r.status}` });
@@ -85,7 +86,7 @@ export function useAlerts(sources: string[], limit: number, opts: { unreadOnly?:
 /** { items: [{ source, id }] } marks those; { sources: [...] | '*' } marks everything in them */
 export async function markRead(body: object): Promise<boolean> {
   try {
-    const r = await fetch('/alerts/read', {
+    const r = await fetch(at('/alerts/read'), {
       method: 'POST',
       headers: HEADERS,
       body: JSON.stringify({ profile: currentProfileName(), ...body }),

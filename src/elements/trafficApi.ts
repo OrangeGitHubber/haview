@@ -115,13 +115,13 @@ async function readError(r: Response): Promise<string> {
 /** `names`: MACs to get UniFi names for even when they had no traffic in the window */
 export async function fetchTraffic(seconds: number, names: string[] = []): Promise<TrafficData> {
   const q = names.length ? `&names=${encodeURIComponent(names.join(','))}` : '';
-  const r = await fetch(`/unifi/traffic?window=${seconds}${q}`, { cache: 'no-store' });
+  const r = await fetch(at(`/unifi/traffic?window=${seconds}${q}`), { cache: 'no-store' });
   if (!r.ok) throw new Error(await readError(r));
   return (await r.json()) as TrafficData;
 }
 
 export async function fetchLive(): Promise<Record<string, { down: number; up: number }>> {
-  const r = await fetch('/unifi/live', { cache: 'no-store' });
+  const r = await fetch(at('/unifi/live'), { cache: 'no-store' });
   if (!r.ok) throw new Error(await readError(r));
   return ((await r.json()) as { rates: Record<string, { down: number; up: number }> }).rates;
 }
@@ -151,7 +151,7 @@ export interface PlexHome {
 
 /** null when Plex isn't set up on the container */
 export async function fetchPlexHome(window: number): Promise<PlexHome | null> {
-  const r = await fetch(`/plex/bandwidth?window=${window}`, { cache: 'no-store' });
+  const r = await fetch(at(`/plex/bandwidth?window=${window}`), { cache: 'no-store' });
   if (r.status === 404 || r.status === 503) return null;
   if (!r.ok) throw new Error(await readError(r));
   return (await r.json()) as PlexHome;
@@ -167,7 +167,7 @@ let namesPromise: Promise<NameList> | null = null;
 /** All app/category names, fetched once per page load (they rarely change). */
 export function fetchNames(): Promise<NameList> {
   if (!namesPromise) {
-    namesPromise = fetch('/unifi/names', { cache: 'no-store' })
+    namesPromise = fetch(at('/unifi/names'), { cache: 'no-store' })
       .then(async (r) => {
         if (!r.ok) throw new Error(await readError(r));
         return (await r.json()) as NameList;
@@ -183,12 +183,13 @@ export function fetchNames(): Promise<NameList> {
 /* ---------- PIN: one for blocks and settings, see lib/pin.ts ---------- */
 
 export { unlock, lock } from '../lib/pin';
+import { at } from '../lib/base';
 import { needsPin, touchUnlock, unlockHeaders } from '../lib/pin';
 
 export class PinNeededError extends Error {}
 
 async function postChange(url: string, body: unknown): Promise<Response> {
-  const r = await fetch(url, {
+  const r = await fetch(at(url), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...unlockHeaders() },
     body: JSON.stringify(body),

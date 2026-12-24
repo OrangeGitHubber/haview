@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { DATA, getConnection } from './config-store.mjs';
+import { hasAddress, mainAddress } from './addresses.mjs';
 import {
   getConnectionConfig,
   isComplete,
@@ -579,11 +580,7 @@ async function deliver() {
 const ACTION = /^(script|notify)\.([a-z0-9_]+)$/;
 
 function sourceName() {
-  try {
-    return new URL(env.PUBLIC_URL).hostname;
-  } catch {
-    return 'haview';
-  }
+  return hasAddress() ? mainAddress().hostname : 'haview';
 }
 
 async function callAction(c, m) {

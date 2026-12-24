@@ -1,3 +1,4 @@
+import { storageKey } from '../base';
 import { signal } from '@preact/signals';
 import type { HassEntity } from '../types';
 import { useEntitiesByDomain } from './entities';
@@ -25,7 +26,7 @@ export interface LowBattery {
 
 /** the automation the user set up for this (homelab: 11:25 daily) */
 const PREFERRED_CHECK = 'automation.battery_notes_daily_check';
-const CLEARED_KEY = 'haview.batteryPillCleared';
+const CLEARED_KEY = storageKey('haview.batteryPillCleared');
 
 function readCleared(): string {
   try {
