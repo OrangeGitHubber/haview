@@ -15,6 +15,16 @@ Assistant. Which one to use:
   skipped**, just like **Run actions** in Home Assistant. An automation that acts on *which* button was
   pressed doesn't know that here.
 
+**Making something to start,** in Home Assistant itself, no code needed:
+
+- *Scene:* **Settings → Automations & scenes → Scenes → Add scene**, pick the devices, set them the way you
+  want them, save.
+- *Script:* **Settings → Automations & scenes → Scripts → Create script**, then **Add action** for each step:
+  a light off, a door locked, a wait of 10 seconds. Give it a clear name; that is what the button says.
+
+For something that goes on and off, make two scripts and two buttons ("Cinema on", "Cinema off"), so a tap
+never does the opposite of what you meant.
+
 In the settings, **Add a button**, then give it a name and an icon if you like. A button asks for a
 second tap, so a stray touch does nothing; tick **Start on the first tap** to skip that.
 
