@@ -491,8 +491,8 @@ Any size works. When the card is too small for everything, it first makes drive 
 smaller, then leaves out status lights, chips, numbers and meters (★ ones stay), and on a very small
 card shows only the ★ metrics, big.
 
-**The big view.** Tap a small card and the machine opens in a large window: every dial with its last
-24 hours, the drives, and each container and VM by name. On a larger card a tap on a metric opens
+**The big view.** Tap a small card and the machine opens in a large window: every dial and number with its trend
+and its **peak** (switch between the last hour, 24 hours and 7 days at the top), the drives, and each container and VM by name. On a larger card a tap on a metric opens
 that metric's details and history, and a tap on the card's name opens the big view. The window closes
 by itself after the time set for the other popups
 ([Header → Weather popup](4-header-and-alarms.md)).

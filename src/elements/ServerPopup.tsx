@@ -6,6 +6,7 @@ import { deviceName, devices, ensureRegistries, entityEntries, registriesLoaded,
 import { settings } from '../lib/settings';
 import { useAutoClose } from '../lib/useAutoClose';
 import { PopupFor } from './PopupFor';
+import { RANGES } from './useServerTrend';
 import { Head, Zone, type Ctx } from './serverParts';
 import { CloseTimer } from './ThermostatPopup';
 import {
@@ -60,7 +61,8 @@ export function useDetailMetrics(o: ServerOptions): { metrics: ServerMetric[]; a
 
 /**
  * A machine's big view: the Server card's parts with room to spare. Dials get
- * their last 24 hours, containers and VMs their names. Tap a reading for its
+ * a trend with its peak (last hour, 24 hours or 7 days), containers and VMs
+ * their names. Tap a reading for its
  * details; closing those comes back here. Closes by itself like the other
  * popups (header.weatherClose), except when opened from the card's settings.
  */
@@ -75,6 +77,7 @@ export function ServerPopup({
 }) {
   const { metrics, loading } = useDetailMetrics(o);
   const [popup, setPopup] = useState<string | null>(null);
+  const [hours, setHours] = useState<number>(24);
   // Home Assistant slow or gone: after a moment, show what the card has
   const [waited, setWaited] = useState(false);
   useEffect(() => {
@@ -84,8 +87,9 @@ export function ServerPopup({
   const secs = preview ? 0 : settings.value.header.weatherClose;
   const round = useAutoClose(secs, onClose);
 
-  const ctx: Ctx = { deviceName: o.deviceName ?? '', open: (id) => setPopup(id), big: true };
+  const ctx: Ctx = { deviceName: o.deviceName ?? '', open: (id) => setPopup(id), big: true, hours };
   const inZone = (z: string) => metrics.filter((m) => ZONE_OF[m.show] === z);
+  const trends = metrics.some((m) => ZONE_OF[m.show] === 'top' || m.show === 'meter');
   // a machine with only a few readings gets a smaller window
   const few = inZone('top').length <= 3 && !metrics.some((m) => m.show === 'dots' || m.show === 'bays');
   const style = { '--card-scale': String(fontScaleOf(o.detail?.fontScale)) } as Record<string, string>;
@@ -104,6 +108,21 @@ export function ServerPopup({
           <p class={s.note}>Nothing to show yet. Add readings to the big view in this card's settings.</p>
         ) : (
           <div class={s.bigBody}>
+            {trends && (
+              <span class={`${el.seg} ${s.range}`} role="group" aria-label="Period of the trends">
+                {RANGES.map(([h, label]) => (
+                  <button
+                    key={h}
+                    type="button"
+                    class={`${el.segBtn}${hours === h ? ` ${el.segOn}` : ''}`}
+                    aria-pressed={hours === h}
+                    onClick={() => setHours(h)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
+            )}
             <Zone metrics={inZone('top')} ctx={ctx} cls={s.top} />
             <Zone metrics={inZone('middle')} ctx={ctx} cls={s.middle} />
             <Zone metrics={inZone('bottom')} ctx={ctx} cls={s.bottom} />

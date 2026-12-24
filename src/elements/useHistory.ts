@@ -62,9 +62,12 @@ export function useHistory(entityId: string, hours: number, holdLast = false): H
 
     const fetchIt = async () => {
       try {
-        const start = new Date(Date.now() - hours * 3_600_000).toISOString();
+        const now = Date.now();
+        const start = new Date(now - hours * 3_600_000).toISOString();
+        // without an end, Home Assistant answers with one day only
+        const end = hours > 24 ? `&end_time=${encodeURIComponent(new Date(now).toISOString())}` : '';
         const data = await haFetch<RawHistoryItem[][]>(
-          `/api/history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(entityId)}&minimal_response&no_attributes`,
+          `/api/history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(entityId)}&minimal_response&no_attributes${end}`,
         );
         const pts: HistoryPoint[] = [];
         for (const item of data[0] ?? []) {

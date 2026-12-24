@@ -970,10 +970,34 @@
 .big .tile {
   min-height: calc(8rem * var(--u));
 }
+/* the highest reading of the period, under the number (after the trend) */
+.peak {
+  order: 9;
+  max-width: 100%;
+  font-size: calc(var(--fs-2xs) * var(--u));
+  line-height: 1.3;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.peak b {
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.peak i {
+  font-style: normal;
+}
+.range {
+  align-self: flex-end;
+}
 /* the trend stays under the number */
 .big .num > .spark,
 .big .tile > .spark {
-  height: 46%;
+  height: 38%;
+}
+.big .tile > .fill {
+  position: absolute;
 }
 .big .num .value,
 .big .tile .value {

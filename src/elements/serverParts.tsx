@@ -4,7 +4,9 @@ import type { HassEntity } from 'home-assistant-js-websocket';
 import { useEntity } from '../lib/ha/entities';
 import { displayName } from '../lib/names';
 import { MdiIcon } from '../components/MdiIcon';
-import { useHistory } from './useHistory';
+import { fmtDate, fmtTime } from '../lib/datetime';
+import type { HistoryPoint } from './useHistory';
+import { useServerTrend } from './useServerTrend';
 import { GRAPH_H, GRAPH_W, graphPaths } from './graphPath';
 import {
   defaults,
@@ -39,6 +41,8 @@ export interface Ctx {
   open: Open;
   /** in the big view: a trend under each dial, names next to the dots */
   big?: boolean;
+  /** in the big view: how far back the trends go (24 on a card) */
+  hours?: number;
 }
 
 const dead = (e: HassEntity | undefined) => !e || e.state === 'unavailable' || e.state === 'unknown';
@@ -181,8 +185,35 @@ export function summary(metrics: ServerMetric[]): { tone: Tone; text: string } {
 
 /* ---------- pieces ---------- */
 
-function Spark({ entityId, minSpan }: { entityId: string; minSpan: number }) {
-  const { points } = useHistory(entityId, 24, true);
+/** the trend line; in the big view also the highest reading and when that was */
+function Trend({ m, e, id, ctx }: { m: ServerMetric; e: HassEntity | undefined; id: string; ctx: Ctx }) {
+  const hours = ctx.hours ?? 24;
+  const { points, peak, loading } = useServerTrend(id, hours);
+  const svg = <Spark points={points} minSpan={spanFor(m, e)} />;
+  if (!ctx.big) return <>{svg}</>;
+  return (
+    <>
+      {m.show === 'dial' ? <span class={s.dialTrend}>{svg}</span> : svg}
+      {/* the line keeps its place while another period loads */}
+      <span class={s.peak}>{peak && e && !loading ? <Peak m={m} e={e} at={peak} hours={hours} /> : '\u00a0'}</span>
+    </>
+  );
+}
+
+function Peak({ m, e, at, hours }: { m: ServerMetric; e: HassEntity; at: HistoryPoint; hours: number }) {
+  const r = read(m, { ...e, state: String(at.v) });
+  const d = new Date(at.t);
+  const time = fmtTime(d, { hour: 'numeric', minute: hours > 24 ? undefined : '2-digit' });
+  const when = hours > 24 ? `${fmtDate(d, { weekday: 'short' })} ${time}` : time;
+  const unit = shortUnit(r);
+  return (
+    <>
+      Peak <b>{`${r.text}${unit === '°' || unit === '%' ? '' : ' '}${unit}`.trim()}</b> <i>{when}</i>
+    </>
+  );
+}
+
+function Spark({ points, minSpan }: { points: HistoryPoint[]; minSpan: number }) {
   const fill = useId();
   const g = graphPaths(points, { smooth: true, minSpan });
   if (!g) return null;
@@ -277,9 +308,7 @@ function Dial({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
       <span class={s.dialLabel}>{v.label}</span>
       <span class={s.sub}>{v.sub}</span>
       {ctx.big && r.value !== null && (
-        <span class={s.dialTrend}>
-          <Spark entityId={v.id} minSpan={spanFor(m, v.e)} />
-        </span>
+        <Trend m={m} e={v.e} id={v.id} ctx={ctx} />
       )}
     </button>
   );
@@ -296,7 +325,7 @@ function NumberTrend({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
       disabled={!ctx.open}
       onClick={() => ctx.open?.(v.id)}
     >
-      {v.r.value !== null && <Spark entityId={v.id} minSpan={spanFor(m, v.e)} />}
+      {v.r.value !== null && <Trend m={m} e={v.e} id={v.id} ctx={ctx} />}
       <Label icon={v.icon} text={v.label} />
       <Value r={v.r} />
       {v.sub && <span class={s.sub}>{v.sub}</span>}
@@ -317,7 +346,7 @@ function Tile({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
       disabled={!ctx.open}
       onClick={() => ctx.open?.(v.id)}
     >
-      {!bar && r.value !== null && <Spark entityId={v.id} minSpan={spanFor(m, v.e)} />}
+      {(!bar || ctx.big) && r.value !== null && <Trend m={m} e={v.e} id={v.id} ctx={ctx} />}
       <Label icon={v.icon} text={v.label} />
       <Value r={r} />
       {v.sub && <span class={s.sub}>{v.sub}</span>}
@@ -361,7 +390,7 @@ function Meter({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
         </span>
       ) : (
         <span class={s.meterSpark}>
-          {r.value !== null && <Spark entityId={v.id} minSpan={spanFor(m, v.e)} />}
+          {r.value !== null && <Trend m={m} e={v.e} id={v.id} ctx={{ ...ctx, big: false }} />}
         </span>
       )}
       <Value r={r} />
