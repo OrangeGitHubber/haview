@@ -132,7 +132,7 @@ Turn it on or off under **House pills → New batteries?**.
 ## Packages on the way
 
 *1 late · 1 today · 3 on the way*: packages from the shipping emails in your Gmail. Tap the pill for
-the list. **Track** opens the carrier's page; **Hide** takes a package off the list on every screen,
+the list. **Track** opens the carrier's page (on a kiosk screen: a QR code to scan with your phone); **Hide** takes a package off the list on every screen,
 for one that never got a "delivered" email. No pill while nothing is on the way.
 
 ![Packages](../images/popup-packages.png)

@@ -32,6 +32,8 @@ export interface ShippedPackage {
   /** "2 PM – 6 PM" */
   window: string;
   carrier: string;
+  /** the number to type in at the carrier ('' = none) */
+  track: string;
   /** the carrier's own tracking page ('' = none) */
   url: string;
   doneAt: Date | null;
@@ -64,6 +66,8 @@ export function parsePackages(attrs: Record<string, unknown>): Packages {
       eta: /^\d{4}-\d\d-\d\d$/.test(str(p.eta)) ? str(p.eta) : '',
       window: str(p.window),
       carrier: str(p.carrier),
+      // AMZ-… is our own key for a shipment, not a number Amazon knows
+      track: str(p.track).startsWith('AMZ-') ? '' : str(p.track),
       url: /^https:\/\//.test(str(p.url)) ? str(p.url) : '',
       doneAt: date(p.done),
     }))

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { encode } from 'uqr';
 import type { ElementProps } from '../grid/elements';
 import { useTile } from '../grid/tileContext';
 import { Modal } from '../components/Modal';
+import { Qr } from '../components/Qr';
 import { Spinner } from '../components/Spinner';
 import { fmtDateTime } from '../lib/datetime';
+import { onKiosk } from '../lib/kiosk';
 import { fontScaleOf } from '../lib/fontSizePresets';
 import { TitleIcon } from './TitleIcon';
 import el from './elements.module.css';
@@ -467,36 +468,12 @@ export default function NewsTicker({ element }: ElementProps) {
   );
 }
 
-function Qr({ text }: { text: string }) {
-  const qr = useMemo(() => {
-    const { data, size } = encode(text, { border: 2 });
-    let d = '';
-    data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x} ${y}h1v1h-1z`)));
-    return { d, size };
-  }, [text]);
-  return (
-    <svg
-      class={styles.qr}
-      role="img"
-      aria-label="QR code for this story"
-      viewBox={`0 0 ${qr.size} ${qr.size}`}
-      shape-rendering="crispEdges"
-    >
-      <rect width={qr.size} height={qr.size} fill="#fff" />
-      <path d={qr.d} fill="#000" />
-    </svg>
-  );
-}
-
 interface Article {
   title?: string;
   site?: string;
   image?: string;
   paragraphs: { text?: string; head?: string }[];
 }
-
-/** a kiosk screen (Chromium --kiosk, cage): a new tab there can't be closed again */
-const onKiosk = () => window.matchMedia('(display-mode: fullscreen)').matches;
 
 /** the story's text, read by the haview server (null while loading) */
 function useArticle(link: string | undefined): Article | { error: string } | null | undefined {
@@ -589,7 +566,7 @@ function Details({ item, now, onClose }: { item: TickItem; now: number; onClose:
 
         {item.link && (
           <div class={styles.linkRow}>
-            <Qr text={item.link} />
+            <Qr text={item.link} label="QR code for this story" class={styles.qr} />
             <div>
               <p class={styles.dim}>Scan to read it on your phone{kiosk ? '.' : ', or'}</p>
               {!kiosk && (

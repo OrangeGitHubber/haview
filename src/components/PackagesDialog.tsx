@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Modal } from './Modal';
 import { MdiIcon } from './MdiIcon';
+import { Qr } from './Qr';
 import { settings } from '../lib/settings';
 import { useAutoClose } from '../lib/useAutoClose';
 import { fmtDate, fmtTime } from '../lib/datetime';
+import { onKiosk } from '../lib/kiosk';
 import { hidePackage, type PackageGroup, type Packages, type ShippedPackage } from '../lib/ha/packages';
 import opt from './options.module.css';
 import styles from './pageHeader.module.css';
@@ -39,17 +41,53 @@ function when(p: ShippedPackage): [string, string] {
   return p.eta ? [day(p.eta), p.window] : ['Shipped', 'no date yet'];
 }
 
+/** time to get a phone out and scan the code, before the popups close by themselves */
+const SCAN_SECS = 90;
+
+/**
+ * "Track" on a kiosk, which has no way back from a new tab. The carriers do
+ * not let their pages be shown inside another one, so the page goes to a phone.
+ */
+function TrackDialog({ p, onClose }: { p: ShippedPackage; onClose: () => void }) {
+  const [main, sub] = when(p);
+  return (
+    <Modal onClose={onClose} maxWidth={400} label={`Track ${p.shop}`}>
+      <header class={opt.header}>
+        <span>{p.shop}</span>
+        <button class={opt.close} onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </header>
+      <div class={`${opt.form} ${styles.pkTrack}`}>
+        <Qr text={p.url} label={`QR code for the tracking page of ${p.shop}`} class={styles.pkQr} />
+        <p>Scan to track it on your phone</p>
+        <b>{[main, sub].filter(Boolean).join(' · ')}</b>
+        {p.what && <span>{p.what}</span>}
+        {p.track && (
+          <span>
+            {p.carrier} {p.track}
+          </span>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 /**
  * Behind the packages pill: what is late, due today, on the way and delivered
- * today. "Track" opens the carrier's page; "Hide" takes a package off the
+ * today. "Track" opens the carrier's page (a QR code on a kiosk); "Hide" takes a package off the
  * list on every screen (for one that never got a "delivered" email).
  */
 export function PackagesDialog({ packages, onClose }: { packages: Packages; onClose: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
-  const secs = settings.value.header.weatherClose;
+  const [tracking, setTracking] = useState<string | null>(null);
+  const kiosk = onKiosk();
+  const set = settings.value.header.weatherClose;
+  const secs = set && tracking ? Math.max(set, SCAN_SECS) : set;
   const round = useAutoClose(secs, onClose);
   const { items, quiet } = packages;
+  const tracked = items.find((p) => p.key === tracking);
   useEffect(() => {
     if (!items.length) onClose();
   }, [items.length]);
@@ -100,7 +138,13 @@ export function PackagesDialog({ packages, onClose }: { packages: Packages; onCl
                           {sub && <small>{sub}</small>}
                         </span>
                         <span class={styles.newAnswer}>
-                          {p.url && (
+                          {p.url && kiosk && (
+                            <button type="button" class={styles.allOff} onClick={() => setTracking(p.key)}>
+                              <MdiIcon names={['mdi:map-marker-path']} />
+                              Track
+                            </button>
+                          )}
+                          {p.url && !kiosk && (
                             <a class={styles.allOff} href={p.url} target="_blank" rel="noopener noreferrer">
                               <MdiIcon names={['mdi:map-marker-path']} />
                               Track
@@ -135,6 +179,7 @@ export function PackagesDialog({ packages, onClose }: { packages: Packages; onCl
         ))}
         <p class={opt.dim}>From the shipping emails, so it is as fresh as the last email.</p>
       </div>
+      {tracked && <TrackDialog p={tracked} onClose={() => setTracking(null)} />}
       {secs > 0 && (
         <div
           key={round}
