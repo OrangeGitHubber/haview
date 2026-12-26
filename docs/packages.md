@@ -21,7 +21,7 @@ The status is as fresh as the last email: there is no live "5 stops away".
 
 | What | How it is handled |
 | --- | --- |
-| Amazon | "Shipped" and "Delivered" are matched by the shipment id in the tracking link. Amazon names only categories |
+| Amazon | "Shipped" and "Delivered" are matched by the shipment id. A box with several orders can have other ids in the two emails: then the same contents plus a shared order number count. Amazon names only categories |
 | UPS, USPS, FedEx, Amazon Logistics numbers | Recognised in any shop's email, so the carrier's own emails join the shop's order |
 | Other shops | Shop name, order number and promised day when the email has them |
 | Promised day passed | *Late* for 5 days, then dropped |

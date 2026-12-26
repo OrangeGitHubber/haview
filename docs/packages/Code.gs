@@ -11,7 +11,7 @@
  * never the email itself. Tracking links are built here from the number; a
  * link found in an email is never passed on.
  */
-const VERSION = 1; // raise when parse() changes: emails are then read again
+const VERSION = 2; // raise when parse() changes: emails are then read again
 const DAYS = 21;
 const MAX_MESSAGES = 300;
 
@@ -20,6 +20,9 @@ const QUERY =
   ['shipped', 'shipment', 'shipping', 'delivered', 'delivery', 'arriving', 'arrived', 'tracking',
     'package', 'transit', 'dispatched', '"on the way"', '"on its way"']
     .map((w) => `subject:${w}`).join(' ') +
+  // "Your gear's here": the subject says nothing, the text does
+  ' "package has arrived" "package has been delivered" "package was delivered" "order has arrived"' +
+  ' "order has been delivered" "order was delivered" "shipment has arrived" "shipment has been delivered"' +
   ' from:mcinfo@ups.com from:auto-reply@tracking.usps.com from:TrackingUpdates@fedex.com}';
 
 /* ---------- run these ---------- */
@@ -139,19 +142,24 @@ function parse(m) {
   const addr = ((m.from.match(/<([^>]+)>/) || [])[1] || m.from).trim().toLowerCase();
   const domain = addr.split('@')[1] || '';
   const sender = clean_(m.from.replace(/<[^>]*>/, '').replace(/"/g, '')) || domain;
-  const status = statusOf_(subject);
-  if (!status) return null;
+  const amazon = /(^|\.)amazon\.[a-z.]+$/.test(domain);
+  const carrier = Object.keys(CARRIERS).find((d) => domain === d || domain.endsWith(`.${d}`));
+  let status = statusOf_(subject);
+  // a subject without news: only "your package has arrived" in the text counts
+  const byText = !status && !amazon && !carrier && !NOT_NEWS.test(subject);
+  if (!status && !byText) return null;
 
   const plain = clean_(m.text);
   const body = `${plain} ${stripHtml_(m.html)}`;
+  if (byText) {
+    if (!ARRIVED.test(body)) return null;
+    status = 'delivered';
+  }
   const e = { m: m.id, t: m.t, status, from: domain };
 
-  const amazon = /(^|\.)amazon\.[a-z.]+$/.test(domain);
-  const carrier = Object.keys(CARRIERS).find((d) => domain === d || domain.endsWith(`.${d}`));
-
   if (amazon) {
-    // The order number shown can differ between "Shipped" and "Delivered";
-    // the shipment id in the tracking link is the same.
+    // A box can hold several orders. "Shipped" and "Delivered" may then name
+    // different ones, each with its own shipment id: keep every order number.
     const raw = `${m.text} ${m.html}`.replace(/&amp;/g, '&');
     const ship = (raw.match(/[?&]shipmentId=([A-Za-z0-9]{5,20})/) || [])[1];
     if (!ship) return null;
@@ -163,6 +171,7 @@ function parse(m) {
       e.order = order;
       e.url = `https://www.amazon.com/progress-tracker/package?orderId=${order}&shipmentId=${ship}`;
     }
+    e.orders = [...new Set(raw.match(/(?<!\d)\d{3}-\d{7}-\d{7}(?!\d)/g) || [])].slice(0, 6);
     const what = subject.match(/:\s*(.+)$/);
     if (what) e.what = cut_(what[1].replace(/^"|"$/g, ''), 80);
     const to = m.text.match(/^\s*([^\n]{2,30}?) - [A-Z][A-Z .'-]+, [A-Z]{2}\s*$/m);
@@ -180,8 +189,12 @@ function parse(m) {
     } else {
       const evidence = e.track || e.order || /\byour\b.*\b(order|package|shipment)\b/i.test(subject);
       if (!evidence) return null;
+      if (byText) {
+        if (!e.track && !e.order) return null;
+        e.byText = true;
+      }
       const seller = domain.endsWith('paypal.com') && body.match(/\|?\s*([^|.]{2,40}?) added shipping details/);
-      e.shop = cut_(seller ? clean_(seller[1]) : sender, 40);
+      e.shop = cut_(seller ? clean_(seller[1]).replace(/^(?:\S*\d{5}\S*\s+)+/, '') : sender, 40);
       if (e.order) e.what = `Order ${e.order}`;
     }
   }
@@ -190,12 +203,16 @@ function parse(m) {
   return e;
 }
 
+const NOT_NEWS = /\b(refund|return(ed|s)?|cancel+ed|cancel+ation|review|rate|feedback)\b/i;
+// not "once your package has arrived", not a return that reached the shop
+const ARRIVED = /(?<!\b(?:once|when|after|if|until|before|unless) )\byour (?:order|package|shipment) (?:has|was) (?:now )?(?:been )?(?:successfully )?(?:delivered|arrived)\b(?! (?:back )?(?:at|to) (?:our|the) )/i;
+
 function statusOf_(s) {
-  if (/\b(refund|return(ed|s)?|cancel+ed|cancel+ation|review|rate|feedback)\b/i.test(s)) return null;
+  if (NOT_NEWS.test(s)) return null;
   const notYet = /delivered (by|in time|for|before)\b|to be delivered|get .*delivered|not (be )?delivered|un(able|deliver)|attempt/i;
   if (/\bdelivered\b|\b(has|have) arrived\b/i.test(s) && !notYet.test(s)) return 'delivered';
-  if (/out for delivery|arriving today|delivery today/i.test(s)) return 'out';
-  if (/\bshipped\b|\bshipment\b|on (its|the|their) way|in transit|dispatched|about to ship|get ready for your package|expected delivery|scheduled for delivery|delivery (update|date)|\barriving\b|\btracking (number|info)/i.test(s)) return 'shipped';
+  if (/out for delivery|(arriving|will arrive|arrives) today|delivery today/i.test(s)) return 'out';
+  if (/\bshipped\b|\bshipment\b|on (its|the|their) way|in transit|dispatched|about to ship|get ready for your package|expected delivery|scheduled for delivery|delivery (update|date)|\barriving\b|\bwill arrive\b|\btracking (number|info)/i.test(s)) return 'shipped';
   return null;
 }
 
@@ -225,7 +242,7 @@ function orderNo_(s) {
 /** the promised day, as a date: "tomorrow" is counted from the email's own day */
 function eta_(s, t) {
   const today = day_(t);
-  const when = '(today|tomorrow|(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day,?\\s+)?(?:\\d{1,2}/\\d{1,2}/\\d{4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.? \\d{1,2}(?:,? \\d{4})?)|(?:sun|mon|tues|wednes|thurs|fri|satur)day)';
+  const when = '(today|tomorrow|overnight|(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day,?\\s+)?(?:\\d{1,2}/\\d{1,2}/\\d{4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.? \\d{1,2}(?:,? \\d{4})?)|(?:sun|mon|tues|wednes|thurs|fri|satur)day)';
   const re = new RegExp(`\\b(?:arriv\\w*|deliver\\w*|expected|estimated|scheduled)\\b[^.]{0,45}?\\b${when}\\b(?:\\s*(?:-|–|to)\\s*${when}\\b)?`, 'gi');
   let r;
   let out = {};
@@ -248,7 +265,7 @@ function eta_(s, t) {
 function date_(w, today) {
   w = w.toLowerCase();
   if (w === 'today') return today;
-  if (w === 'tomorrow') return addDays_(today, 1);
+  if (w === 'tomorrow' || w === 'overnight') return addDays_(today, 1);
   let r = w.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (r) return iso_(r[3], r[1], r[2]);
   r = w.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:,? (\d{4}))?/);
@@ -298,15 +315,29 @@ function stripHtml_(h) {
 
 const norm_ = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/**
+ * "Delivered" for a box with several orders, under another shipment id than
+ * "Shipped" had: the same contents, and an order number in common. Without
+ * one, only when a single package on its way has those contents.
+ */
+function amazonPack_(e, open) {
+  if (e.status !== 'delivered' || !e.what) return undefined;
+  const same = open.filter((x) => x.what === e.what);
+  return same.find((x) => x.orders.some((o) => e.orders.includes(o))) || (same.length === 1 ? same[0] : undefined);
+}
+
 function group(events, now) {
   const packs = [];
   const open = (p) => p.status !== 'delivered';
+  const arrived = new Set(events.filter((e) => e.status === 'delivered' && e.track).map((e) => e.track));
   events.slice().sort((a, b) => a.t - b.t).forEach((e) => {
     let p = e.track && packs.find((x) => x.track === e.track);
-    if (!p && e.order) {
+    if (!p && e.orders) p = amazonPack_(e, packs.filter((x) => open(x) && x.orders && !arrived.has(x.track)));
+    if (!p && e.order && !e.orders) {
       const same = packs.filter((x) => x.order === e.order && (!e.track || !x.track));
       p = same.find(open) || (e.status === 'delivered' ? null : same[0]);
     }
+    if (!p && e.byText) return; // it only closes a package we know
     // "From MACYS" in the carrier's email = the Macy's order without a number,
     // whichever of the two emails came first
     if (!p && norm_(e.shop).length > 3) {
@@ -328,7 +359,7 @@ function group(events, now) {
       p.shop = e.shop;
       p.shopByCarrier = isCarrier;
     }
-    ['what', 'to', 'order', 'track', 'carrier', 'url'].forEach((k) => {
+    ['what', 'to', 'order', 'orders', 'track', 'carrier', 'url'].forEach((k) => {
       if (e[k] && !p[k]) p[k] = e[k];
     });
     if (p.status === 'delivered') return; // a late "shipped" changes nothing
