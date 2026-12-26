@@ -2,7 +2,7 @@
 
 A header pill with the packages that are coming to the house: **"1 late · 1 today · 3 on the way"**.
 Tap it for the list: shop, contents or order number, who it is for, the promised day and hours,
-**Track** (the carrier's own page) and **Hide** (takes it off the list on every screen).
+**Track** (the carrier's own page; a kiosk shows a QR code for it instead, because it cannot close a new tab) and **Hide** (takes it off the list on every screen).
 There is no pill while nothing is on the way.
 
 ![Packages](images/popup-packages.png)

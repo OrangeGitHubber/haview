@@ -815,6 +815,28 @@
   text-decoration: none;
 }
 
+.pkTrack {
+  justify-items: center;
+  align-items: center;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.pkTrack p,
+.pkTrack b {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-base);
+}
+
+.pkQr {
+  width: min(15rem, 70vw);
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+
 .pkQuiet {
   margin: 0;
   display: flex;
