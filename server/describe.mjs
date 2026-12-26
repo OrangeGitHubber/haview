@@ -27,6 +27,8 @@ const CARD = {
   server: 'Server',
   news: 'News ticker',
   timeline: 'House timeline',
+  headsup: 'Heads-up',
+  actions: 'Action buttons',
   popup: 'Collection',
 };
 

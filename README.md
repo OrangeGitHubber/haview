@@ -81,6 +81,10 @@ The same tiles in nine of the fifteen [looks](docs/guide/5-settings.md#look):
 
 ![The same tiles in nine looks: Midnight glass, Classic, Warm dusk, Daylight, EnvView, EnvView light, Sunny, Rain and Storm](docs/images/ex-looks.png)
 
+Graphite, with the Round style and its outline icons:
+
+![Cards in the Round style with the Graphite look](docs/images/ex-round.png)
+
 ### Around the house
 
 **[Device cards](docs/guide/3-widgets.md#device-cards)**: one per Home Assistant entity. The colour says the state: on, locked, open, heating, motion.
@@ -110,6 +114,18 @@ The same tiles in nine of the fifteen [looks](docs/guide/5-settings.md#look):
 **[Alert ribbon](docs/guide/3-widgets.md#alert-ribbon)**: pills that show only while your rule holds.
 
 ![Two alert ribbons with open doors, a running washer, power and temperature rules](docs/images/ex-alerts.png)
+
+**[Heads-up](docs/guide/3-widgets.md#heads-up)**: the header's pills you pick, together in one card.
+
+![A Heads-up card with every pill, and one for doors and locks](docs/images/ex-heads-up.png)
+
+**[House timeline](docs/guide/3-widgets.md#house-timeline)**: what happened at home, in plain words.
+
+![The house timeline, and one with only doors and locks](docs/images/ex-timeline.png)
+
+**[Action buttons](docs/guide/3-widgets.md#action-buttons)**: start a scene, script or automation from Home Assistant.
+
+![Action buttons in several sizes](docs/images/ex-action-buttons.png)
 
 **[Collections](docs/guide/2-pages.md#collections)**: a group of cards, open on the page or behind a tile.
 

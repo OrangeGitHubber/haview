@@ -102,6 +102,58 @@
   line-height: 1.2;
 }
 
+/* one row high: icon beside the words, so the button fits under the title */
+.card:is([data-tile='s'], [data-tile='m'], [data-tile='w'], [data-tile$='x1']) .grid {
+  grid-auto-rows: minmax(2.9rem, 1fr);
+}
+
+.card:is([data-tile='s'], [data-tile='m'], [data-tile='w'], [data-tile$='x1']) .action {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content);
+  align-content: center;
+  gap: 0 0.5rem;
+  min-height: 0;
+  padding: 0.2rem 0.5rem;
+  text-align: left;
+}
+
+.card:is([data-tile='s'], [data-tile='m'], [data-tile='w'], [data-tile$='x1']) .action svg {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.card:is([data-tile='s'], [data-tile='m'], [data-tile='w'], [data-tile$='x1']) .actionName {
+  grid-column: 2;
+  align-self: center;
+  -webkit-line-clamp: 1;
+}
+
+.card:is([data-tile='s'], [data-tile='m'], [data-tile='w'], [data-tile$='x1']) .actionNote {
+  grid-column: 2;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* the smallest tile: the words matter more than the icon */
+.card[data-tile='s'] .action {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+
+.card[data-tile='s'] .action svg {
+  display: none;
+}
+
+.card[data-tile='s'] :is(.actionName, .actionNote) {
+  grid-column: 1;
+}
+
+.card[data-tile='s'] .actionName {
+  -webkit-line-clamp: 2;
+}
+
 .empty {
   margin: auto 0;
   color: var(--text-dim);

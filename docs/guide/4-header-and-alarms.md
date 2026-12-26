@@ -140,7 +140,7 @@ for one that never got a "delivered" email. No pill while nothing is on the way.
 **Needs:** a small script in each Gmail account and a Home Assistant package, both in
 [packages on the way](../packages.md). Home Assistant must be reachable from the internet.
 
-Turn it on or off under **House pills → Packages on the way**.
+Off until you turn it on under **House pills → Packages on the way**.
 
 ## Stuck vacuum
 

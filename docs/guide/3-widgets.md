@@ -5,6 +5,8 @@
 Large buttons that start something in Home Assistant: Goodnight, Movie night, Lights off and lock up.
 Each says when it last ran today, also when something else started it.
 
+![Action buttons in several sizes](../images/ex-action-buttons.png)
+
 **Needs:** a scene, a script or an automation. haview only starts it; what it does is set in Home
 Assistant. Which one to use:
 
@@ -595,6 +597,8 @@ What happened at home, newest first, in plain words: "Garage door was open 4 min
 away 45 min", "Downstairs heated for 11 min". What is going on right now (a door that is open, a robot
 that is cleaning) stays at the top until it is over. Tap a row for that device.
 
+![The house timeline, and one with only doors and locks](../images/ex-timeline.png)
+
 **Needs:** nothing extra. It reads Home Assistant's own history of door, window and garage sensors,
 locks, people, robot vacuums, thermostats and water leak sensors.
 
@@ -609,6 +613,8 @@ locks, people, robot vacuums, thermostats and water leak sensors.
 The [pills of the header](4-header-and-alarms.md) together in one card, the ones you pick: lights on, a
 door that is open, a robot that is stuck, low batteries, packages, your own alert pills. Tap one for the
 same list as in the header. With nothing to report the card says **All quiet**.
+
+![A Heads-up card with every pill, and one for doors and locks](../images/ex-heads-up.png)
 
 **Needs:** nothing extra. The pills follow **Settings → Header** for what counts as a light, the light
 groups and your own rules, also when the pill itself is off there.

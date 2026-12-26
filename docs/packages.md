@@ -52,7 +52,7 @@ Home Assistant must be reachable over https from the internet, because Google's 
 Give each person their own copy of the script: whoever can edit a script decides what it does in
 the mailbox it runs in.
 
-Turn the pill on or off under **Settings → Header → House pills → Packages on the way**.
+The pill is off until you turn it on under **Settings → Header → House pills → Packages on the way**.
 
 ## When something is off
 

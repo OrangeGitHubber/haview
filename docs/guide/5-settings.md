@@ -47,6 +47,8 @@ alerts, floors). See [EnvView style](../envview-style.md).
 
 ![The Home page in the EnvView style](../images/envview-style.png)
 
+![Cards in the Round style with the Graphite look](../images/ex-round.png)
+
 **② Colours**:
 
 Graphite is near-black and charcoal without a tint: colour appears only where it says something (a
