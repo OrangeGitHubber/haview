@@ -6,6 +6,8 @@ import { getConnection } from '../lib/ha/connection';
 import { noteAction } from '../lib/history';
 import { withPin } from '../lib/pin';
 import { fmtGb, type UsenetBlock } from '../lib/ha/usenet';
+import { useAutoClose } from '../lib/useAutoClose';
+import { settings } from '../lib/settings';
 import opt from './options.module.css';
 import styles from './pageHeader.module.css';
 
@@ -25,6 +27,10 @@ export function UsenetDialog({ block, onClose }: { block: UsenetBlock; onClose: 
   const [sent, setSent] = useState<number | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // closes by itself like the other pill lists
+  const secs = busy ? 0 : settings.value.header.weatherClose;
+  const round = useAutoClose(secs, onClose);
 
   const otherGb = Number.parseFloat(other);
   const gb = size ?? (Number.isFinite(otherGb) && otherGb > 0 && otherGb <= 10000 ? otherGb : null);
@@ -158,6 +164,14 @@ export function UsenetDialog({ block, onClose }: { block: UsenetBlock; onClose: 
           </>
         )}
       </div>
+      {secs > 0 && (
+        <div
+          key={round}
+          class={`${styles.wxTimer} ${styles.listTimer}`}
+          style={{ animationDuration: `${secs}s` }}
+          aria-hidden="true"
+        />
+      )}
     </Modal>
   );
 }

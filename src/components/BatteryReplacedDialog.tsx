@@ -5,6 +5,8 @@ import { noteAction } from '../lib/history';
 import { withPin } from '../lib/pin';
 import { fmtDate, fmtTime } from '../lib/datetime';
 import { confirmReplaced, dismissQuestion, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
+import { useAutoClose } from '../lib/useAutoClose';
+import { settings } from '../lib/settings';
 import opt from './options.module.css';
 import styles from './pageHeader.module.css';
 
@@ -37,6 +39,10 @@ export function BatteryReplacedDialog({
   // answered keys stay hidden until HA's list catches up
   const [answered, setAnswered] = useState<string[]>([]);
   const open = questions.filter((q) => !answered.includes(q.key));
+
+  // closes by itself like the other pill lists; an open question stays
+  const secs = busy ? 0 : settings.value.header.weatherClose;
+  const round = useAutoClose(secs, onClose);
 
   useEffect(() => {
     if (questions.length === 0) onClose();
@@ -122,6 +128,14 @@ export function BatteryReplacedDialog({
           becomes today. “No” only removes the question. Close to decide later.
         </p>
       </div>
+      {secs > 0 && (
+        <div
+          key={round}
+          class={`${styles.wxTimer} ${styles.listTimer}`}
+          style={{ animationDuration: `${secs}s` }}
+          aria-hidden="true"
+        />
+      )}
     </Modal>
   );
 }

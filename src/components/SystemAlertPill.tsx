@@ -12,6 +12,8 @@ import {
   worstLevel,
   type AlertItem,
 } from '../lib/alertsFeed';
+import { useAutoClose } from '../lib/useAutoClose';
+import { settings } from '../lib/settings';
 import opt from './options.module.css';
 import styles from './pageHeader.module.css';
 
@@ -129,6 +131,9 @@ function SystemAlertsDialog({
   onClose: () => void;
 }) {
   const now = useMinuteTick();
+  // closes by itself like the other pill lists; the alerts stay unread
+  const secs = settings.value.header.weatherClose;
+  const round = useAutoClose(secs, onClose);
   // everything read one by one: nothing left to show
   useEffect(() => {
     if (items.length === 0 && more === 0) onClose();
@@ -183,6 +188,14 @@ function SystemAlertsDialog({
           Marking read stays in haview: Slack isn’t changed.
         </p>
       </div>
+      {secs > 0 && (
+        <div
+          key={round}
+          class={`${styles.wxTimer} ${styles.listTimer}`}
+          style={{ animationDuration: `${secs}s` }}
+          aria-hidden="true"
+        />
+      )}
     </Modal>
   );
 }
