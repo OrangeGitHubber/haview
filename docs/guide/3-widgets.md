@@ -305,6 +305,10 @@ itself; the token's user must be an administrator.
 
 ![Energy use as a flow](../images/energy.png)
 
+With main meters, the total on the left is those meters added up, listed under it:
+
+![The total from two main meters](../images/energy-mains.png)
+
 Tap a group to open it, or a device for its numbers. A device marked **›** has devices of its own: a
 tap opens that level, and **← Back** goes up one. Names come from Home Assistant's device names.
 
