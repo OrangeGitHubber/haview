@@ -479,6 +479,13 @@ export interface AppSettings {
   /** the on/off entity that means "a package is waiting" (HA automation
       "Doorbell Package Detected Announcement" turns it on) */
   packageEntity: string;
+  /** internet alarm: while internetEntity is on the screen glows purple with a
+      banner whose "Got it" button turns it off (src/components/InternetAlarm.tsx) */
+  internetAlarm: boolean;
+  /** the helper that means "the house is on its backup internet": Home
+      Assistant turns it on and off, "Got it" turns it off early. Only an
+      input_boolean, so the button can never switch a device */
+  internetEntity: string;
   /** door camera takeover (src/components/DoorCam.tsx): when a camera's
       trigger (a UniFi Protect "person detected" sensor) turns on, a big live
       view of it opens over everything until its holdSec after it clears;
@@ -589,6 +596,8 @@ function defaults(): AppSettings {
     waterAlertEntity: 'input_boolean.water_detected',
     packageAlarm: true,
     packageEntity: 'input_boolean.package_at_front_door',
+    internetAlarm: true,
+    internetEntity: 'input_boolean.internet_on_backup',
     doorCam: { ...DOOR_CAM_DEFAULT, triggers: [...DOOR_CAM_DEFAULT.triggers] },
     floorTabs: false,
     floorOptions: {},
@@ -928,6 +937,11 @@ function normalize(raw: unknown): AppSettings {
       /^(input_boolean|binary_sensor|switch)\.[a-z0-9_]+$/.test(r.packageEntity)
         ? r.packageEntity
         : base.packageEntity,
+    internetAlarm: r.internetAlarm !== false,
+    internetEntity:
+      typeof r.internetEntity === 'string' && /^input_boolean\.[a-z0-9_]+$/.test(r.internetEntity)
+        ? r.internetEntity
+        : base.internetEntity,
     doorCam: normalizeDoorCam(r.doorCam),
     waterSensors: Object.fromEntries(
       Object.entries(

@@ -80,6 +80,8 @@ const LABEL = {
   waterSensors: 'water alarm sensors',
   waterAlertEntity: 'water alert entity',
   packageAlarm: 'package alarm',
+  internetAlarm: 'internet alarm',
+  internetEntity: 'internet alarm entity',
   packageEntity: 'package alarm entity',
   doorCam: 'camera pop-ups',
   presence: 'family',

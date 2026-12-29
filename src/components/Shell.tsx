@@ -17,6 +17,7 @@ import { AsyncView } from './AsyncView';
 import { Screensaver } from './Screensaver';
 import { WaterAlarm } from './WaterAlarm';
 import { PackageAlarm } from './PackageAlarm';
+import { InternetAlarm } from './InternetAlarm';
 import { DoorCam, doorCamOpen } from './DoorCam';
 import { useWaterAlarmOn } from '../lib/ha/water';
 import { useWaterWake } from '../lib/useWaterWake';
@@ -180,6 +181,7 @@ export function Shell() {
         />
       )}
       <PackageAlarm />
+      <InternetAlarm />
       <DoorCam />
       <WaterAlarm />
       {s.idleDebug && <IdleDebugOverlay nightActive={nightDim || showSaver} />}

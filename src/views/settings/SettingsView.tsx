@@ -783,6 +783,17 @@ export default function SettingsView() {
               />
             </Row>
             {s.packageAlarm && <PackageEntityRow />}
+            <Row
+              label="Internet alarm"
+              hint="While the house is on its backup internet connection, the screen glows purple with a banner (over night dimming and the screensaver too). It stops by itself when the normal connection is back. Tap Got it twice to clear it sooner on every screen."
+            >
+              <Toggle
+                label="Internet alarm"
+                checked={s.internetAlarm}
+                onChange={(v) => updateSettings({ internetAlarm: v })}
+              />
+            </Row>
+            {s.internetAlarm && <InternetEntityRow />}
             <DoorCamRows />
           </div>
         )}
@@ -921,6 +932,34 @@ function PackageEntityRow() {
         class={styles.select}
         value={s.packageEntity}
         onChange={(e) => updateSettings({ packageEntity: (e.target as HTMLSelectElement).value })}
+      >
+        {opts.map((e) => (
+          <option key={e.entity_id} value={e.entity_id}>
+            {displayName(e, e.entity_id)} ({e.entity_id})
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
+
+function InternetEntityRow() {
+  const s = settings.value;
+  const opts = [...useEntitiesByDomain('input_boolean').value].sort((a, b) =>
+    displayName(a, a.entity_id).localeCompare(displayName(b, b.entity_id)),
+  );
+  if (!opts.some((e) => e.entity_id === s.internetEntity)) {
+    opts.unshift({ entity_id: s.internetEntity, state: 'unknown', attributes: {} } as (typeof opts)[0]);
+  }
+  return (
+    <Row
+      label="Internet entity"
+      hint="The toggle helper that Home Assistant turns on while the backup internet is in use. Its name is the text on the banner."
+    >
+      <select
+        class={styles.select}
+        value={s.internetEntity}
+        onChange={(e) => updateSettings({ internetEntity: (e.target as HTMLSelectElement).value })}
       >
         {opts.map((e) => (
           <option key={e.entity_id} value={e.entity_id}>

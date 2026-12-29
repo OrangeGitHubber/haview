@@ -254,6 +254,25 @@ clears it.
 
 A camera can't see a package being taken in, which is why **Picked up** turns the helper off.
 
+## Internet alarm
+
+For a house with a second internet connection. While the house runs on the backup, the screens glow
+purple with a banner. It stops by itself when the normal connection is back; **Got it** (two taps)
+clears it sooner, on every screen.
+
+![The internet alarm](../images/alarm-internet.png)
+
+**Needs:** a toggle helper that an automation turns on and off:
+
+1. Make a toggle helper named what the banner should say, for example *Internet is on the 4G
+   backup*, and give it the entity ID `input_boolean.internet_on_backup`.
+2. Make an automation that turns it on when the router moves to the backup connection, and off when
+   the normal one is back.
+3. In haview, **Settings → Alarms → Internet alarm** on, and pick the helper under **Internet
+   entity**.
+
+It goes before the package alarm, and a water leak goes before both.
+
 ## Camera pop-ups
 
 When someone walks up to the door, a big live view of that camera opens over every page, also over

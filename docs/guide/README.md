@@ -53,6 +53,7 @@ set up says so on the tile and leaves the rest of the dashboard alone.
 | TV "now playing" pill with remote | Android TV / Fire TV (ADB) or Android TV Remote, or a "now playing" sensor | – | [TV](4-header-and-alarms.md#tv-now-playing) |
 | Water leak alarm | `binary_sensor` with device class *moisture*; an `input_boolean` for the alert that stays | – | [Water](4-header-and-alarms.md#water-leak-alarm) |
 | Package alarm | An on/off entity (`input_boolean`) that an automation turns on | – | [Package](4-header-and-alarms.md#package-alarm) |
+| Internet alarm | A toggle helper (`input_boolean`) that an automation turns on while the backup internet is in use | – | [Internet](4-header-and-alarms.md#internet-alarm) |
 | Recently added | – | Plex server and its token | [Recently added](3-widgets.md#recently-added-plex) |
 | Network traffic (who uses what) | – | UniFi console with UniFi Network 9+, a local account | [Network traffic](3-widgets.md#network-traffic-unifi) |
 | School assignments | – | An Infinite Campus parent login | [Assignments](3-widgets.md#school-assignments-infinite-campus) |
