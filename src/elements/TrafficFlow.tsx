@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Modal } from '../components/Modal';
 import { useElementSize } from '../lib/useElementSize';
@@ -8,10 +8,12 @@ import {
   groupIdOf,
   groupsOf,
   layoutFlow,
+  withValues,
   noise,
   type FlowApp,
   type FlowLevels,
   type GroupOptions,
+  type TrafficGroup,
 } from './trafficGroups';
 import tm from './trafficMatrix.module.css';
 import styles from './trafficFlow.module.css';
@@ -56,6 +58,7 @@ export function TrafficFlow({
   groupActions,
   total: totalIs,
   parts,
+  hold,
   inline = false,
 }: {
   device: string;
@@ -87,6 +90,9 @@ export function TrafficFlow({
   total?: number;
   /** what that total is made of, listed under it on the left */
   parts?: { key: string; label: string; value: number | null; onClick?: () => void }[];
+  /** live numbers: keep every row in its place once `fixed`. Another `key`
+   *  (other numbers, other settings) sorts again */
+  hold?: { key: string; fixed: boolean };
   /** drawn inside a tile instead of a dialog: no title row, no Close; onClose unused */
   inline?: boolean;
 }) {
@@ -99,17 +105,45 @@ export function TrafficFlow({
   const sankey = look === 'sankey';
   const level = focus ? levels?.[focus] : undefined;
   const apps = level ? level.apps : topApps;
-  const options: GroupOptions = level
+  const liveOptions: GroupOptions = level
     ? { groups: [level.group], appGroups: Object.fromEntries(level.apps.map((a) => [a.id, level.group.id])) }
     : topOptions;
+
+  // what each level looked like when it got its order: the items with their
+  // values then. Items that turn up later come after them; ones that drop to
+  // nothing stay
+  const held = useRef<{ key: string; levels: Map<string, Map<number, { app: FlowApp; group: TrafficGroup }>> }>();
+  if (held.current?.key !== hold?.key) held.current = hold && { key: hold.key, levels: new Map() };
+  let options = liveOptions;
+  let shape: FlowApp[] | null = null;
+  if (hold && held.current) {
+    const id = level ? (focus as string) : '';
+    const byId = new Map(groupsOf(liveOptions).map((g) => [g.id, g]));
+    const first = !hold.fixed || !held.current.levels.has(id);
+    const items = first ? new Map<number, { app: FlowApp; group: TrafficGroup }>() : held.current.levels.get(id)!;
+    for (const a of apps) {
+      const group = byId.get(groupIdOf(a.id, liveOptions));
+      if (group && !items.has(a.id) && (a.down > 0 || a.keep))
+        items.set(a.id, { app: { ...a, down: first ? a.down : 0, keep: true }, group });
+    }
+    // nothing used yet: no order to keep
+    if (apps.some((a) => a.down > 0)) held.current.levels.set(id, items);
+    for (const { group } of items.values()) if (!byId.has(group.id)) byId.set(group.id, group);
+    shape = [...items.values()].map((x) => x.app);
+    options = {
+      groups: [...byId.values()],
+      appGroups: Object.fromEntries([...items].map(([k, x]) => [k, x.group.id])),
+    };
+  }
   const groups = groupsOf(options);
   const focusGroup = groups.find((g) => g.id === focus) ?? null;
 
   const flow = useMemo(
-    () =>
-      size.height > 0
-        ? layoutFlow(apps, options, { height: size.height, slot: 1.75 * rem, gap: 0.25 * rem, focus: focusGroup?.id, noun })
-        : null,
+    () => {
+      if (size.height <= 0) return null;
+      const at = { height: size.height, slot: 1.75 * rem, gap: 0.25 * rem, focus: focusGroup?.id, noun };
+      return shape?.length ? withValues(layoutFlow(shape, options, at), apps) : layoutFlow(apps, options, at);
+    },
     [apps, options.groups, options.appGroups, size.height, focusGroup?.id, rem, noun],
   );
 

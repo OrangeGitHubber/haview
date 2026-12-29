@@ -170,8 +170,14 @@ export const kwhOf = (vals: (number | null)[], step: number) =>
  * The bands of one level, biggest first: `nodes`, plus what `parent` measured
  * beyond them. More than eight: the smallest are taken together (they open
  * into a level of their own). Devices that used nothing are left out.
+ * `rank` keeps the order they first got: new averages don't sort them again.
  */
-export function bandsOf(nodes: EnergyNode[], h: PowerHistory, parent?: EnergyNode): Band[] {
+export function bandsOf(
+  nodes: EnergyNode[],
+  h: PowerHistory,
+  parent?: EnergyNode,
+  rank = new Map<string, number>(),
+): Band[] {
   const all = nodes.map((n): Band => {
     const vals = valuesOf(n, h);
     return {
@@ -184,7 +190,13 @@ export function bandsOf(nodes: EnergyNode[], h: PowerHistory, parent?: EnergyNod
   });
   const bands = all
     .filter((b) => b.vals.some((v) => v !== null && v >= 1))
-    .sort((a, b) => b.kwh - a.kwh || a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        (rank.get(a.key) ?? rank.size) - (rank.get(b.key) ?? rank.size) ||
+        b.kwh - a.kwh ||
+        a.name.localeCompare(b.name),
+    );
+  for (const b of bands) if (!rank.has(b.key)) rank.set(b.key, rank.size);
   const out = bands.length > MAX_BANDS + 1 ? bands.slice(0, MAX_BANDS) : bands;
   if (out.length < bands.length) {
     const small = bands.slice(MAX_BANDS);

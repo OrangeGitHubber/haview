@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ElementProps } from '../grid/elements';
 import { useTile } from '../grid/tileContext';
@@ -68,6 +68,9 @@ const BODIES: { id: Body; label: string; icon: string }[] = [
   { id: 'table', label: 'Show as a table', icon: mdiTable },
   { id: 'graph', label: 'Show as a graph over time', icon: mdiGraph },
 ];
+
+/** the numbers come in over a moment; after that the order stays as it is */
+const SETTLE_MS = 1500;
 
 /** under this many hours with readings, a meter only saw part of the 24 */
 const WHOLE_DAY = 22;
@@ -217,6 +220,14 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   const view: View = shows === 'graph' ? 'now' : (viewPick ?? (o.view === 'now' ? 'now' : 'today'));
   const [hoursPick, setHours] = useState<number | null>(null);
   const hours = hoursPick ?? (GRAPH_WINDOWS.some((w) => w.hours === o.graphHours) ? o.graphHours! : 24);
+
+  // the order the devices got when this view opened: from then on only the
+  // numbers change. Now / 24 h and the card settings sort again
+  const orderKey = JSON.stringify([
+    view, o.parents, o.hidden, o.totalFrom, o.restKey, o.hideIdle, o.showOther,
+  ]);
+  const order = useRef({ key: '', since: 0, rank: new Map<string, number>() });
+  if (order.current.key !== orderKey) order.current = { key: orderKey, since: 0, rank: new Map() };
 
   const hidden = new Set(o.hidden ?? []);
   // the meters on the incoming cables. One of them missing: no total from them
@@ -388,16 +399,28 @@ export default function EnergyUse({ element, editing }: ElementProps) {
       });
   } else if (restNode) settle(restNode);
 
+  const { rank } = order.current;
+  const fixed = order.current.since > 0 && Date.now() - order.current.since >= SETTLE_MS;
   const byValue = (a: Node, b: Node) =>
+    (fixed ? (rank.get(a.meter.key) ?? Infinity) - (rank.get(b.meter.key) ?? Infinity) || 0 : 0) ||
     (b.value ?? (drawn(b) || -1)) - (a.value ?? (drawn(a) || -1)) || a.meter.name.localeCompare(b.meter.name);
   const prune = (list: Node[]): Node[] =>
     list
       .map((n) => ({ ...n, children: prune(n.children) }))
-      .filter((n) => !o.hideIdle || n.children.length > 0 || (n.value ?? 0) > 0)
+      .filter((n) => !o.hideIdle || n.children.length > 0 || (n.value ?? 0) > 0 || (fixed && rank.has(n.meter.key)))
       .sort(byValue);
   const tree = prune(roots);
 
   const total = whole ?? sumOf(roots);
+  if (total > 0 && !order.current.since) order.current.since = Date.now();
+  if (!fixed) rank.clear();
+  const keep = (list: Node[]) => {
+    for (const n of list) {
+      if (!rank.has(n.meter.key)) rank.set(n.meter.key, rank.size);
+      keep(n.children);
+    }
+  };
+  keep(tree);
   const scale = Math.max(...tree.map(drawn), ...mainVals.map((v) => v ?? 0), 0) || 1;
   const showOther = o.showOther !== false;
   const minOther = view === 'now' ? 1 : 0.01;
@@ -494,6 +517,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     groupActions: history,
     levels: flow.levels,
     total: whole ?? undefined,
+    hold: { key: orderKey, fixed },
     parts: mains.map((m, i) => {
       const target = m.power ?? m.today;
       return {

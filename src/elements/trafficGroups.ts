@@ -135,6 +135,10 @@ export interface FlowNode {
   value: number;
   count: number;
   group: string;
+  /** the ones taken together, for `more:` */
+  ids?: number[];
+  /** height of its row, px */
+  slot?: number;
   /** centre and thickness of the bar, px */
   y: number;
   h: number;
@@ -251,6 +255,7 @@ export function layoutFlow(
         label: big.length ? `${rest.length} more` : `${rest.length} small ${noun}`,
         value: rest.reduce((s, a) => s + a.down, 0),
         count: rest.length,
+        ids: rest.map((a) => a.id),
         group: group.id,
         y: 0,
         h: 0,
@@ -274,6 +279,7 @@ export function layoutFlow(
     for (const n of g.nodes) {
       n.h = Math.max(2, n.value * k);
       const s = Math.max(slot, n.value * k);
+      n.slot = s;
       n.y = y + s / 2;
       y += s + gap;
       spent = y - gap;
@@ -300,6 +306,43 @@ export function layoutFlow(
 
   const rootH = out.reduce((s, g) => s + g.h, 0);
   return { total, height: full, groups: out, rootY: full / 2, rootH };
+}
+
+/**
+ * The same diagram with new numbers: every row stays where it is, only the
+ * values and the thickness of the bars change. The scale follows the numbers,
+ * so the thickest bar fills its row and none grows into the next one.
+ */
+export function withValues(flow: FlowLayout, apps: FlowApp[]): FlowLayout {
+  const live = new Map(apps.map((a) => [a.id, a]));
+  const down = (id: number) => live.get(id)?.down ?? 0;
+  const valueOf = (n: FlowNode) =>
+    n.app ? down(n.app.id) : (n.ids ?? []).reduce((s, id) => s + down(id), 0);
+  let k = Infinity;
+  for (const n of flow.groups.flatMap((g) => g.nodes)) {
+    const v = valueOf(n);
+    if (v > 0) k = Math.min(k, (n.slot ?? n.h) / v);
+  }
+  if (!Number.isFinite(k)) k = 0;
+  const groups = flow.groups.map((g) => {
+    const nodes = g.nodes.map((n) => {
+      const value = valueOf(n);
+      const app = n.app && (live.get(n.app.id) ?? { ...n.app, down: 0, up: 0 });
+      return { ...n, app, value, h: Math.max(2, value * k) };
+    });
+    return {
+      ...g,
+      nodes,
+      value: nodes.reduce((s, n) => s + n.value, 0),
+      h: nodes.reduce((s, n) => s + n.h, 0),
+    };
+  });
+  return {
+    ...flow,
+    groups,
+    total: groups.reduce((s, g) => s + g.value, 0),
+    rootH: groups.reduce((s, g) => s + g.h, 0),
+  };
 }
 
 /** deterministic 0–1 noise, so the strings keep their shape between renders */

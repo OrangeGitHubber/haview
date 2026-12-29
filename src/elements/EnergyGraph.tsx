@@ -64,6 +64,7 @@ export function EnergyGraph({
   const [solo, setSolo] = useState<string | null>(null);
   const [at, setAt] = useState<number | null>(null);
   const plot = useRef<HTMLDivElement>(null);
+  const ranks = useRef(new Map<string, Map<string, number>>());
   const slots = useRef(new Map<string, Map<string, number>>());
   const touchTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(touchTimer.current), []);
@@ -98,7 +99,10 @@ export function EnergyGraph({
   const whole = mainIds.length && mainIds.length === mains.length ? mainsOf(mainIds, read) : null;
   const data = whole && restKey ? withRest(tree, restKey, whole, read) : read;
 
-  const bands = bandsOf(level.nodes, data, level.parent);
+  const rankId = `${data.hours}${level.id}`;
+  const rank = ranks.current.get(rankId) ?? new Map<string, number>();
+  ranks.current.set(rankId, rank);
+  const bands = bandsOf(level.nodes, data, level.parent, rank);
 
   // a device keeps its colour while it is on the graph, whatever its rank
   const mine = slots.current.get(level.id) ?? new Map<string, number>();
