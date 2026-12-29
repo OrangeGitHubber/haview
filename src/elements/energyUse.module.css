@@ -366,3 +366,15 @@
   font-size: var(--fs-sm);
   max-width: 100%;
 }
+
+/* the meters the total comes from, above the devices */
+.main .rowName,
+.main .val {
+  font-weight: 600;
+}
+
+.mainLast {
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}

@@ -24,6 +24,13 @@ export interface EnergyUseOptions {
   parents?: Record<string, string>;
   /** meter keys left off the tile (their children move up to their parent) */
   hidden?: string[];
+  /** the meters on the incoming cables: together they are the total, and what
+   *  no other device explains of it is the rest. Without them the total is the
+   *  top-level devices added up */
+  totalFrom?: string[];
+  /** the meter that stands for that rest (devices can sit under it); without
+   *  one the rest gets a line of its own */
+  restKey?: string;
   /** show a parent's unmetered remainder as an "Other" row (default on) */
   showOther?: boolean;
   /** drop meters that read 0 (or are unavailable) from the tile */
@@ -47,6 +54,9 @@ export interface Meter {
   /** "today" energy sensor (kWh), when the device has one */
   today: string | null;
 }
+
+/** the rest of the total when no meter stands for it */
+export const REST = '~rest';
 
 /** a meter in the tree of what is plugged into what */
 export interface EnergyNode {

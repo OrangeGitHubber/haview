@@ -20,6 +20,8 @@ export interface PowerHistory {
   n: number;
   /** power sensor → average W per slot, null where nothing was measured */
   byId: Map<string, (number | null)[]>;
+  /** meter key → numbers worked out here, used instead of its sensor's */
+  own?: Map<string, (number | null)[]>;
 }
 
 type StatRow = { start: number; mean?: number | null };
@@ -128,6 +130,8 @@ const add = (a: number | null, b: number | null) => (a === null ? b : b === null
 
 /** a device's own readings; the sum of what is under it where it has none */
 export function valuesOf(n: EnergyNode, h: PowerHistory): (number | null)[] {
+  const set = h.own?.get(n.meter.key);
+  if (set) return set;
   const own = n.meter.power ? h.byId.get(n.meter.power) : undefined;
   if (own && (!n.children.length || own.every((v) => v !== null))) return own;
   const out = own ? [...own] : new Array<number | null>(h.n).fill(null);
@@ -135,7 +139,31 @@ export function valuesOf(n: EnergyNode, h: PowerHistory): (number | null)[] {
   return out.map((v, i) => v ?? kids.reduce<number | null>((s, k) => add(s, k[i]), null));
 }
 
-const kwhOf = (vals: (number | null)[], step: number) =>
+/** what the main meters measured together, null where one of them has no reading */
+export function mainsOf(ids: string[], h: PowerHistory): (number | null)[] {
+  const all = ids.map((id) => h.byId.get(id));
+  return Array.from({ length: h.n }, (_, i) =>
+    all.reduce<number | null>((s, v) => {
+      const x = v?.[i] ?? null;
+      return s === null || x === null ? null : s + x;
+    }, 0),
+  );
+}
+
+/** the history with the rest of the total worked out: the main meters minus
+ *  every other top-level device; its own numbers from before there were mains */
+export function withRest(tree: EnergyNode[], rest: string, whole: (number | null)[], h: PowerHistory): PowerHistory {
+  const node = tree.find((n) => n.meter.key === rest);
+  if (!node) return h;
+  const before = valuesOf(node, h);
+  const others = tree.filter((n) => n !== node).map((n) => valuesOf(n, h));
+  const vals = whole.map((w, i) =>
+    w === null ? (before[i] ?? null) : Math.max(w - others.reduce((s, v) => s + (v[i] ?? 0), 0), 0),
+  );
+  return { ...h, own: new Map([[rest, vals]]) };
+}
+
+export const kwhOf = (vals: (number | null)[], step: number) =>
   (vals.reduce<number>((s, v) => s + (v ?? 0), 0) * step) / HOUR / 1000;
 
 /**
@@ -171,7 +199,7 @@ export function bandsOf(nodes: EnergyNode[], h: PowerHistory, parent?: EnergyNod
       opens: small.map((b) => byKey.get(b.key)!),
     });
   } else if (out.length > MAX_BANDS) out[MAX_BANDS] = { ...out[MAX_BANDS], neutral: true };
-  const own = parent?.meter.power ? h.byId.get(parent.meter.power) : undefined;
+  const own = parent && (h.own?.get(parent.meter.key) ?? (parent.meter.power ? h.byId.get(parent.meter.power) : undefined));
   if (own) {
     const vals = own.map((v, i) =>
       v === null ? null : Math.max(v - all.reduce((s, b) => s + (b.vals[i] ?? 0), 0), 0),

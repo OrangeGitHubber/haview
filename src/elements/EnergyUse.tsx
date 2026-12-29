@@ -10,6 +10,7 @@ import { Modal } from '../components/Modal';
 import { TrafficFlow } from './TrafficFlow';
 import type { FlowApp, FlowLevels, TrafficGroup } from './trafficGroups';
 import {
+  REST,
   last24Hours,
   shownParent,
   useLast24h,
@@ -218,10 +219,15 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   const hours = hoursPick ?? (GRAPH_WINDOWS.some((w) => w.hours === o.graphHours) ? o.graphHours! : 24);
 
   const hidden = new Set(o.hidden ?? []);
-  const shown = (meters ?? []).filter((m) => !hidden.has(m.key));
+  // the meters on the incoming cables. One of them missing: no total from them
+  const mainKeys = [...new Set(o.totalFrom ?? [])];
+  const mains = mainKeys.flatMap((k) => meters?.find((m) => m.key === k) ?? []);
+  const metered = mains.length > 0 && mains.length === mainKeys.length;
+  const shown = (meters ?? []).filter((m) => !hidden.has(m.key) && !mainKeys.includes(m.key));
+  const read = [...shown, ...mains];
   const day = useLast24h(
-    shown.filter((m) => m.today).map((m) => m.today as string),
-    shown.filter((m) => !m.today && m.power).map((m) => m.power as string),
+    read.filter((m) => m.today).map((m) => m.today as string),
+    read.filter((m) => !m.today && m.power).map((m) => m.power as string),
     view === 'today',
   );
 
@@ -229,7 +235,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
   const values = new Map<string, number | null>();
   const offline = new Set<string>();
   const negative: string[] = [];
-  for (const m of shown) {
+  for (const m of read) {
     values.set(m.key, useValue(m, view, day));
     if (offlineOf(useEntity(m.power ?? '').value, useEntity(m.today ?? '').value))
       offline.add(m.key);
@@ -326,7 +332,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
 
   if (error && !meters) return shell(<p class={styles.note}>Can't read Home Assistant: {error}</p>);
   if (!meters) return shell(<p class={styles.note}>Loading…</p>);
-  if (shown.length === 0)
+  if (read.length === 0)
     return shell(<p class={styles.note}>No devices with power or energy sensors.</p>);
 
   // build the tree
@@ -336,7 +342,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     nodes.set(m.key, { meter: m, value: values.get(m.key) ?? null, children: [] });
   const roots: Node[] = [];
   for (const n of nodes.values()) {
-    const p = shownParent(n.meter.key, o.parents ?? {}, keys);
+    const p = metered && n.meter.key === o.restKey ? null : shownParent(n.meter.key, o.parents ?? {}, keys);
     if (p) nodes.get(p)!.children.push(n);
     else roots.push(n);
   }
@@ -353,7 +359,34 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     n.value = kids;
     partly.push(`${n.meter.name} (${Math.max(Math.round(read), 1)} h)`);
   };
-  roots.forEach(settle);
+  const restKey = metered ? (o.restKey && nodes.has(o.restKey) ? o.restKey : REST) : undefined;
+  roots.filter((n) => n.meter.key !== restKey).forEach(settle);
+
+  // the main meters are the total; what the other devices don't explain of it
+  // is the rest
+  const sumOf = (list: Node[]) => list.reduce((s, n) => s + drawn(n), 0);
+  const mainVals = mains.map((m) => values.get(m.key) ?? null);
+  let whole = metered && !mainVals.includes(null) ? mainVals.reduce<number>((s, v) => s + (v ?? 0), 0) : null;
+  // fitted today: they can't speak for the whole 24 hours yet
+  let mainHours: number | null = null;
+  if (whole !== null && view === 'today') {
+    const h = Math.min(...mains.map((m) => last24Hours.get(m.today ?? m.power ?? '') ?? 24));
+    if (h < WHOLE_DAY && whole < sumOf(roots)) {
+      whole = null;
+      mainHours = Math.max(Math.round(h), 1);
+    }
+  }
+  const restNode = roots.find((n) => n.meter.key === restKey);
+  if (whole !== null) {
+    const rest = Math.max(whole - sumOf(roots.filter((n) => n !== restNode)), 0);
+    if (restNode) restNode.value = rest;
+    else
+      roots.push({
+        meter: { key: REST, name: 'Unmeasured', area: null, power: null, today: null },
+        value: rest,
+        children: [],
+      });
+  } else if (restNode) settle(restNode);
 
   const byValue = (a: Node, b: Node) =>
     (b.value ?? (drawn(b) || -1)) - (a.value ?? (drawn(a) || -1)) || a.meter.name.localeCompare(b.meter.name);
@@ -364,8 +397,8 @@ export default function EnergyUse({ element, editing }: ElementProps) {
       .sort(byValue);
   const tree = prune(roots);
 
-  const total = roots.reduce((s, n) => s + drawn(n), 0);
-  const scale = Math.max(...tree.map(drawn), 0) || 1;
+  const total = whole ?? sumOf(roots);
+  const scale = Math.max(...tree.map(drawn), ...mainVals.map((v) => v ?? 0), 0) || 1;
   const showOther = o.showOther !== false;
   const minOther = view === 'now' ? 1 : 0.01;
 
@@ -419,9 +452,25 @@ export default function EnergyUse({ element, editing }: ElementProps) {
       }
     }
   };
+  mains.forEach((m, i) => {
+    const target = m.power ?? m.today;
+    rows.push(
+      <Row
+        key={m.key}
+        name={m.name}
+        value={mainVals[i]}
+        offline={offline.has(m.key)}
+        view={view}
+        depth={0}
+        scale={scale}
+        main={i === mains.length - 1 ? 'last' : 'more'}
+        onClick={!editing && target ? () => setGraph(target) : undefined}
+      />,
+    );
+  });
   walk(tree, 0);
 
-  const flow = flowOf(tree, minOther, new Map(meters.map((m, i) => [m.key, i])));
+  const flow = flowOf(tree, minOther, new Map([...meters.map((m) => m.key), REST].map((k, i) => [k, i])));
   const history = (id: number | string) => {
     const target = flow.targets.get(id);
     return target && !editing ? (
@@ -444,6 +493,16 @@ export default function EnergyUse({ element, editing }: ElementProps) {
     actions: (a: FlowApp) => history(a.id),
     groupActions: history,
     levels: flow.levels,
+    total: whole ?? undefined,
+    parts: mains.map((m, i) => {
+      const target = m.power ?? m.today;
+      return {
+        key: m.key,
+        label: m.name,
+        value: mainVals[i],
+        onClick: target && !editing ? () => setGraph(target) : undefined,
+      };
+    }),
   };
 
   const negativeNote = negative.length > 0 && (
@@ -452,6 +511,16 @@ export default function EnergyUse({ element, editing }: ElementProps) {
       wrong way does that.
     </p>
   );
+  const mainsNote = mains.length < mainKeys.length ? (
+    <p class={styles.partly}>
+      A meter the total comes from isn't in Home Assistant, so this total is the devices added up.
+    </p>
+  ) : mainHours !== null ? (
+    <p class={styles.partly}>
+      {mains.map((m) => m.name).join(' and ')} measured only {mainHours} h of the last 24, so until then this
+      total is the devices added up.
+    </p>
+  ) : null;
   const partlyNote = partly.length > 0 && (
     <p class={styles.partly}>
       Measured for only part of the last 24 hours, so shown as what the devices under it used:{' '}
@@ -464,7 +533,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
       {shell(
         shows === 'graph' ? (
           <div class={styles.flowBody} style={editing ? { pointerEvents: 'none' } : undefined}>
-            <EnergyGraph tree={roots} hours={hours} />
+            <EnergyGraph tree={roots} hours={hours} mains={metered ? mains : undefined} restKey={restKey} />
             {negativeNote}
           </div>
         ) : shows === 'flow' ? (
@@ -476,12 +545,14 @@ export default function EnergyUse({ element, editing }: ElementProps) {
                 Check what they're plugged into (card settings).
               </p>
             )}
+            {mainsNote}
             {partlyNote}
             {negativeNote}
           </div>
         ) : (
           <div class={styles.list}>
             {rows}
+            {mainsNote}
             {partlyNote}
             {negativeNote}
           </div>
@@ -500,7 +571,7 @@ export default function EnergyUse({ element, editing }: ElementProps) {
                 ✕
               </button>
             </div>
-            <EnergyGraph tree={roots} hours={hours} full />
+            <EnergyGraph tree={roots} hours={hours} mains={metered ? mains : undefined} restKey={restKey} full />
           </div>
         </Modal>
       )}
@@ -515,16 +586,20 @@ function Row(props: {
   depth: number;
   scale: number;
   other?: boolean;
+  /** a meter the total comes from; a line under the last one */
+  main?: 'more' | 'last';
   /** no reading because it is off the network: shown as 0 */
   offline?: boolean;
   onClick?: () => void;
 }) {
-  const { name, value, view, depth, scale, other, offline, onClick } = props;
+  const { name, value, view, depth, scale, other, main, offline, onClick } = props;
   const pct = value !== null ? Math.min(Math.max((value / scale) * 100, 0), 100) : 0;
   const cls = [
     styles.row,
     depth > 0 ? styles.child : '',
     other ? styles.other : '',
+    main ? styles.main : '',
+    main === 'last' ? styles.mainLast : '',
     onClick ? styles.tap : '',
   ].join(' ');
   return (

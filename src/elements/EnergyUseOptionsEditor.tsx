@@ -3,7 +3,7 @@ import { updateElementOptions } from '../lib/settings';
 import type { EditorProps } from './domainOptionsEditor';
 import { EnergyTree } from './EnergyTree';
 import { GRAPH_WINDOWS } from './GraphCard';
-import { useMeters, type EnergyUseOptions } from './energyMeters';
+import { shownParent, useMeters, type EnergyUseOptions } from './energyMeters';
 import opt from '../components/options.module.css';
 import styles from './energyUse.module.css';
 
@@ -23,6 +23,15 @@ export default function EnergyUseOptionsEditor({ pageId, element, onClose }: Edi
     if (on) next.delete(key);
     else next.add(key);
     set({ hidden: [...next] });
+  };
+
+  const byName = new Map((meters ?? []).map((m) => [m.key, m.name]));
+  const mains = o.totalFrom ?? [];
+  // a rest that sits under another device would be counted in both
+  const setRest = (key: string) => {
+    const parents = { ...(o.parents ?? {}) };
+    if (key && shownParent(key, parents, new Set(byName.keys()))) delete parents[key];
+    set({ restKey: key || undefined, parents });
   };
 
   const seg = (on: boolean) => `${opt.segBtn}${on ? ` ${opt.segActive}` : ''}`;
@@ -115,6 +124,61 @@ export default function EnergyUseOptionsEditor({ pageId, element, onClose }: Edi
         </WideField>
       </Section>
 
+      <Section title="Where the total comes from">
+        <p class={styles.editHint}>
+          With meters on the incoming cables, pick them here: together they are the total, and what no other
+          device explains of it shows as the unmeasured rest. With none picked, the total is the top-level
+          devices added up.
+        </p>
+        {mains.map((k) => (
+          <Field key={k} label={byName.get(k) ?? 'Not in Home Assistant'}>
+            <div class={opt.seg}>
+              <button
+                class={opt.segBtn}
+                aria-label={`Remove ${byName.get(k) ?? 'this meter'}`}
+                onClick={() => set({ totalFrom: mains.filter((x) => x !== k) })}
+              >
+                Remove
+              </button>
+            </div>
+          </Field>
+        ))}
+        <WideField label="Add a main meter">
+          <select
+            value=""
+            onChange={(e) => {
+              const box = e.target as HTMLSelectElement;
+              const key = box.value;
+              box.value = '';
+              if (key) set({ totalFrom: [...mains, key], ...(key === o.restKey ? { restKey: undefined } : {}) });
+            }}
+          >
+            <option value="">Pick a meter…</option>
+            {(meters ?? [])
+              .filter((m) => !mains.includes(m.key))
+              .map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.name}
+                </option>
+              ))}
+          </select>
+        </WideField>
+        {mains.length > 0 && (
+          <WideField label="The rest shows as">
+            <select value={o.restKey ?? ''} onChange={(e) => setRest((e.target as HTMLSelectElement).value)}>
+              <option value="">Unmeasured (a line of its own)</option>
+              {(meters ?? [])
+                .filter((m) => !mains.includes(m.key))
+                .map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name}
+                  </option>
+                ))}
+            </select>
+          </WideField>
+        )}
+      </Section>
+
       <Section title="Devices and what they're plugged into">
         <p class={styles.editHint}>
           Drag a device by its dots onto the one it gets its power through: a lamp onto its circuit, the
@@ -125,7 +189,7 @@ export default function EnergyUseOptionsEditor({ pageId, element, onClose }: Edi
         {!meters && !error && <p class={styles.editHint}>Loading devices…</p>}
         {meters && (
           <EnergyTree
-            meters={meters}
+            meters={meters.filter((m) => !mains.includes(m.key))}
             parents={o.parents ?? {}}
             hidden={hidden}
             onParents={(parents) => set({ parents })}

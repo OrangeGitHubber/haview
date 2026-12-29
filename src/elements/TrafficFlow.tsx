@@ -54,6 +54,8 @@ export function TrafficFlow({
   detail,
   actions,
   groupActions,
+  total: totalIs,
+  parts,
   inline = false,
 }: {
   device: string;
@@ -81,6 +83,10 @@ export function TrafficFlow({
   actions?: (app: FlowApp) => ComponentChildren;
   /** extra buttons in the footer while a group or level is open */
   groupActions?: (id: string) => ComponentChildren;
+  /** the total when it is measured by itself; default the items added up */
+  total?: number;
+  /** what that total is made of, listed under it on the left */
+  parts?: { key: string; label: string; value: number | null; onClick?: () => void }[];
   /** drawn inside a tile instead of a dialog: no title row, no Close; onClose unused */
   inline?: boolean;
 }) {
@@ -108,7 +114,7 @@ export function TrafficFlow({
   );
 
   // shares are of the whole, on every level
-  const total = topApps.reduce((s, a) => s + a.down, 0);
+  const total = totalIs ?? topApps.reduce((s, a) => s + a.down, 0);
   const pct = (v: number) => {
     const p = total > 0 ? (v / total) * 100 : 0;
     return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`;
@@ -236,6 +242,16 @@ export function TrafficFlow({
     return g ? groupColor(g) : undefined;
   };
 
+  const partList = parts && parts.length > 0 && !focusGroup && (
+    <div class={`${styles.parts}${narrow ? ` ${styles.partsRow}` : ''}`}>
+      {parts.map((p) => (
+        <button key={p.key} disabled={!p.onClick} onClick={p.onClick} title="History">
+          <span>{p.label}</span> <b>{p.value === null ? '–' : fmt(p.value)}</b>
+        </button>
+      ))}
+    </div>
+  );
+
   const body = (
       <div class={`${styles.flow}${inline ? ` ${styles.inline}` : ''}`}>
         {!inline && (
@@ -261,6 +277,7 @@ export function TrafficFlow({
           </div>
         )}
 
+        {narrow && partList}
         <div class={styles.scroll} ref={ref}>
           <div class={styles.plot} style={flow ? { minHeight: `${flow.height}px` } : undefined}>
             {flow && flow.total === 0 && <p class={styles.empty}>{emptyText}</p>}
@@ -356,8 +373,9 @@ export function TrafficFlow({
                 </svg>
 
                 <div class={styles.total} style={{ left: `${bar + 0.5 * rem}px`, top: `${flow.rootY}px` }}>
-                  <strong>{fmt(flow.total)}</strong>
+                  <strong>{fmt(focusGroup ? flow.total : total)}</strong>
                   <span>{focusGroup ? pct(flow.total) : 'all'}</span>
+                  {!narrow && partList}
                 </div>
 
                 {!focusGroup &&

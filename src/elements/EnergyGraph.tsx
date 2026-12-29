@@ -3,8 +3,8 @@ import type { JSX } from 'preact';
 import { GROUP_COLORS } from './trafficGroups';
 import { timeTicks, valueTicks, when } from './RoomGraph';
 import { shortNumber } from './roomFace';
-import type { EnergyNode } from './energyMeters';
-import { bandsOf, usePowerHistory, valuesOf, type Band } from './energySeries';
+import type { EnergyNode, Meter } from './energyMeters';
+import { bandsOf, kwhOf, mainsOf, usePowerHistory, valuesOf, withRest, type Band } from './energySeries';
 import styles from './energyGraph.module.css';
 
 const watts = (v: number) =>
@@ -40,15 +40,24 @@ function find(list: EnergyNode[], key: string): EnergyNode | undefined {
 export function EnergyGraph({
   tree,
   hours,
+  mains = [],
+  restKey,
   full = false,
 }: {
   tree: EnergyNode[];
+  /** the meters the total comes from */
+  mains?: Meter[];
+  /** the top-level device that is the rest of that total */
+  restKey?: string;
   hours: number;
   /** in the big window instead of on the tile */
   full?: boolean;
 }) {
-  const ids = useMemo(() => [...new Set(powerIds(tree))].sort(), [tree]);
-  const { data, loading, error } = usePowerHistory(ids, hours);
+  const ids = useMemo(
+    () => [...new Set([...powerIds(tree), ...mains.flatMap((m) => m.power ?? [])])].sort(),
+    [tree, mains],
+  );
+  const { data: read, loading, error } = usePowerHistory(ids, hours);
   /** opened devices, from the top: meter keys, or '~small' with its members */
   const [path, setPath] = useState<{ key: string; members?: string[] }[]>([]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -78,12 +87,16 @@ export function EnergyGraph({
     setAt(null);
   };
 
-  if (!data || (!data.n && !loading))
+  if (!read || (!read.n && !loading))
     return (
       <div class={styles.empty}>
         {loading ? 'Loading history…' : error ? `No history (${error})` : 'Not enough history yet.'}
       </div>
     );
+
+  const mainIds = mains.flatMap((m) => m.power ?? []);
+  const whole = mainIds.length && mainIds.length === mains.length ? mainsOf(mainIds, read) : null;
+  const data = whole && restKey ? withRest(tree, restKey, whole, read) : read;
 
   const bands = bandsOf(level.nodes, data, level.parent);
 
@@ -121,10 +134,14 @@ export function EnergyGraph({
     tops.push(below);
   }
   const total = tops[tops.length - 1] ?? below;
+  // with everything on, the total is what the main meters read
+  const exact = whole && !path.length && on.length === bands.length ? whole : null;
+  const said = total.map((v, i) => exact?.[i] ?? v);
+  if (exact) for (let i = 0; i < n; i++) known[i] = known[i] || exact[i] !== null;
   let peak = -1;
-  for (let i = 0; i < n; i++) if (known[i] && (peak < 0 || total[i] > total[peak])) peak = i;
+  for (let i = 0; i < n; i++) if (known[i] && (peak < 0 || said[i] > said[peak])) peak = i;
 
-  const max = Math.max(peak >= 0 ? total[peak] : 0, 1);
+  const max = Math.max(peak >= 0 ? said[peak] : 0, ...total, 1);
   const ticks = valueTicks(0, max, 0);
   const high = ticks[ticks.length - 1] || 1;
   const yOf = (v: number) => 100 - (v / high) * 100;
@@ -169,7 +186,7 @@ export function EnergyGraph({
     setAt(Math.min(Math.max((cur ?? (by < 0 ? n : -1)) + by, 0), n - 1));
   };
 
-  const sum = on.reduce((s, b) => s + b.kwh, 0);
+  const sum = kwhOf(said, step);
   const windowText = hours > 24 ? `${hours / 24} days` : `${hours} hours`;
   // in use right now but without any averages: say so instead of leaving it out silently
   const missing = level.nodes
@@ -187,15 +204,28 @@ export function EnergyGraph({
         <span class={styles.read} aria-live="polite">
           {cur !== null ? (
             <>
-              <b>{known[cur] ? watts(total[cur]) : 'No reading'}</b> {when(mid(cur), hours)}
+              <b>{known[cur] ? watts(said[cur]) : 'No reading'}</b> {when(mid(cur), hours)}
             </>
           ) : (
             <>
               <b>{kwh(sum)}</b> in {windowText}
-              {peak >= 0 && ` · most ${watts(total[peak])}, ${when(mid(peak), hours)}`}
+              {peak >= 0 && ` · most ${watts(said[peak])}, ${when(mid(peak), hours)}`}
             </>
           )}
         </span>
+        {whole && !path.length && (
+          <span class={styles.mains}>
+            {mains.map((m) => {
+              const v = data.byId.get(m.power!) ?? [];
+              const x = cur === null ? kwh(kwhOf(v, step)) : v[cur] == null ? '–' : watts(v[cur] as number);
+              return (
+                <span key={m.key}>
+                  {m.name} <b>{x}</b>
+                </span>
+              );
+            })}
+          </span>
+        )}
       </div>
 
       <div class={styles.body}>

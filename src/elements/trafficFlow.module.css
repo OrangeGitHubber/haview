@@ -199,6 +199,46 @@
   color: var(--text-dim);
 }
 
+.total .parts {
+  margin-top: 6px;
+}
+
+.parts {
+  display: grid;
+  gap: 2px;
+}
+
+.parts button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8em;
+  min-height: 1.75rem;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.parts button:disabled {
+  cursor: default;
+}
+
+.parts b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* narrow: above the drawing, there is no room beside the total */
+.partsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2em;
+  font-size: var(--fs-xs);
+}
+
 .group {
   transform: translate(-50%, -50%);
   display: flex;

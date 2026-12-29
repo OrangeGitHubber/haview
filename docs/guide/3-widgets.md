@@ -295,7 +295,11 @@ itself; the token's user must be an administrator.
    power through. A lamp onto its circuit, the server onto the UPS: haview then draws them as a tree,
    as many levels deep as you like, and counts each watt once. Drop it on **Top level** to take it out
    again, or tap the dots to pick from a list. Untick a device to leave it off the tile.
-3. **What to show**: the flow, a table or a **graph** over time, **24 h** (kWh, the default) or **Now** (watts), whether to show the
+3. **Where the total comes from** (only with meters on the incoming cables, like the main clamps of a
+   panel monitor): add those meters, for example *Line 1* and *Line 2*. Every total on the tile is then
+   exactly those meters together, and they show beside it. What the other devices don't explain is the
+   unmeasured rest: a line of its own, or a device you pick under **The rest shows as**.
+4. **What to show**: the flow, a table or a **graph** over time, **24 h** (kWh, the default) or **Now** (watts), whether to show the
    unmetered rest of a parent as *Other*, and whether to hide devices
    using nothing. In the flow, idle devices only show under a parent.
 
