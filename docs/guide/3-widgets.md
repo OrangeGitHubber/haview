@@ -541,6 +541,10 @@ Raspberry Pi (Large), an offline VM, and two small ones that show only their ★
      bays, containers and VMs when they are not on the card.
    - **Start over with suggested metrics** puts the first set back.
 
+**Striped drive bays.** A drive without a fill level of its own is striped and says why: **parity**
+holds no files, and **mirror** is the second drive of a pool, whose use shows on the first one.
+A drive with a problem has a red light and a **!**.
+
 Any size works. When the card is too small for everything, it first makes drive bays and dots
 smaller, then leaves out status lights, chips, numbers and meters (★ ones stay), and on a very small
 card shows only the ★ metrics, big.

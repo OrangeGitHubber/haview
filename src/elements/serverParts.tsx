@@ -20,6 +20,7 @@ import {
   subText,
   updateFor,
   uptimeText,
+  bayNote,
   type DiskDef,
   type Reading,
   type ServerMetric,
@@ -480,6 +481,8 @@ function Bays({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
   const bad = m.bad ?? 95;
   const bays = (m.disks ?? []).map((d) => bayState(d, warn, bad));
   const asleep = bays.filter((b) => b.asleep).length;
+  const withUse = new Set(bays.filter((b) => b.usage !== null).map((b) => b.d));
+  const disks = bays.map((b) => b.d);
   const spinning = bays.filter((b) => b.spinning).length;
   const problems = bays.filter((b) => b.problem).length;
   const parts = [
@@ -498,8 +501,10 @@ function Bays({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
       <div class={s.bays}>
         {bays.map((b) => {
           const led = b.problem ? 'bad' : b.asleep ? 'sleep' : b.spinning ? 'ok' : 'idle';
+          const note = bayNote(b.d, disks, (d) => withUse.has(d));
           const tip = [
             b.d.name,
+            note,
             b.usage !== null ? `${Math.round(b.usage)}% full` : '',
             b.problem ? 'problem' : b.asleep ? 'asleep' : b.spinning ? 'spinning' : '',
             b.temp,
@@ -523,6 +528,7 @@ function Bays({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
                 <span class={s.bayText} data-sleep={(b.asleep && !b.problem) || undefined}>
                   {b.problem ? '!' : b.asleep ? 'zz' : b.usage !== null ? `${Math.round(b.usage)}%` : ''}
                 </span>
+                {note && <span class={s.bayNote}>{note}</span>}
               </span>
               <span class={s.bayName}>{b.d.name}</span>
               {ctx.big && b.temp && <span class={s.sub}>{b.temp}</span>}

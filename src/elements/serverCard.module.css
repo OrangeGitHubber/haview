@@ -519,6 +519,7 @@
   gap: 3px;
 }
 .slot {
+  container-type: size;
   width: 100%;
   height: clamp(2.4rem, 15cqh, 4.8rem);
   border-radius: 6px;
@@ -578,6 +579,31 @@
 .bayText[data-sleep] {
   color: color-mix(in srgb, var(--tone-cool) 70%, var(--text-3));
   letter-spacing: 0.06em;
+}
+/* "parity" / "mirror" where the fill would be, in a bay without one */
+.bayNote {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  text-align: center;
+  font-size: calc(var(--fs-2xs) * 0.85 * var(--u));
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+/* a low bay has room for one line: the word stays, the blue light says asleep */
+@container (max-height: 52px) and (min-width: 37px) {
+  .bayText[data-sleep]:has(+ .bayNote) {
+    display: none;
+  }
+}
+/* many drives on a narrow card: no room for the word */
+@container (max-width: 36.9px) {
+  .bayNote {
+    display: none;
+  }
 }
 .bayName {
   font-size: calc(var(--fs-2xs) * 0.92 * var(--u));
@@ -748,6 +774,10 @@
 .server[data-level] .bayText {
   top: 11px;
   font-size: calc(var(--fs-2xs) * 0.85 * var(--u));
+}
+.server[data-level] .bayNote {
+  bottom: 2px;
+  font-size: calc(var(--fs-2xs) * 0.75 * var(--u));
 }
 .server[data-level] .led {
   top: 3px;
@@ -1036,6 +1066,9 @@
 .big .bayText {
   font-size: calc(var(--fs-sm) * var(--u));
   top: calc(1.2rem * var(--u));
+}
+.big .bayNote {
+  font-size: calc(var(--fs-xs) * var(--u));
 }
 .big .bayName {
   font-size: calc(var(--fs-xs) * var(--u));

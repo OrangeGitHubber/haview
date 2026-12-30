@@ -439,6 +439,29 @@ export function findDisks(entityIds: string[]): { key: string; disk: DiskDef }[]
     .map(([key, disk]) => ({ key, disk }));
 }
 
+/**
+ * The word in a bay without a fill level of its own: "parity", or "mirror" for
+ * the second drive of a pool (cache2 next to cache), whose use Unraid reports
+ * on the first one. `hasUse` says whether a disk shows a fill level right now.
+ */
+export function bayNote(d: DiskDef, all: DiskDef[], hasUse: (d: DiskDef) => boolean): 'parity' | 'mirror' | '' {
+  if (hasUse(d)) return '';
+  const key = diskKey(d);
+  if (/^parity\d*$/.test(key)) return 'parity';
+  const pool = /^([a-z][a-z0-9]*?)\d+$/.exec(key)?.[1];
+  if (!pool || pool === 'disk') return '';
+  return all.some((x) => diskKey(x) === pool && hasUse(x)) ? 'mirror' : '';
+}
+
+/** "cache2" from any of the disk's entities; the shown name can be changed */
+function diskKey(d: DiskDef): string {
+  for (const id of [d.usage, d.health, d.spin, d.temp]) {
+    const m = id ? DISK_RE.exec(id) : null;
+    if (m) return m[1];
+  }
+  return '';
+}
+
 export const isSkippedDisk = (key: string) => SKIP_DISKS.has(key);
 
 /** the dot groups a device offers: its containers and its VMs */
