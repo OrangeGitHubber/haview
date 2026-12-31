@@ -20,6 +20,9 @@ import { BatteryReplacedDialog } from './BatteryReplacedDialog';
 import { useReplacedQuestions, type ReplacedQuestion } from '../lib/ha/batteryReplaced';
 import { VacuumHelpDialog } from './VacuumHelpDialog';
 import { useFullBins, useStuckVacuums, type StuckVacuum } from '../lib/ha/vacuumHelp';
+import { DryerDialog } from './DryerDialog';
+import { fmtRun, useDryer, type Dryer } from '../lib/ha/dryer';
+import { useMinuteTick } from '../lib/alertsFeed';
 import { PackagesDialog } from './PackagesDialog';
 import { usePackages, type Packages } from '../lib/ha/packages';
 import styles from './pageHeader.module.css';
@@ -46,6 +49,8 @@ interface Chip {
   vacuums?: boolean;
   /** the full-bin pill: tapping opens the vacuums to empty */
   vacuumBin?: boolean;
+  /** the dryer pill: tapping shows the times, and Clear once it is done */
+  dryer?: boolean;
   /** the packages pill: tapping lists them */
   packages?: boolean;
 }
@@ -294,6 +299,24 @@ function binChip(full: StuckVacuum[]): Chip | null {
   };
 }
 
+/** "Dryer · 42 min" while it runs, then "Dryer is done" until it was cleared */
+function dryerChip(d: Dryer | null, now: number): Chip | null {
+  if (!d) return null;
+  const running = d.state === 'running';
+  return {
+    key: 'dryer',
+    text: !running
+      ? 'Dryer is done'
+      : d.since
+        ? `Dryer · ${fmtRun((now - d.since.getTime()) / 60_000)}`
+        : 'Dryer running',
+    hint: running ? 'The dryer is running' : 'The dryer is done: tap to clear',
+    icon: 'mdi:tumble-dryer',
+    tone: running ? 'packages' : 'ok',
+    dryer: true,
+  };
+}
+
 /** "1 today · 4 on the way"; late ones first, delivered ones only when nothing else is left */
 function packagesChip({ items }: Packages): Chip | null {
   const n = (g: string) => items.filter((p) => p.group === g).length;
@@ -355,12 +378,16 @@ export function HousePills({
   const vacChip = h.vacuums ? vacuumChip(stuck) : null;
   const bins = useFullBins();
   const fullChip = h.vacuumBin ? binChip(bins) : null;
+  const dryer = useDryer();
+  const dryTick = useMinuteTick();
+  const dryChip = h.dryer ? dryerChip(dryer, Math.max(dryTick, Date.now())) : null;
   const packs = usePackages();
   const packChip = h.packages ? packagesChip(packs) : null;
   const house = useHouseChips(h);
   const chips = [
     ...(vacChip ? [vacChip] : []),
     ...house.filter((c) => quiet || c.list || c.entityId),
+    ...(dryChip ? [dryChip] : []),
     ...(fullChip ? [fullChip] : []),
     ...(batChip ? [batChip] : []),
     ...(newChip ? [newChip] : []),
@@ -382,6 +409,7 @@ export function HousePills({
   const [newOpen, setNewOpen] = useState(false);
   const [vacOpen, setVacOpen] = useState(false);
   const [binOpen, setBinOpen] = useState(false);
+  const [dryOpen, setDryOpen] = useState(false);
   const [packOpen, setPackOpen] = useState(false);
   return (
     <>
@@ -412,6 +440,8 @@ export function HousePills({
           ? () => setVacOpen(true)
           : c.vacuumBin
           ? () => setBinOpen(true)
+          : c.dryer
+          ? () => setDryOpen(true)
           : c.packages
           ? () => setPackOpen(true)
           : c.list
@@ -448,6 +478,7 @@ export function HousePills({
       )}
       {vacOpen && <VacuumHelpDialog stuck={stuck} onClose={() => setVacOpen(false)} />}
       {binOpen && <VacuumHelpDialog stuck={bins} bin onClose={() => setBinOpen(false)} />}
+      {dryOpen && <DryerDialog dryer={dryer} onClose={() => setDryOpen(false)} />}
       {packOpen && <PackagesDialog packages={packs} onClose={() => setPackOpen(false)} />}
       {plex && (
         <PlexPopup

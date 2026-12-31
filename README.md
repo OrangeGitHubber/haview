@@ -40,6 +40,7 @@ it needs in Home Assistant, the settings, and troubleshooting, with screenshots.
   own alert rules ([more](docs/page-header.md)).
 - A water leak alarm that takes over the whole screen until someone clears it
   ([more](docs/water-alarm.md)), and an alarm for packages at the door.
+  A pill for the running dryer and a banner when it is done ([more](docs/dryer.md)).
 
 **Looks**
 

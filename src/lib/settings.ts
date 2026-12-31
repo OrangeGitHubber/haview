@@ -203,6 +203,9 @@ export interface HeaderOptions {
   /** a robot vacuum's bin is full; goes away once it was emptied, clearing
       hides it on that screen until then */
   vacuumBin: boolean;
+  /** the clothes dryer (HA package dryer): how long the load has been running,
+      then "Dryer is done" until it was cleared */
+  dryer: boolean;
   /** packages on the way (HA sensor.packages_on_the_way, from shipping emails);
       off until switched on, it needs its own setup */
   packages: boolean;
@@ -255,6 +258,7 @@ export const DEFAULT_HEADER: HeaderOptions = {
   batteryNew: true,
   vacuums: true,
   vacuumBin: true,
+  dryer: true,
   packages: false,
   systemAlerts: true,
   lightCount: {},
@@ -305,6 +309,7 @@ function normalizeHeader(raw: unknown): HeaderOptions {
     batteryNew: r.batteryNew !== false,
     vacuums: r.vacuums !== false,
     vacuumBin: r.vacuumBin !== false,
+    dryer: r.dryer !== false,
     packages: r.packages === true,
     systemAlerts: r.systemAlerts !== false,
     lightCount: Object.fromEntries(
@@ -486,6 +491,13 @@ export interface AppSettings {
       Assistant turns it on and off, "Got it" turns it off early. Only an
       input_boolean, so the button can never switch a device */
   internetEntity: string;
+  /** dryer alarm: while dryerEntity is on the screen glows teal with a banner
+      whose "Clear" button turns it off (src/components/DryerAlarm.tsx) */
+  dryerAlarm: boolean;
+  /** the helper that means "the dryer is done and nobody took it out": Home
+      Assistant turns it on, Clear or a new load turns it off. Only an
+      input_boolean, so the button can never switch a device */
+  dryerEntity: string;
   /** door camera takeover (src/components/DoorCam.tsx): when a camera's
       trigger (a UniFi Protect "person detected" sensor) turns on, a big live
       view of it opens over everything until its holdSec after it clears;
@@ -598,6 +610,8 @@ function defaults(): AppSettings {
     packageEntity: 'input_boolean.package_at_front_door',
     internetAlarm: true,
     internetEntity: 'input_boolean.internet_on_backup',
+    dryerAlarm: true,
+    dryerEntity: 'input_boolean.dryer_done',
     doorCam: { ...DOOR_CAM_DEFAULT, triggers: [...DOOR_CAM_DEFAULT.triggers] },
     floorTabs: false,
     floorOptions: {},
@@ -942,6 +956,11 @@ function normalize(raw: unknown): AppSettings {
       typeof r.internetEntity === 'string' && /^input_boolean\.[a-z0-9_]+$/.test(r.internetEntity)
         ? r.internetEntity
         : base.internetEntity,
+    dryerAlarm: r.dryerAlarm !== false,
+    dryerEntity:
+      typeof r.dryerEntity === 'string' && /^input_boolean\.[a-z0-9_]+$/.test(r.dryerEntity)
+        ? r.dryerEntity
+        : base.dryerEntity,
     doorCam: normalizeDoorCam(r.doorCam),
     waterSensors: Object.fromEntries(
       Object.entries(

@@ -479,6 +479,23 @@
   filter: none;
 }
 
+/* the dryer dialog: one row that isn't a button */
+.dryerRow {
+  cursor: default;
+}
+
+.dryerRow:hover {
+  filter: none;
+}
+
+.dryerRow .batIcon {
+  color: var(--accent);
+}
+
+.dryerRow .batName small {
+  white-space: normal;
+}
+
 /* "limit 45 GB · used 41 GB" wraps on phones instead of being cut off */
 .usenetRow .batName small {
   white-space: normal;

@@ -9,6 +9,7 @@ export const PILLS = [
   ['garage', 'Garage door open'],
   ['vacuums', 'Robot vacuum needs help'],
   ['vacuumBin', 'Robot vacuum bin full'],
+  ['dryer', 'Dryer'],
   ['battery', 'Low batteries'],
   ['batteryNew', 'New batteries?'],
   ['packages', 'Packages on the way'],

@@ -93,3 +93,9 @@
   --alarm-glow: 139, 92, 246;
   --alarm-banner: 109, 40, 217;
 }
+
+/* the dryer is done */
+.dryer {
+  --alarm-glow: 20, 184, 166;
+  --alarm-banner: 15, 118, 110;
+}

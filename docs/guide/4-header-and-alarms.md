@@ -11,9 +11,11 @@ wrong.
 - [Turn the header on](#turn-the-header-on)
 - Pills: [house pills](#house-pills) · [Plex](#plex) · [TV now playing](#tv-now-playing) ·
   [low batteries](#low-batteries) · [new batteries](#new-batteries) ·
-  [stuck vacuum](#stuck-vacuum) · [packages](#packages-on-the-way) ·
+  [stuck vacuum](#stuck-vacuum) · [dryer](#dryer) ·
+  [packages](#packages-on-the-way) ·
   [Usenet quota](#usenet-quota) · [alert pills](#alert-pills)
 - Alarms: [water leak](#water-leak-alarm) · [package at the door](#package-alarm) ·
+  [dryer is done](#dryer) ·
   [camera pop-ups](#camera-pop-ups)
 
 ## Turn the header on
@@ -141,6 +143,20 @@ for one that never got a "delivered" email. No pill while nothing is on the way.
 [packages on the way](../packages.md). Home Assistant must be reachable from the internet.
 
 Off until you turn it on under **House pills → Packages on the way**.
+
+## Dryer
+
+*Dryer · 42 min* while the clothes dryer runs. When the load is done, the screens glow teal with a
+banner, and the pill says *Dryer is done*. **Clear** (two taps on the banner, one in the pill's popup)
+takes both off every screen; so does starting a new load.
+
+![The dryer pill's popup](../images/popup-dryer.png)
+
+![The dryer is done](../images/alarm-dryer.png)
+
+**Needs:** a power sensor on the dryer and a small Home Assistant package, both in
+[dryer](../dryer.md). Turn the pill on or off under **House pills → Dryer**, the banner under
+**Settings → Alarms → Dryer alarm**.
 
 ## Stuck vacuum
 

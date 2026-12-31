@@ -1,0 +1,128 @@
+# Is the dryer running, and is it done? For haview (docs/dryer.md).
+# Change to fit: sensor.dryer_power, 500 (W: more than this is heat), wait (s
+# without heat that means done), and the two notify.notify actions.
+
+input_boolean:
+  dryer_done:
+    name: Dryer is done
+    icon: mdi:tumble-dryer
+
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sensor.dryer_power
+        to:
+      - trigger: time_pattern
+        minutes: "/1"
+    variables:
+      me: binary_sensor.dryer_running
+      power: "{{ states('sensor.dryer_power') | float(-9999) }}"
+      known: "{{ power > -9999 }}"
+      heat: "{{ power > 500 }}"
+      was: "{{ is_state(me, 'on') }}"
+      wait: 300
+      seen: "{{ state_attr(me, 'last_heat') | default('', true) }}"
+      quiet: "{{ now().timestamp() - (seen | as_timestamp(0)) }}"
+      running: "{{ heat or (was and (not known or quiet < wait)) }}"
+    binary_sensor:
+      - name: Dryer running
+        unique_id: dryer_running
+        default_entity_id: binary_sensor.dryer_running
+        device_class: running
+        icon: mdi:tumble-dryer
+        state: "{{ running }}"
+        attributes:
+          started: >-
+            {{ now().isoformat() if running and not was
+               else state_attr(me, 'started') | default('', true) }}
+          last_heat: >-
+            {{ now().isoformat() if heat and (not was or quiet >= 30) else seen }}
+          ended: >-
+            {{ seen if was and not running else state_attr(me, 'ended') | default('', true) }}
+          minutes: >-
+            {% if was and not running %}
+            {{ (((seen | as_timestamp(0)) - (state_attr(me, 'started') | as_timestamp(0))) / 60) | round(0) | int }}
+            {% else %}{{ state_attr(me, 'minutes') | int(0) }}{% endif %}
+
+automation:
+  - id: dryer_start_and_done
+    alias: "Dryer: started and done"
+    description: >-
+      A load is done: banner on the haview screens and a notification.
+      A new load clears the banner of the one before.
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.dryer_running
+        from: "off"
+        to: "on"
+        id: started
+      - trigger: state
+        entity_id: binary_sensor.dryer_running
+        from: "on"
+        to: "off"
+        id: done
+    actions:
+      - choose:
+          - alias: "New load: the old one was taken out"
+            conditions:
+              - condition: trigger
+                id: started
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.dryer_done
+          - alias: "Load done"
+            conditions:
+              - condition: trigger
+                id: done
+              - alias: "Not a short warm-up"
+                condition: numeric_state
+                entity_id: binary_sensor.dryer_running
+                attribute: minutes
+                above: 4
+            sequence:
+              - variables:
+                  minutes: "{{ trigger.to_state.attributes.minutes | int(0) }}"
+                  lasted: "{{ (minutes // 60) ~ ' h ' ~ (minutes % 60) ~ ' min' if minutes >= 60 else minutes ~ ' min' }}"
+                  ended: "{{ trigger.to_state.attributes.ended | as_timestamp(now().timestamp()) | timestamp_custom('%-I:%M %p') }}"
+              - alias: "Banner on the haview screens"
+                action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.dryer_done
+                continue_on_error: true
+              - action: notify.notify
+                data:
+                  title: Dryer is done
+                  message: "Ran for {{ lasted }}, last heat at {{ ended }}"
+                continue_on_error: true
+
+  - id: dryer_done_reminder
+    alias: "Dryer: reminder every 10 minutes"
+    description: >-
+      7 AM to 10 PM, until input_boolean.dryer_done is off (Clear on haview, or a new
+      load). last_triggered keeps the 10 minutes, so a restart of Home Assistant doesn't matter.
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.dryer_done
+        state: "on"
+        for:
+          minutes: 10
+      - condition: time
+        after: "07:00:00"
+        before: "22:00:00"
+      - alias: "10 minutes since the last reminder"
+        condition: template
+        value_template: >-
+          {{ this.attributes.last_triggered is none
+             or now().timestamp() - (this.attributes.last_triggered | as_timestamp(0)) >= 590 }}
+    actions:
+      - action: notify.notify
+        data:
+          message: Reminder. The dryer is done.
+        continue_on_error: true

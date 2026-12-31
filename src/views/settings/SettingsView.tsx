@@ -794,6 +794,17 @@ export default function SettingsView() {
               />
             </Row>
             {s.internetAlarm && <InternetEntityRow />}
+            <Row
+              label="Dryer alarm"
+              hint="When the clothes dryer is done, the screen glows teal with a banner (over night dimming and the screensaver too) until someone taps Clear twice or the dryer starts again. Clearing also stops Home Assistant's reminders."
+            >
+              <Toggle
+                label="Dryer alarm"
+                checked={s.dryerAlarm}
+                onChange={(v) => updateSettings({ dryerAlarm: v })}
+              />
+            </Row>
+            {s.dryerAlarm && <DryerEntityRow />}
             <DoorCamRows />
           </div>
         )}
@@ -960,6 +971,34 @@ function InternetEntityRow() {
         class={styles.select}
         value={s.internetEntity}
         onChange={(e) => updateSettings({ internetEntity: (e.target as HTMLSelectElement).value })}
+      >
+        {opts.map((e) => (
+          <option key={e.entity_id} value={e.entity_id}>
+            {displayName(e, e.entity_id)} ({e.entity_id})
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
+
+function DryerEntityRow() {
+  const s = settings.value;
+  const opts = [...useEntitiesByDomain('input_boolean').value].sort((a, b) =>
+    displayName(a, a.entity_id).localeCompare(displayName(b, b.entity_id)),
+  );
+  if (!opts.some((e) => e.entity_id === s.dryerEntity)) {
+    opts.unshift({ entity_id: s.dryerEntity, state: 'unknown', attributes: {} } as (typeof opts)[0]);
+  }
+  return (
+    <Row
+      label="Dryer entity"
+      hint="The toggle helper that Home Assistant turns on when a load is done. Its name is the text on the banner."
+    >
+      <select
+        class={styles.select}
+        value={s.dryerEntity}
+        onChange={(e) => updateSettings({ dryerEntity: (e.target as HTMLSelectElement).value })}
       >
         {opts.map((e) => (
           <option key={e.entity_id} value={e.entity_id}>

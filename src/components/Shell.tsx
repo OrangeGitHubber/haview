@@ -18,6 +18,7 @@ import { Screensaver } from './Screensaver';
 import { WaterAlarm } from './WaterAlarm';
 import { PackageAlarm } from './PackageAlarm';
 import { InternetAlarm } from './InternetAlarm';
+import { DryerAlarm } from './DryerAlarm';
 import { DoorCam, doorCamOpen } from './DoorCam';
 import { useWaterAlarmOn } from '../lib/ha/water';
 import { useWaterWake } from '../lib/useWaterWake';
@@ -180,6 +181,7 @@ export function Shell() {
           intensity={s.screensaverIntensity}
         />
       )}
+      <DryerAlarm />
       <PackageAlarm />
       <InternetAlarm />
       <DoorCam />

@@ -271,7 +271,7 @@ export function HeaderOptions() {
   };
 
   const pill = (
-    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'vacuums' | 'vacuumBin' | 'packages' | 'systemAlerts',
+    key: 'lights' | 'locks' | 'open' | 'garage' | 'plex' | 'battery' | 'usenet' | 'batteryNew' | 'vacuums' | 'vacuumBin' | 'dryer' | 'packages' | 'systemAlerts',
     label: string,
     info: string,
   ) => (
@@ -456,6 +456,11 @@ export function HeaderOptions() {
           'vacuumBin',
           'Robot vacuum bin full',
           'A yellow pill while a robot vacuum says its bin is full. It goes away by itself once the bin was taken out, emptied and put back; “Clear” hides it on that screen until then. From the vacuum’s own sensor in Home Assistant (binary_sensor.…_bin_full), which knows full or not full, not how full. A vacuum without that sensor, such as a Shark, never shows here.',
+        )}
+        {pill(
+          'dryer',
+          'Dryer',
+          'While the clothes dryer runs: for how long already. Then “Dryer is done” until someone taps Clear or it starts again. Tap the pill for the times and the Clear button. Home Assistant decides it from the dryer’s power use, with its dryer package (binary_sensor.dryer_running and the helper under Settings → Alarms → Dryer alarm).',
         )}
         {pill(
           'packages',
