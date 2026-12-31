@@ -5,6 +5,7 @@ import { useEntity } from '../lib/ha/entities';
 import { displayName } from '../lib/names';
 import { MdiIcon } from '../components/MdiIcon';
 import { fmtDate, fmtTime } from '../lib/datetime';
+import { minuteTick } from '../lib/clock';
 import type { HistoryPoint } from './useHistory';
 import { useServerTrend } from './useServerTrend';
 import { GRAPH_H, GRAPH_W, graphPaths } from './graphPath';
@@ -20,7 +21,9 @@ import {
   subText,
   updateFor,
   uptimeText,
-  bayNote,
+  daysAgo,
+  isMirror,
+  parityIds,
   type DiskDef,
   type Reading,
   type ServerMetric,
@@ -160,7 +163,7 @@ export function summary(metrics: ServerMetric[]): { tone: Tone; text: string } {
     if (m.show === 'bays') {
       for (const d of m.disks ?? []) {
         const h = d.health ? useEntity(d.health).value : undefined;
-        if (h?.state === 'on') bad++;
+        if (h?.state === 'on' || parityState(d)?.bad) bad++;
         const u = d.usage ? Number(useEntity(d.usage).value?.state) : NaN;
         if (Number.isFinite(u)) {
           if (u >= (m.bad ?? 95)) bad++;
@@ -476,15 +479,61 @@ function bayState(d: DiskDef, warn: number, bad: number): BayState {
   };
 }
 
+interface ParityState {
+  bad: boolean;
+  /** "Valid", "Invalid" or how far a running check is, "42%" */
+  text: string;
+  /** the age of the last finished check, "75 d ago"; or "check" while one runs */
+  note: string;
+  tip: string;
+  /** what a tap opens */
+  target?: string;
+}
+
+/** how the array's parity is doing, for the parity drive's bay */
+function parityState(d: DiskDef): ParityState | null {
+  const ids = parityIds(d);
+  if (!ids) return null;
+  const pick = (list: string[]) => list.map((id) => useEntity(id).value).find((e) => !dead(e));
+  const invalid = pick(ids.invalid);
+  const running = pick(ids.running);
+  const last = pick(ids.last);
+  if (!invalid && !running) return null;
+  const bad = invalid?.state === 'on';
+  if (running?.state === 'on') {
+    const n = Number(pick(ids.progress)?.state);
+    const text = Number.isFinite(n) ? `${Math.round(n)}%` : '…';
+    return { bad, text, note: 'check', tip: `parity check running, ${text}${bad ? ', parity not valid' : ''}`, target: running.entity_id };
+  }
+  const ended = last ? new Date(last.state) : null;
+  const status = String(last?.attributes.status ?? 'completed').toLowerCase();
+  const done = !!ended && !Number.isNaN(ended.getTime()) && status === 'completed';
+  const note = done ? daysAgo(Math.floor((minuteTick.value - ended.getTime()) / 86_400_000)) : '';
+  const errors = Number(last?.attributes.errors ?? NaN);
+  const when = !ended || Number.isNaN(ended.getTime())
+    ? ''
+    : done
+      ? `checked ${fmtDate(ended, { month: 'short', day: 'numeric', year: 'numeric' })} (${note})${Number.isFinite(errors) ? `, ${errors || 'no'} error${errors === 1 ? '' : 's'}` : ''}`
+      : `last check ${status}`;
+  return {
+    bad,
+    text: bad ? 'Invalid' : 'Valid',
+    note,
+    tip: [bad ? 'parity not valid' : 'parity valid', when].filter(Boolean).join(' · '),
+    target: last?.entity_id ?? invalid?.entity_id,
+  };
+}
+
 function Bays({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
   const warn = m.warn ?? 85;
   const bad = m.bad ?? 95;
   const bays = (m.disks ?? []).map((d) => bayState(d, warn, bad));
   const asleep = bays.filter((b) => b.asleep).length;
-  const withUse = new Set(bays.filter((b) => b.usage !== null).map((b) => b.d));
-  const disks = bays.map((b) => b.d);
+  // a healthy mirror drive has nothing of its own to say; one with a problem does
+  const shown = bays.filter((b) => b.problem || !isMirror(b.d, m.disks ?? [], (d) => d === b.d && b.usage !== null));
   const spinning = bays.filter((b) => b.spinning).length;
-  const problems = bays.filter((b) => b.problem).length;
+  const parity = new Map(shown.map((b) => [b, parityState(b.d)] as const));
+  const problems = bays.filter((b) => b.problem || parity.get(b)?.bad).length;
   const parts = [
     problems ? `${problems} with a problem` : '',
     spinning ? `${spinning} spinning` : '',
@@ -499,19 +548,19 @@ function Bays({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
         </span>
       </div>
       <div class={s.bays}>
-        {bays.map((b) => {
-          const led = b.problem ? 'bad' : b.asleep ? 'sleep' : b.spinning ? 'ok' : 'idle';
-          const note = bayNote(b.d, disks, (d) => withUse.has(d));
+        {shown.map((b) => {
+          const par = parity.get(b) ?? null;
+          const led = b.problem || par?.bad ? 'bad' : b.asleep ? 'sleep' : b.spinning ? 'ok' : 'idle';
           const tip = [
             b.d.name,
-            note,
+            par?.tip ?? '',
             b.usage !== null ? `${Math.round(b.usage)}% full` : '',
             b.problem ? 'problem' : b.asleep ? 'asleep' : b.spinning ? 'spinning' : '',
             b.temp,
           ]
             .filter(Boolean)
             .join(' · ');
-          const target = b.d.usage ?? b.d.health ?? b.d.spin;
+          const target = (b.problem ? b.d.health : par?.target) ?? b.d.usage ?? b.d.health ?? b.d.spin;
           return (
             <button
               type="button"
@@ -522,13 +571,17 @@ function Bays({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
               onClick={() => target && ctx.open?.(target)}
               title={tip}
             >
-              <span class={s.slot} data-empty={b.usage === null || undefined}>
+              <span class={s.slot} data-empty={(b.usage === null && !par) || undefined}>
                 {b.usage !== null && <i style={{ height: `${Math.max(b.usage, 3)}%` }} />}
                 <b class={s.led} data-led={led} />
-                <span class={s.bayText} data-sleep={(b.asleep && !b.problem) || undefined}>
-                  {b.problem ? '!' : b.asleep ? 'zz' : b.usage !== null ? `${Math.round(b.usage)}%` : ''}
+                <span
+                  class={s.bayText}
+                  data-sleep={(b.asleep && !b.problem && !par) || undefined}
+                  data-parity={par && !b.problem ? (par.bad ? 'bad' : 'ok') : undefined}
+                >
+                  {b.problem ? '!' : par ? par.text : b.asleep ? 'zz' : b.usage !== null ? `${Math.round(b.usage)}%` : ''}
                 </span>
-                {note && <span class={s.bayNote}>{note}</span>}
+                {par?.note && <span class={s.bayNote}>{par.note}</span>}
               </span>
               <span class={s.bayName}>{b.d.name}</span>
               {ctx.big && b.temp && <span class={s.sub}>{b.temp}</span>}
@@ -614,7 +667,7 @@ export function Mini({ m, ctx }: { m: ServerMetric; ctx: Ctx }) {
   if (m.show === 'dial') return <Dial m={m} ctx={ctx} />;
   if (m.show === 'bays') {
     const bays = (m.disks ?? []).map((d) => bayState(d, m.warn ?? 85, m.bad ?? 95));
-    const problems = bays.filter((b) => b.problem).length;
+    const problems = bays.filter((b) => b.problem || parityState(b.d)?.bad).length;
     const asleep = bays.filter((b) => b.asleep).length;
     return (
       <div class={s.tile} data-tone={problems ? 'bad' : 'ok'}>

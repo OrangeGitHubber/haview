@@ -26,7 +26,7 @@ Everything comes from Home Assistant; the card needs no connection of its own. U
 | Number + trend | top | big number with the last 24 hours as a line behind it |
 | Tile | top | tinted box (state colour) with a fill bar, or the trend for temperatures and numbers without a scale |
 | Meter | middle | one row: name, a 20-segment bar (green / amber / red by the limits), value; the trend when there's no scale |
-| Drive bays | middle | one bay per disk: fill = % used, LED green spinning / grey asleep (zz) / red health problem; striped when the drive has no fill level of its own, with a word for why: **parity**, or **mirror** for the second drive of a pool (`cache2` next to `cache`; Unraid reports the pool's use on the first drive, and haview assumes the pool is mirrored) |
+| Drive bays | middle | one bay per disk: fill = % used, LED green spinning / grey asleep (zz) / red health problem; striped when there is no use sensor. The parity drive shows the array's parity instead: **Valid** / **Invalid** or the progress of a running check, and how long ago the last finished check was (`…_parity_valid`, `…_parity_check_running`, `…_parity_progress`, `…_last_parity_check`; the last one is off by default in HA). A pool's second drive (`cache2` next to `cache`, taken to be a mirror) is left out unless it has a problem |
 | Dots | middle | one dot per switch (green on, grey off, red ring not reporting, blue ring update available) and "45 of 52 running · 1 update" |
 | Chip | bottom | icon, name, value |
 | Status light | bottom | coloured lamp, name, state in words |

@@ -38,6 +38,7 @@ import {
   suggest,
   ZONE_OF,
   ZONES,
+  isMirror,
   type DiskDef,
   type ServerMetric,
   type ServerOptions,
@@ -733,6 +734,7 @@ function BaysEditor({
   const keyOf = (d: DiskDef) => d.usage ?? d.health ?? d.spin ?? d.name;
   const onCard = new Set(chosen.map(keyOf));
   const rows = [...chosen, ...found.filter((d) => !onCard.has(keyOf(d)))];
+  const hasUse = (d: DiskDef) => !!d.usage && Number.isFinite(Number(useEntity(d.usage).value?.state));
   const toggle = (d: DiskDef) =>
     onPatch({ disks: onCard.has(keyOf(d)) ? chosen.filter((x) => keyOf(x) !== keyOf(d)) : [...chosen, d] });
   const rename = (d: DiskDef, name: string) =>
@@ -749,7 +751,7 @@ function BaysEditor({
             disabled={!onCard.has(keyOf(d))}
             onInput={(ev) => rename(d, (ev.target as HTMLInputElement).value)}
           />
-          <small>{[d.usage ? 'use' : '', d.spin ? 'spin' : '', d.health ? 'health' : ''].filter(Boolean).join(' · ')}</small>
+          <small>{isMirror(d, rows, hasUse) ? 'mirror · only with a problem' : [d.usage ? 'use' : '', d.spin ? 'spin' : '', d.health ? 'health' : ''].filter(Boolean).join(' · ')}</small>
         </div>
       ))}
       <WideField label="Amber / red from (% full)">

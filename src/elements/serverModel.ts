@@ -440,17 +440,46 @@ export function findDisks(entityIds: string[]): { key: string; disk: DiskDef }[]
 }
 
 /**
- * The word in a bay without a fill level of its own: "parity", or "mirror" for
- * the second drive of a pool (cache2 next to cache), whose use Unraid reports
- * on the first one. `hasUse` says whether a disk shows a fill level right now.
+ * A pool's second drive (cache2 next to cache): Unraid reports the pool's use
+ * on the first one only. `hasUse` says whether a disk shows a fill level now.
  */
-export function bayNote(d: DiskDef, all: DiskDef[], hasUse: (d: DiskDef) => boolean): 'parity' | 'mirror' | '' {
-  if (hasUse(d)) return '';
-  const key = diskKey(d);
-  if (/^parity\d*$/.test(key)) return 'parity';
-  const pool = /^([a-z][a-z0-9]*?)\d+$/.exec(key)?.[1];
-  if (!pool || pool === 'disk') return '';
-  return all.some((x) => diskKey(x) === pool && hasUse(x)) ? 'mirror' : '';
+export function isMirror(d: DiskDef, all: DiskDef[], hasUse: (d: DiskDef) => boolean): boolean {
+  if (hasUse(d)) return false;
+  const pool = /^([a-z]+)\d+$/.exec(diskKey(d))?.[1];
+  if (!pool || pool === 'disk' || pool === 'parity') return false;
+  return all.some((x) => diskKey(x) === pool && !!x.usage);
+}
+
+export interface ParityIds {
+  /** on = parity is not valid */
+  invalid: string[];
+  running: string[];
+  progress: string[];
+  /** when the last check ended (switched off in HA until someone wants it) */
+  last: string[];
+}
+
+/** the array's parity entities that go with a parity drive, by the names Unraid gives them */
+export function parityIds(d: DiskDef): ParityIds | null {
+  if (!/^parity\d*$/.test(diskKey(d))) return null;
+  const pre = new Set<string>();
+  for (const id of [d.health, d.spin, d.usage, d.temp]) {
+    const m = id ? /^[a-z_]+\.(.+)_disk_parity\d*_[a-z_]+$/.exec(id) : null;
+    if (m) pre.add(m[1]);
+  }
+  const ids = (domain: string, name: string) => [...pre].map((x) => `${domain}.${x}_${name}`);
+  return {
+    invalid: ids('binary_sensor', 'parity_valid'),
+    running: ids('binary_sensor', 'parity_check_running'),
+    progress: ids('sensor', 'parity_progress'),
+    last: ids('sensor', 'last_parity_check'),
+  };
+}
+
+/** "today", "75 d ago", "3 y ago" */
+export function daysAgo(days: number): string {
+  if (days < 1) return 'today';
+  return days < 730 ? `${days} d ago` : `${Math.floor(days / 365)} y ago`;
 }
 
 /** "cache2" from any of the disk's entities; the shown name can be changed */

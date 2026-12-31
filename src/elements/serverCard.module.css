@@ -580,12 +580,18 @@
   color: color-mix(in srgb, var(--tone-cool) 70%, var(--text-3));
   letter-spacing: 0.06em;
 }
-/* "parity" / "mirror" where the fill would be, in a bay without one */
+.bayText[data-parity='ok'] {
+  color: var(--green);
+}
+.bayText[data-parity='bad'] {
+  color: var(--red);
+}
+/* the parity bay: how long ago the last check was, where the fill would be */
 .bayNote {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 4px;
+  bottom: 5px;
   text-align: center;
   font-size: calc(var(--fs-2xs) * 0.85 * var(--u));
   line-height: 1.1;
@@ -593,14 +599,8 @@
   color: var(--text-dim);
   white-space: nowrap;
 }
-/* a low bay has room for one line: the word stays, the blue light says asleep */
-@container (max-height: 52px) and (min-width: 37px) {
-  .bayText[data-sleep]:has(+ .bayNote) {
-    display: none;
-  }
-}
-/* many drives on a narrow card: no room for the word */
-@container (max-width: 36.9px) {
+/* a low or very narrow bay has room for the state only */
+@container (max-height: 52px) or (max-width: 42px) {
   .bayNote {
     display: none;
   }
