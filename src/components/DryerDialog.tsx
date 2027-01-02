@@ -1,7 +1,8 @@
 import { useEffect } from 'preact/hooks';
 import { Modal } from './Modal';
 import { MdiIcon } from './MdiIcon';
-import { clearDryer, fmtRun, type Dryer } from '../lib/ha/dryer';
+import { DryerDrawing } from './DryerDrawing';
+import { clearDryer, fmtRun, isHeating, type Dryer } from '../lib/ha/dryer';
 import { useMinuteTick } from '../lib/alertsFeed';
 import { settings } from '../lib/settings';
 import { useAutoClose } from '../lib/useAutoClose';
@@ -38,7 +39,10 @@ export function DryerDialog({ dryer, onClose }: { dryer: Dryer | null; onClose: 
       </header>
       <div class={opt.form}>
         <div class={`${styles.batRow} ${styles.dryerRow}`}>
-          <MdiIcon names={['mdi:tumble-dryer']} class={styles.batIcon} />
+          <DryerDrawing
+            state={!running ? 'done' : isHeating(dryer) ? 'dry' : 'cool'}
+            class={styles.dryerArt}
+          />
           <span class={styles.batName}>
             {running
               ? dryer.since

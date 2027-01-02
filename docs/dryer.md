@@ -34,8 +34,15 @@ The reminder automation repeats every 10 minutes between 7 AM and 10 PM while th
 ## haview
 
 - **Settings → Header → House pills → Dryer** (`header.dryer`, default on). Tap the pill for the times
-  and, once it is done, **Clear**.
+  and, once it is done, **Clear**. The drum in the picture turns while the load runs, and glows while
+  the heater is on: no glow for a while (*COOL*) means a cool-down, or that the dryer has just stopped.
 - **Settings → Alarms → Dryer alarm** (`dryerAlarm`, default on) and its helper (`dryerEntity`).
   **Clear** takes two taps. The banner waits behind a package, the internet alarm and water.
 
-Without these entities nothing shows. Code: `src/lib/ha/dryer.ts`, `DryerAlarm.tsx`, `DryerDialog.tsx`.
+Without these entities nothing shows. Code: `src/lib/ha/dryer.ts`, `DryerAlarm.tsx`, `DryerDialog.tsx`,
+`DryerDrawing.tsx`.
+
+The dryer drawing is adapted from
+[Appliance Électroménager Cards](https://github.com/skyrotter/ha-appliance-electromenager-cards) by
+skyrotter and contributors, MIT License
+([full text](../public/licenses/appliance-electromenager-cards.txt)).

@@ -331,3 +331,13 @@ All HA access is same-origin via `haBase()` (`/ha`); the token is never in the b
 - `hls.js` is only loaded (as its own chunk) when a stream needs the HLS fallback; live
   view prefers WebRTC
 - Camera snapshots are staggered and pause while the tab is hidden or HA is unreachable
+
+## Credits
+
+With thanks to:
+
+- [Appliance Électroménager Cards for Home Assistant](https://github.com/skyrotter/ha-appliance-electromenager-cards)
+  by skyrotter and contributors: the animated dryer in the dryer popup is adapted from theirs
+  (MIT License, [full text](public/licenses/appliance-electromenager-cards.txt)). Worth a look if you
+  use Home Assistant's own dashboards.
+- [Lucide](https://lucide.dev): the outline icons (ISC License, [full text](public/licenses/lucide.txt)).

@@ -1,0 +1,84 @@
+/* DryerDrawing.tsx. The motion is adapted from Appliance Électroménager Cards,
+   MIT License, Copyright (c) 2026 Nicolas: see the note in that file. */
+
+.dryer {
+  display: block;
+  height: auto;
+}
+
+.drum {
+  transform-origin: 60px 80px;
+}
+
+.heat {
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+.knob {
+  transform-origin: 27px 21px;
+  transition: transform 0.8s;
+}
+
+.screen {
+  font: 700 7.5px ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: 0.3px;
+  fill: #7ec8e3;
+}
+
+.led {
+  fill: #a9b1ba;
+}
+
+.dryer[data-state='dry'] .drum,
+.dryer[data-state='cool'] .drum {
+  animation: dryerTurn 2.8s linear infinite;
+}
+
+.dryer[data-state='dry'] .heat {
+  opacity: 1;
+  animation: dryerGlow 2.2s ease-in-out infinite;
+}
+
+.dryer[data-state='dry'] .knob {
+  transform: rotate(120deg);
+}
+
+.dryer[data-state='cool'] .knob {
+  transform: rotate(240deg);
+}
+
+.dryer[data-state='dry'] .screen {
+  fill: #ffb35c;
+}
+
+.dryer[data-state='done'] .screen {
+  fill: #5fe3a1;
+}
+
+.dryer[data-state='dry'] .led {
+  fill: #ff9a3c;
+}
+
+@keyframes dryerTurn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dryerGlow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dryer[data-state] .drum,
+  .dryer[data-state] .heat {
+    animation: none;
+  }
+}

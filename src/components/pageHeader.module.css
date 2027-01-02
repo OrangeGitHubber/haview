@@ -488,8 +488,9 @@
   filter: none;
 }
 
-.dryerRow .batIcon {
-  color: var(--accent);
+.dryerArt {
+  grid-area: icon;
+  width: clamp(84px, 7.5em, 150px);
 }
 
 .dryerRow .batName small {

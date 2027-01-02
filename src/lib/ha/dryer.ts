@@ -51,6 +51,14 @@ export function useDryer(): Dryer | null {
   };
 }
 
+/**
+ * The heater is on, or in one of its normal short pauses (under a minute here).
+ * False after longer without heat: a cool-down, or the dryer has stopped.
+ */
+export function isHeating(d: Dryer): boolean {
+  return d.state === 'running' && d.lastHeat !== null && Date.now() - d.lastHeat.getTime() < 90_000;
+}
+
 /** Clear: off in Home Assistant, so on every screen, and the reminders stop */
 export function clearDryer(): void {
   void callSvc('input_boolean', 'turn_off', undefined, {
